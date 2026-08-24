@@ -541,6 +541,7 @@ button, input { font:inherit; } button { cursor:pointer; }
 .html-nav { grid-area:nav; width:100%; margin:0; gap:6px; overflow:auto; }
 .html-nav button { padding:8px 16px; border-radius:8px; font-size:14px; font-weight:500; }
 .html-nav button.active { color:#060e1f; background:rgba(30,107,79,.07); border-color:rgba(30,107,79,.22); }
+.app.dark .html-nav button.active { color:var(--muted); }
 .font-size-tools { grid-area:font; width:max-content; margin:0; }
 .font-size-tools button { border-radius:6px; background:var(--panel); }
 .app-body { display:grid; grid-template-columns:220px minmax(0,1fr); min-height:calc(100vh - 120px); }
