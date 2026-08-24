@@ -14,13 +14,14 @@
 | Brand palette and rounded surface language | Pass | `#F3F3F5` page, white panels, green `#1E6B4F` accent, muted text, rounded cards and controls are used in `app/globals.css`. |
 | Header, search/tools, horizontal navigation | Pass | The dashboard path keeps the `html-header`, search/tools row, tab navigation, sidebar, page context, KPI grid, panel grid, cards, tables, and responsive layout from the supplied design. |
 | Authentication entry state | Pass | Published desktop capture shows the CareFlow-branded Supabase login gate before dashboard access. This is an intentional functional addition. |
-| Login/signup controls | Pass | Published DOM contains login, signup tab, email/password fields, display-name field on signup, and Google OAuth action. |
+| Login/signup controls | Pass | Published DOM contains login, signup tab, email/password fields, username validation, six-digit email-code input, resend action, and Google OAuth action. |
+| Free email-code path | Pass with provider limitation | The client uses Supabase Auth `verifyOtp` and `resend` without a paid SMTP integration. Supabase's default hosted mail delivery may only deliver to pre-authorized organization/team addresses; arbitrary-user delivery is deferred unless a separate SMTP provider is configured. |
 | Responsive CSS | Pass | The source includes mobile breakpoints for the header, navigation, sidebar, KPI grid, cards, forms, tables, auth card, and typography. |
 | Original site isolation | Pass | The new source and Sites project use a separate Supabase URL and separate Sites project ID; the original project was not edited. |
 
 ## Deferred runtime checks
 
-- A real login/signup mutation was not submitted because it would create external auth state and requires a user-approved test account.
+- A real login/signup mutation and email delivery were not submitted because they would create external auth state and require a user-approved test account. The free default SMTP recipient restriction remains an external Supabase setting.
 - Google OAuth callback behavior depends on the provider being enabled and the Supabase redirect settings.
 
 final result: passed

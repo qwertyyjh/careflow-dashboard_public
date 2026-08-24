@@ -260,14 +260,27 @@ function DataPanel({ store, kind, setKind }: { store: Store; kind: DataKind; set
 
 type AuthMode = "login" | "signup";
 
-async function ensureProfile(user: { id: string; email?: string | null }, displayName = "") {
+const usernamePattern = /^[A-Za-z0-9_]{4,20}$/;
+const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+function formatAuthError(error: DbErrorLike | null | undefined) {
+  const message = error?.message ?? "";
+  if (/invalid api key/i.test(message)) return "Supabase 인증 설정 오류입니다. 관리자에게 설정 확인을 요청해 주세요.";
+  if (/invalid login credentials/i.test(message)) return "이메일 또는 비밀번호가 올바르지 않습니다.";
+  if (/user already registered/i.test(message)) return "이미 가입된 이메일입니다. 로그인 탭을 이용해 주세요.";
+  if (/password should be at least/i.test(message)) return "비밀번호는 8자 이상 입력해 주세요.";
+  if (/email rate limit exceeded|rate limit/i.test(message)) return "무료 인증 메일 발송 한도를 초과했습니다. 잠시 후 다시 시도해 주세요.";
+  if (/token.*(expired|invalid)|otp.*(expired|invalid)/i.test(message)) return "인증코드가 만료되었거나 올바르지 않습니다.";
+  if (error?.code === "23505" || /profiles_username_lower_unique/i.test(message)) return "이미 사용 중인 아이디입니다.";
+  return formatDbError(error);
+}
+
+async function ensureProfile(user: { id: string; email?: string | null }, displayName = "", username?: string) {
   if (!supabase) return;
   const fallbackName = displayName.trim() || user.email?.split("@")[0] || "CareFlow 사용자";
-  const { error } = await supabase.from("profiles").upsert({
-    id: user.id,
-    display_name: fallbackName,
-    username: fallbackName.slice(0, 80),
-  }, { onConflict: "id" });
+  const profile: { id: string; display_name: string; username?: string } = { id: user.id, display_name: fallbackName };
+  if (username?.trim()) profile.username = username.trim();
+  const { error } = await supabase.from("profiles").upsert(profile, { onConflict: "id" });
   if (error) throw error;
 }
 
@@ -275,27 +288,67 @@ function AuthScreen() {
   const [mode, setMode] = useState<AuthMode>("login");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  const [displayName, setDisplayName] = useState("");
+  const [username, setUsername] = useState("");
+  const [verificationCode, setVerificationCode] = useState("");
+  const [verificationPending, setVerificationPending] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
+
+  const changeMode = (nextMode: AuthMode) => {
+    setMode(nextMode); setMessage(""); setVerificationCode(""); setVerificationPending(false);
+  };
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!supabase) { setMessage("Supabase 연결 설정이 없습니다."); return; }
+    const normalizedEmail = email.trim();
+    if (mode === "signup" && !verificationPending) {
+      if (!emailPattern.test(normalizedEmail)) { setMessage("유효한 이메일 주소를 입력해 주세요."); return; }
+      if (!usernamePattern.test(username.trim())) { setMessage("아이디는 영문·숫자·밑줄(_) 4~20자로 입력해 주세요."); return; }
+      if (password.length < 8) { setMessage("비밀번호는 8자 이상 입력해 주세요."); return; }
+    }
+    if (mode === "signup" && verificationPending) {
+      const token = verificationCode.trim();
+      if (!/^\d{6}$/.test(token)) { setMessage("이메일로 받은 6자리 숫자 인증코드를 입력해 주세요."); return; }
+      setBusy(true); setMessage("");
+      try {
+        const result = await supabase.auth.verifyOtp({ email: normalizedEmail, token, type: "email" });
+        if (result.error) throw result.error;
+        if (result.data.user) await ensureProfile(result.data.user, username, username);
+        setVerificationPending(false);
+        setMessage(result.data.session ? "이메일 인증이 완료되었습니다. 대시보드를 불러오는 중입니다." : "이메일 인증이 완료되었습니다. 로그인해 주세요.");
+      } catch (error) {
+        setMessage(`인증 실패: ${formatAuthError(error as DbErrorLike)}`);
+      } finally { setBusy(false); }
+      return;
+    }
     setBusy(true); setMessage("");
     try {
       const result = mode === "login"
-        ? await supabase.auth.signInWithPassword({ email: email.trim(), password })
-        : await supabase.auth.signUp({ email: email.trim(), password, options: { data: { display_name: displayName.trim() } } });
+        ? await supabase.auth.signInWithPassword({ email: normalizedEmail, password })
+        : await supabase.auth.signUp({ email: normalizedEmail, password, options: { data: { display_name: username.trim(), username: username.trim() } } });
       if (result.error) throw result.error;
       if (result.data.user && result.data.session) {
-        await ensureProfile(result.data.user, displayName);
+        await ensureProfile(result.data.user, username, mode === "signup" ? username : undefined);
         setMessage("로그인되었습니다. 대시보드를 불러오는 중입니다.");
       } else if (mode === "signup") {
-        setMessage("가입 확인 메일을 확인한 뒤 로그인해 주세요.");
+        setVerificationPending(true);
+        setMessage("입력한 이메일로 6자리 숫자 인증코드를 보냈습니다. 이메일 입력란 아래에 코드를 입력해 주세요.");
       }
     } catch (error) {
-      setMessage(`인증 실패: ${formatDbError(error as DbErrorLike)}`);
+      setMessage(`인증 실패: ${formatAuthError(error as DbErrorLike)}`);
+    } finally { setBusy(false); }
+  };
+
+  const resendCode = async () => {
+    if (!supabase || !emailPattern.test(email.trim())) { setMessage("먼저 유효한 이메일 주소를 입력해 주세요."); return; }
+    setBusy(true); setMessage("");
+    try {
+      const { error } = await supabase.auth.resend({ type: "signup", email: email.trim() });
+      if (error) throw error;
+      setMessage("새 6자리 숫자 인증코드를 요청했습니다. 이메일을 확인해 주세요.");
+    } catch (error) {
+      setMessage(`인증코드 재전송 실패: ${formatAuthError(error as DbErrorLike)}`);
     } finally { setBusy(false); }
   };
 
@@ -306,7 +359,7 @@ function AuthScreen() {
     if (error) { setMessage(`Google 로그인 실패: ${formatDbError(error)}`); setBusy(false); }
   };
 
-  return <main className="auth-shell"><section className="auth-card" aria-labelledby="auth-title"><div className="auth-brand"><Logo /><span className="auth-badge">ISOLATED SUPABASE</span></div><p className="auth-kicker">CAREFLOW DASHBOARD 2</p><h1 id="auth-title">CareFlow에 {mode === "login" ? "로그인" : "가입"}</h1><p className="auth-description">원본 사이트와 분리된 무료 Supabase 프로젝트를 사용하는 새 대시보드입니다.</p><div className="auth-tabs" role="tablist" aria-label="인증 방식"><button type="button" className={mode === "login" ? "active" : ""} onClick={() => { setMode("login"); setMessage(""); }} role="tab" aria-selected={mode === "login"}>로그인</button><button type="button" className={mode === "signup" ? "active" : ""} onClick={() => { setMode("signup"); setMessage(""); }} role="tab" aria-selected={mode === "signup"}>회원가입</button></div><form className="auth-form" onSubmit={submit}><label>이메일<input required type="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="name@example.com" /></label>{mode === "signup" && <label>표시 이름<input required minLength={2} value={displayName} onChange={(event) => setDisplayName(event.target.value)} placeholder="CareFlow 사용자" /></label>}<label>비밀번호<input required minLength={6} type="password" autoComplete={mode === "login" ? "current-password" : "new-password"} value={password} onChange={(event) => setPassword(event.target.value)} placeholder="6자 이상" /></label><button className="auth-submit" disabled={busy}>{busy ? "처리 중…" : mode === "login" ? "로그인" : "회원가입"}</button></form><div className="auth-divider"><span>또는</span></div><button type="button" className="google-button" onClick={() => void googleLogin()} disabled={busy}>G&nbsp;&nbsp; Google로 계속하기</button>{message && <p className={`auth-message ${message.includes("실패") ? "error" : "success"}`} role="status" aria-live="polite">{message}</p>}<p className="auth-note">SAMPLE / MOCKUP 데이터만 사용하며, 원본 DB와 계정·데이터를 공유하지 않습니다.</p></section></main>;
+  return <main className="auth-shell"><section className="auth-card" aria-labelledby="auth-title"><div className="auth-brand"><Logo /><span className="auth-badge">ISOLATED SUPABASE</span></div><p className="auth-kicker">CAREFLOW DASHBOARD 2</p><h1 id="auth-title">CareFlow에 {mode === "login" ? "로그인" : "가입"}</h1><p className="auth-description">원본 사이트와 분리된 무료 Supabase 프로젝트를 사용하는 새 대시보드입니다.</p><div className="auth-tabs" role="tablist" aria-label="인증 방식"><button type="button" className={mode === "login" ? "active" : ""} onClick={() => changeMode("login")} role="tab" aria-selected={mode === "login"}>로그인</button><button type="button" className={mode === "signup" ? "active" : ""} onClick={() => changeMode("signup")} role="tab" aria-selected={mode === "signup"}>회원가입</button></div><form className="auth-form" onSubmit={submit}><label>이메일<input required type="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="name@example.com" disabled={verificationPending} />{verificationPending && <small className="auth-field-help">인증코드는 이 이메일로 발송됩니다.</small>}</label>{mode === "signup" && verificationPending && <label>이메일 인증코드<input required inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} value={verificationCode} onChange={(event) => setVerificationCode(event.target.value.replace(/\D/g, "").slice(0, 6))} placeholder="6자리 숫자" /></label>}{mode === "signup" && !verificationPending && <label>아이디<input required minLength={4} maxLength={20} pattern="[A-Za-z0-9_]{4,20}" autoComplete="username" value={username} onChange={(event) => setUsername(event.target.value)} placeholder="영문·숫자·밑줄 4~20자" /><small className="auth-field-help">로그인에는 이메일과 비밀번호를 사용합니다.</small></label>}{mode === "signup" && !verificationPending && <label>비밀번호<input required minLength={8} type="password" autoComplete="new-password" value={password} onChange={(event) => setPassword(event.target.value)} placeholder="8자 이상" /></label>}{mode === "login" && <label>비밀번호<input required minLength={6} type="password" autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} placeholder="6자 이상" /></label>}<button className="auth-submit" disabled={busy}>{busy ? "처리 중…" : verificationPending ? "인증코드 확인" : mode === "login" ? "로그인" : "회원가입"}</button>{verificationPending && <button type="button" className="auth-resend" onClick={() => void resendCode()} disabled={busy}>인증코드 다시 보내기</button>}</form><div className="auth-divider"><span>또는</span></div><button type="button" className="google-button" onClick={() => void googleLogin()} disabled={busy || verificationPending}>G&nbsp;&nbsp; Google로 계속하기</button>{message && <p className={`auth-message ${message.includes("실패") ? "error" : "success"}`} role="status" aria-live="polite">{message}</p>}<p className="auth-note">SAMPLE / MOCKUP 데이터만 사용하며, 원본 DB와 계정·데이터를 공유하지 않습니다.<br />무료 Supabase 기본 메일 정책에 따라 인증 메일 수신 주소가 제한될 수 있습니다.</p></section></main>;
 }
 
 export default function Home() {

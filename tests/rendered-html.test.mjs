@@ -46,4 +46,8 @@ test("contains the requested interactive feature markers", async () => {
   assert.match(page, /supabase\.channel/);
   assert.match(page, /data_origin", "SAMPLE/);
   assert.match(page, /acknowledged_at/);
+  assert.match(page, /usernamePattern/);
+  assert.match(page, /verifyOtp/);
+  assert.match(page, /resend\(\{ type: "signup"/);
+  assert.match(page, /6자리 숫자/);
 });
