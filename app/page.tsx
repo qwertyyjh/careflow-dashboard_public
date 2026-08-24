@@ -326,7 +326,7 @@ function AuthScreen() {
     try {
       const result = mode === "login"
         ? await supabase.auth.signInWithPassword({ email: normalizedEmail, password })
-        : await supabase.auth.signUp({ email: normalizedEmail, password, options: { data: { display_name: username.trim(), username: username.trim() } } });
+        : await supabase.auth.signUp({ email: normalizedEmail, password, options: { emailRedirectTo: window.location.origin, data: { display_name: username.trim(), username: username.trim() } } });
       if (result.error) throw result.error;
       if (result.data.user && result.data.session) {
         await ensureProfile(result.data.user, username, mode === "signup" ? username : undefined);
@@ -344,7 +344,7 @@ function AuthScreen() {
     if (!supabase || !emailPattern.test(email.trim())) { setMessage("먼저 유효한 이메일 주소를 입력해 주세요."); return; }
     setBusy(true); setMessage("");
     try {
-      const { error } = await supabase.auth.resend({ type: "signup", email: email.trim() });
+      const { error } = await supabase.auth.resend({ type: "signup", email: email.trim(), options: { emailRedirectTo: window.location.origin } });
       if (error) throw error;
       setMessage("새 6자리 숫자 인증코드를 요청했습니다. 이메일을 확인해 주세요.");
     } catch (error) {
