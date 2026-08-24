@@ -666,3 +666,101 @@ button, input { font:inherit; } button { cursor:pointer; }
   .main-grid .staff-row .duty { margin-left:auto; white-space:nowrap; }
   .main-grid .wide-soft-button { box-sizing:border-box; max-width:100%; }
 }
+
+/* 공통 헤더: 글씨 조절을 환경설정 바로 옆에 배치하고, 드래그 패널을 표시 */
+.html-header {
+  grid-template-columns:auto minmax(0,1fr);
+  grid-template-areas:"brand actions" "nav nav";
+}
+.html-nav {
+  position:relative;
+  align-items:center;
+  overflow:visible;
+  flex-wrap:wrap;
+}
+.font-size-tools {
+  position:relative;
+  display:flex;
+  width:auto;
+  align-items:center;
+  gap:0;
+  margin:0 0 0 2px;
+  color:var(--muted);
+}
+.font-size-toggle {
+  min-height:34px;
+  padding:0 12px;
+  border:1px solid var(--line);
+  border-radius:8px;
+  background:var(--panel);
+  color:var(--muted);
+  font-size:13px;
+  font-weight:900;
+  white-space:nowrap;
+}
+.font-size-toggle:hover,
+.font-size-toggle.active {
+  border-color:var(--accent);
+  background:var(--soft);
+  color:var(--accent);
+}
+.font-size-popover {
+  position:absolute;
+  top:calc(100% + 9px);
+  right:0;
+  z-index:100;
+  width:min(250px, calc(100vw - 32px));
+  padding:14px;
+  border:1px solid var(--line);
+  border-radius:12px;
+  background:var(--panel);
+  box-shadow:0 14px 34px rgba(0,0,0,.22);
+  color:var(--ink);
+}
+.font-size-popover label {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:12px;
+  color:var(--ink);
+  font-size:11px;
+  font-weight:900;
+}
+.font-size-popover output {
+  color:var(--accent);
+  font-variant-numeric:tabular-nums;
+}
+.font-size-popover input[type="range"] {
+  display:block;
+  width:100%;
+  margin:14px 0 0;
+  accent-color:var(--accent);
+}
+
+/* 다크 모드 선택 상태도 미선택 메뉴와 같은 밝기의 글자를 사용 */
+.app.dark .sidebar-menu button.active,
+.app.dark .sidebar-menu button.active:hover {
+  color:rgba(255,255,255,.82);
+}
+.app.dark .sidebar-menu button.active {
+  background:var(--page);
+}
+
+@media (max-width:760px) {
+  .html-nav {
+    gap:10px 14px;
+    overflow:visible;
+  }
+  .font-size-tools {
+    margin-left:0;
+  }
+  .font-size-toggle {
+    min-height:36px;
+    padding-inline:10px;
+    font-size:12px;
+  }
+  .font-size-popover {
+    right:auto;
+    left:0;
+  }
+}
