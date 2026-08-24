@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="720" viewBox="0 0 1200 720" role="img" aria-labelledby="title desc">
+  <title id="title">CareFlow SAMPLE DB 관계도</title>
+  <desc id="desc">환자 테이블을 중심으로 직원, 활력징후, 수액, 복약, 인수인계, 알림, QR, 엑셀 테이블이 연결된 구조</desc>
+  <defs>
+    <marker id="arrow" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto"><path d="M0,0 L0,6 L9,3 z" fill="#79a99d"/></marker>
+    <style>
+      .box{fill:#f5fbf8;stroke:#287d6d;stroke-width:2;rx:14}.center{fill:#e0f2eb;stroke:#176653;stroke-width:3;rx:18}.aux{fill:#fff9e9;stroke:#c99a2e;stroke-width:2;rx:14}.line{stroke:#79a99d;stroke-width:2;marker-end:url(#arrow)}.title{font:700 24px -apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo",sans-serif;fill:#173b34}.label{font:700 18px -apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo",sans-serif;fill:#173b34}.small{font:14px -apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo",sans-serif;fill:#42665d}.legend{font:14px -apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo",sans-serif;fill:#42665d}
+    </style>
+  </defs>
+  <rect width="1200" height="720" fill="#ffffff"/>
+  <text x="56" y="54" class="title">CareFlow SAMPLE DB 관계도</text>
+  <text x="56" y="82" class="small">화살표 방향: 연결되는 테이블 → 기준 테이블 · 모든 테이블은 RLS 활성화</text>
+
+  <line x1="600" y1="360" x2="285" y2="170" class="line"/><line x1="600" y1="360" x2="600" y2="170" class="line"/><line x1="600" y1="360" x2="915" y2="170" class="line"/>
+  <line x1="600" y1="360" x2="270" y2="360" class="line"/><line x1="600" y1="360" x2="930" y2="360" class="line"/>
+  <line x1="600" y1="360" x2="270" y2="550" class="line"/><line x1="600" y1="360" x2="930" y2="550" class="line"/>
+  <line x1="285" y1="170" x2="95" y2="170" class="line"/><line x1="915" y1="170" x2="1105" y2="170" class="line"/>
+  <line x1="930" y1="550" x2="1105" y2="550" class="line"/>
+
+  <rect x="485" y="285" width="230" height="150" class="center"/><text x="600" y="330" text-anchor="middle" class="label">patients</text><text x="600" y="358" text-anchor="middle" class="small">SAMPLE 환자 기본정보</text><text x="600" y="384" text-anchor="middle" class="small">id · patient_code · room · bed</text><text x="600" y="410" text-anchor="middle" class="small">status · data_origin</text>
+  <rect x="175" y="105" width="220" height="92" class="box"/><text x="285" y="140" text-anchor="middle" class="label">staff</text><text x="285" y="166" text-anchor="middle" class="small">직원·역할·활성 상태</text>
+  <rect x="490" y="105" width="220" height="92" class="box"/><text x="600" y="140" text-anchor="middle" class="label">vital_signs</text><text x="600" y="166" text-anchor="middle" class="small">체온·혈압·맥박·산소포화도</text>
+  <rect x="805" y="105" width="220" height="92" class="box"/><text x="915" y="140" text-anchor="middle" class="label">alarm_events</text><text x="915" y="166" text-anchor="middle" class="small">현재 발생한 알림</text>
+  <rect x="45" y="315" width="220" height="92" class="box"/><text x="155" y="350" text-anchor="middle" class="label">qr_tokens</text><text x="155" y="376" text-anchor="middle" class="small">QR 토큰 해시·만료</text>
+  <rect x="935" y="315" width="220" height="92" class="box"/><text x="1045" y="350" text-anchor="middle" class="label">alarm_rules</text><text x="1045" y="376" text-anchor="middle" class="small">알림 조건·심각도</text>
+  <rect x="160" y="505" width="220" height="92" class="box"/><text x="270" y="540" text-anchor="middle" class="label">infusion_records</text><text x="270" y="566" text-anchor="middle" class="small">수액 용량·속도·상태</text>
+  <rect x="490" y="505" width="220" height="92" class="box"/><text x="600" y="540" text-anchor="middle" class="label">medication_orders</text><text x="600" y="566" text-anchor="middle" class="small">약품·용량·복약 일정</text>
+  <rect x="820" y="505" width="220" height="92" class="box"/><text x="930" y="540" text-anchor="middle" class="label">handoff_notes</text><text x="930" y="566" text-anchor="middle" class="small">교대 인수인계 기록</text>
+  <rect x="20" y="125" width="130" height="92" class="aux"/><text x="85" y="160" text-anchor="middle" class="label">audit_events</text><text x="85" y="186" text-anchor="middle" class="small">감사 기록</text>
+  <rect x="1050" y="125" width="130" height="92" class="aux"/><text x="1115" y="160" text-anchor="middle" class="label">sample_therapy</text><text x="1115" y="186" text-anchor="middle" class="small">치료 일정</text>
+  <rect x="1050" y="505" width="130" height="92" class="aux"/><text x="1115" y="540" text-anchor="middle" class="label">sample_billing</text><text x="1115" y="566" text-anchor="middle" class="small">수납 기록</text>
+  <rect x="450" y="635" width="300" height="54" class="aux"/><text x="600" y="669" text-anchor="middle" class="label">sample_export_files · 비공개 XLSX 목록</text>
+  <line x1="600" y1="435" x2="600" y2="635" class="line"/>
+  <circle cx="44" cy="650" r="8" fill="#287d6d"/><text x="62" y="656" class="legend">초록: 운영 데이터 흐름</text><circle cx="245" cy="650" r="8" fill="#c99a2e"/><text x="263" y="656" class="legend">노랑: SAMPLE 확장 기능</text>
+</svg>

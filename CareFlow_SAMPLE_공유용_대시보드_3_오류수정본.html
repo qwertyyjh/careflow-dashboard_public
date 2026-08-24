@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>CareFlow | SAMPLE 공유용 대시보드</title>
+  <style>
+    :root{color-scheme:dark;--bg:#0b201a;--panel:#132d26;--ink:#e2f1eb;--muted:#a0b5ae;--line:#2b564a;--accent:#70cdae}
+    *{box-sizing:border-box}html,body{min-height:100%;margin:0}body{display:grid;place-items:center;padding:24px;background:radial-gradient(circle at top,#183c31,var(--bg) 60%);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR",sans-serif}.card{width:min(680px,100%);padding:32px;border:1px solid var(--line);border-radius:24px;background:color-mix(in srgb,var(--panel) 94%,transparent);box-shadow:0 25px 80px rgba(0,0,0,.25)}.brand{display:flex;align-items:center;gap:13px;font-size:27px;font-weight:900}.mark{display:grid;place-items:center;width:48px;height:48px;border-radius:15px;background:#e2f1eb;color:#2f8e73;font-size:23px}.eyebrow{margin:28px 0 9px;color:var(--accent);font-size:12px;font-weight:900;letter-spacing:.08em}.card h1{margin:0;font-size:clamp(24px,5vw,38px);letter-spacing:-.06em}.card p{color:var(--muted);line-height:1.7}.actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:24px}.button{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:0 16px;border-radius:11px;text-decoration:none;font-weight:900}.primary{background:var(--accent);color:#0b201a}.secondary{border:1px solid var(--line);color:var(--ink);background:transparent}.warning{margin-top:22px;padding:14px;border-radius:12px;background:#3b301b;color:#f4e6b7;font-size:12px;line-height:1.6}.small{margin-top:18px;font-size:11px;color:var(--muted)}
+  </style>
+</head>
+<body>
+  <main class="card">
+    <div class="brand"><span class="mark">〽</span><span>CareFlow</span></div>
+    <div class="eyebrow">SAMPLE / MOCKUP 공유 안내</div>
+    <h1>CareFlow 대시보드 열기</h1>
+    <p>이 파일은 인증 페이지를 iframe 안에 넣지 않습니다. 아래 버튼을 누르면 CareFlow 사이트가 새 탭에서 열리므로, 팀장님의 브라우저에서 발생하던 <b>auth.openai.com 연결 거부</b> 화면이 나타나지 않습니다.</p>
+    <div class="actions">
+      <a class="button primary" href="https://careflow-dashboard.abraham0925.chatgpt.site" target="_blank" rel="noopener">CareFlow 사이트 열기</a>
+      <a class="button secondary" href="https://careflow-dashboard.abraham0925.chatgpt.site" target="_blank" rel="noopener">새 탭에서 다시 열기</a>
+    </div>
+    <div class="warning">주의: 팀장님 계정이 CareFlow 사이트의 허용된 방문자로 등록되어 있어야 합니다. HTML 파일이 사이트 접근 권한이나 ChatGPT 로그인을 우회할 수는 없습니다.</div>
+    <p class="small">인터넷 연결 필요 · 실제 환자 정보가 아닌 SAMPLE/MOCKUP 데이터만 사용</p>
+  </main>
+</body>
+</html>
