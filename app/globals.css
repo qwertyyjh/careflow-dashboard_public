@@ -648,3 +648,21 @@ button, input { font:inherit; } button { cursor:pointer; }
   .kpi-grid { grid-template-columns:1fr; }
   .page-context h1 { font-size:22px; }
 }
+
+/* 모바일 메인 대시보드: 알림센터와 간호 스테이션도 다른 섹션처럼 1열로 표시 */
+@media (max-width:760px) {
+  .main-grid { grid-template-columns:minmax(0,1fr); }
+  .main-grid > .panel { width:100%; min-width:0; box-sizing:border-box; }
+  .main-grid .alert-list,
+  .main-grid .staff-mini { width:100%; min-width:0; }
+  .main-grid .notice-card { width:100%; box-sizing:border-box; }
+  .main-grid .notice-body { min-width:0; overflow-wrap:anywhere; }
+  .main-grid .notice-body b,
+  .main-grid .notice-body small,
+  .main-grid .staff-row b,
+  .main-grid .staff-row small { overflow-wrap:anywhere; }
+  .main-grid .staff-row { min-width:0; flex-wrap:wrap; }
+  .main-grid .staff-row > div { min-width:0; overflow-wrap:anywhere; }
+  .main-grid .staff-row .duty { margin-left:auto; white-space:nowrap; }
+  .main-grid .wide-soft-button { box-sizing:border-box; max-width:100%; }
+}
