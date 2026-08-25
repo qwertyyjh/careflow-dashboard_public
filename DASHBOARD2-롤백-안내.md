@@ -1,13 +1,13 @@
 # CareFlow Dashboard 2 롤백 안내
 
-이 문서는 현재 개편 버전 21을 개편 직전 버전 20으로 되돌릴 때 사용하는 절차입니다.
+이 문서는 현재 개편 버전 22를 개편 직전 버전 20으로 되돌릴 때 사용하는 절차입니다.
 
 ## 기준 버전
 
 ### 현재 개편 버전
 
-- Sites 버전: `21`
-- Git 커밋: `a113a6ade59d7fd1399ba110f87ab6cf0d55dc4f`
+- Sites 버전: `22`
+- Git 커밋: `af72062ee9e164df9c3d8aa9ff0afaf4001f1116`
 - 공개 URL: https://careflow-dashboard2.abraham0925.chatgpt.site
 
 ### 개편 직전 버전

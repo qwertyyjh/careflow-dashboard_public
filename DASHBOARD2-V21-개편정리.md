@@ -5,6 +5,8 @@
 Sites 프로젝트: `appgprj_6a8be49ae3448191ba304761d21e496e`  
 Supabase 프로젝트: `radwgghzhfumkxlsgpvu` (원본 CareFlow와 분리)
 
+후속 글자 크기 수정은 [DASHBOARD2-V22-글자크기-수정.md](DASHBOARD2-V22-글자크기-수정.md)에 기록했습니다.
+
 ## 배포 식별자
 
 - Sites 저장 버전: `21`
