@@ -270,6 +270,39 @@ button, input { font:inherit; } button { cursor:pointer; }
   .ai-header-panel.maximized { top:16px; right:0; bottom:0; left:0; border-radius:18px 18px 0 0; }
 }
 
+/* 생년월일 입력 이후 만 나이·한국식 나이 표시 옵션 */
+.age-display-toggle {
+  display:inline-flex;
+  align-items:center;
+  gap:7px;
+  min-height:34px;
+  color:var(--muted);
+  font-size:12px;
+  font-weight:700;
+  white-space:nowrap;
+}
+.age-display-toggle input {
+  width:16px;
+  height:16px;
+  margin:0;
+  accent-color:var(--accent);
+}
+
+/* 데스크톱에서도 모바일과 같은 메뉴 바 토글 버튼을 헤더에 표시합니다. */
+@media (min-width:761px) {
+  .mobile-brand-row { gap:12px; }
+  .mobile-brand-row .mobile-menu-button {
+    display:grid;
+    place-items:center;
+    width:38px;
+    height:38px;
+    flex:0 0 38px;
+    font-size:20px;
+    border-color:var(--line);
+  }
+  .mobile-brand-row .brand { min-width:0; }
+}
+
 .mobile-menu-button,.mobile-search-toggle,.mobile-ai-trigger { display:none; }
 @media (max-width:760px) {
   .mobile-menu-button,.mobile-search-toggle,.mobile-ai-trigger { display:grid; }
@@ -1655,8 +1688,8 @@ button, input { font:inherit; } button { cursor:pointer; }
 
 /* 데스크톱 메뉴 폭은 참고 이미지의 빨간 표시선 기준으로 맞추고, 내부 요소는 약 70%로 축소합니다. */
 @media (min-width:761px) {
-  .app-body { grid-template-columns:345px minmax(0,1fr) !important; }
-  .app .html-sidebar { width:345px; padding:10px 14px 22px; }
+  .app-body { grid-template-columns:328px minmax(0,1fr) !important; }
+  .app .html-sidebar { width:328px; padding:10px 14px 22px; }
   .app .sidebar-top-nav { gap:11px; margin-bottom:11px; }
   .app .sidebar-top-nav button { min-height:34px; padding:6px 10px; font-size:13px; }
   .app .sidebar-control-actions {
@@ -1748,4 +1781,19 @@ button, input { font:inherit; } button { cursor:pointer; }
     overflow-wrap:anywhere;
     white-space:normal;
   }
+}
+
+/* 데스크톱에서도 모바일과 같은 메뉴 바 토글 버튼을 헤더에 표시합니다. */
+@media (min-width:761px) {
+  .mobile-brand-row { gap:12px; }
+  .mobile-brand-row .mobile-menu-button {
+    display:grid;
+    place-items:center;
+    width:38px;
+    height:38px;
+    flex:0 0 38px;
+    font-size:20px;
+    border-color:var(--line);
+  }
+  .mobile-brand-row .brand { min-width:0; }
 }
