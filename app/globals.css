@@ -1446,6 +1446,14 @@ button, input { font:inherit; } button { cursor:pointer; }
 .patient-focus-grid span,.patient-focus-grid b { display:block; }
 .patient-focus-grid span { color:var(--muted); font-size:9px; }
 .patient-focus-grid b { margin-top:5px; color:var(--ink); font-size:10px; line-height:1.4; overflow-wrap:anywhere; }
+
+/* 좁은 데스크톱·태블릿에서는 환자 카드를 한 열로 넓게 쌓아 내부 정보를 식별하기 쉽게 표시합니다. */
+@media (min-width:761px) and (max-width:1280px) {
+  .patient-grid { grid-template-columns:1fr; }
+  .patient-card { padding:18px; }
+  .patient-focus-grid { gap:10px; }
+}
+
 .management-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:var(--careflow-shape-gap); margin-top:18px; }
 .management-grid .setting-card { width:100%; cursor:pointer; }
 .accessibility-panel { margin-top:0 !important; }
