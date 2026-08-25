@@ -1423,6 +1423,10 @@ button, input { font:inherit; } button { cursor:pointer; }
   .app:has(.html-sidebar.mobile-open) .html-actions .bell-button { grid-column:3; grid-row:1; width:74px !important; height:74px !important; }
   .app:has(.html-sidebar.mobile-open) .html-actions .auth-logout-button { grid-column:2; grid-row:2; width:74px !important; height:74px !important; }
   .app:has(.html-sidebar.mobile-open) .html-actions .theme-toggle { grid-column:3; grid-row:2; width:74px !important; height:74px !important; }
+  .app:has(.html-sidebar.mobile-open) .html-actions .circle-btn { font-size:30px; }
+  .app:has(.html-sidebar.mobile-open) .html-actions .circle-btn > .icon { font-size:30px; }
+  .app:has(.html-sidebar.mobile-open) .html-actions .ai-header-button { font-size:24px !important; }
+  .app:has(.html-sidebar.mobile-open) .html-actions .auth-logout-button { font-size:32px !important; }
   .app:has(.html-sidebar.mobile-open) .html-actions .auth-user-chip {
     grid-column:1 / -1;
     grid-row:3;
@@ -1435,8 +1439,10 @@ button, input { font:inherit; } button { cursor:pointer; }
     text-overflow:clip;
     white-space:nowrap;
     overflow-wrap:normal;
-    letter-spacing:-.03em;
+    letter-spacing:-.05em;
     line-height:1.35;
+    font-size:18px !important;
+    font-weight:800;
     text-align:center;
   }
   .app:has(.html-sidebar.mobile-open) .html-sidebar {
