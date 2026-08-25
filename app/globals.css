@@ -415,7 +415,6 @@ button, input { font:inherit; } button { cursor:pointer; }
 .font-size-tools { display:flex; align-items:center; gap:4px; margin-left:auto; color:var(--muted); font-size:10px; font-weight:900; }
 .font-size-tools button { min-height:28px; padding:0 7px; border:1px solid var(--line); border-radius:8px; background:var(--panel); color:var(--muted); font-size:10px; font-weight:900; }
 .font-size-tools button.active { border-color:var(--accent); background:var(--accent); color:#fff; }
-.app .content { font-size:calc(1em * var(--careflow-scale, 1)); }
 .handoff-workspace { display:flex; flex-direction:column; gap:var(--careflow-shape-gap); }
 .handoff-workspace .panel { margin-top:0; }
 .shift-banner { display:flex; align-items:center; justify-content:space-between; gap:18px; border-left:5px solid var(--accent); }
