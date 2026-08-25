@@ -823,3 +823,101 @@ button, input { font:inherit; } button { cursor:pointer; }
   .qr-print-sheet { position:absolute; top:0; left:0; width:100%; max-width:420px; min-height:0; margin:0; padding:18mm 12mm; border:1px solid #b9cfc7; border-radius:0; box-shadow:none; }
   .qr-print-button { display:none !important; }
 }
+
+/* Dashboard2 compact header and consistent patient QR identification. */
+.html-header {
+  position:sticky;
+  top:0;
+  z-index:30;
+  grid-template-columns:auto minmax(0,1fr);
+  grid-template-areas:"brand actions" "nav nav";
+  gap:8px 18px;
+  padding:12px 28px 8px;
+}
+.html-actions { padding-right:50px; }
+.html-nav {
+  position:static;
+  min-height:36px;
+  align-items:center;
+  padding-top:4px;
+  border-top:1px solid var(--line);
+  overflow:visible;
+}
+.html-nav button { min-height:34px; padding:6px 16px; }
+.font-size-tools {
+  position:absolute;
+  top:12px;
+  right:28px;
+  z-index:2;
+  width:max-content;
+  margin:0;
+}
+.font-size-tools button { min-height:38px; padding-inline:9px; }
+
+.qr-inline-preview {
+  display:flex;
+  align-items:center;
+  gap:9px;
+  min-width:150px;
+  padding:7px;
+  border:1px solid var(--line);
+  border-radius:10px;
+  background:var(--panel);
+  color:var(--ink);
+}
+.qr-inline-preview img { display:block; width:112px; height:112px; background:#fff; border-radius:5px; }
+.qr-inline-preview > div { min-width:0; }
+.qr-inline-preview strong,.qr-inline-preview span { display:block; }
+.qr-inline-preview strong { color:var(--ink); font-size:14px; letter-spacing:.10em; font-variant-numeric:tabular-nums; }
+.qr-inline-preview span { margin-top:5px; color:var(--muted); font-size:10px; line-height:1.35; white-space:nowrap; }
+.qr-inline-preview.compact { min-width:116px; gap:7px; padding:5px; }
+.qr-inline-preview.compact img { width:72px; height:72px; }
+.qr-inline-preview.compact strong { font-size:11px; letter-spacing:.06em; }
+.qr-inline-preview.compact span { font-size:9px; }
+.qr-inline-empty { color:var(--muted); font-size:10px; }
+.table-wrap td .qr-inline-preview { margin:-5px 0; }
+
+@media (min-width:761px) {
+  .html-nav { width:100%; }
+  .html-actions .search { max-width:none; }
+}
+@media (max-width:760px) {
+  .html-header {
+    display:flex;
+    flex-direction:column;
+    align-items:stretch;
+    gap:8px;
+    padding:calc(10px + env(safe-area-inset-top)) 14px 6px;
+  }
+  .mobile-brand-row { width:100%; }
+  .html-actions {
+    display:grid;
+    grid-template-columns:minmax(0,1fr) repeat(3,40px);
+    width:100%;
+    padding-right:46px;
+    gap:8px;
+  }
+  .html-actions .search { display:flex; width:100%; min-width:0; height:40px; }
+  .html-actions .mobile-search-toggle { display:none; }
+  .html-actions .ai-header-button { display:grid; }
+  .html-actions .bell-button,
+  .html-actions > .circle-btn:not(.ai-header-button):not(.theme-toggle):not(.auth-logout-button) { display:none; }
+  .html-actions .auth-logout-button,
+  .html-actions .theme-toggle { display:grid; width:40px; height:40px; }
+  .html-nav {
+    width:100%;
+    min-height:34px;
+    margin:0;
+    padding:2px 0 0;
+    gap:8px;
+    border-top:1px solid var(--line);
+    overflow-x:auto;
+  }
+  .html-nav button { flex:0 0 auto; min-height:32px; padding:4px 11px; font-size:11px; }
+  .font-size-tools { top:calc(10px + env(safe-area-inset-top) + 54px); right:14px; }
+  .font-size-tools button { min-height:40px; padding-inline:7px; font-size:11px; }
+  .patient-card .qr-inline-preview { justify-content:flex-start; }
+  .patient-card .qr-inline-preview.compact { width:100%; }
+  .patient-card .qr-inline-preview.compact img { width:64px; height:64px; }
+  .table-wrap td .qr-inline-preview { margin:0; }
+}
