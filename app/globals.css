@@ -1660,21 +1660,12 @@ button, input { font:inherit; } button { cursor:pointer; }
   color:#fff !important;
 }
 
-/* 브랜드 인터랙션: 아이콘은 사이드바 토글, 영문명은 홈 이동으로 사용합니다. */
+/* 브랜드 인터랙션: 햄버거는 메뉴 제어, 브랜드 영역은 홈 이동으로 사용합니다. */
 .brand-copy { min-width:0; }
-.brand-sidebar-toggle,
-.brand-name {
-  cursor:pointer;
-}
-.brand-sidebar-toggle {
-  flex:0 0 auto;
-  padding:0;
-  border:0;
-}
-.brand-sidebar-toggle:hover,
-.brand-sidebar-toggle:focus-visible { filter:brightness(1.12); outline:2px solid var(--accent); outline-offset:3px; }
-.brand-name {
-  display:block;
+.brand-home {
+  display:flex;
+  align-items:center;
+  gap:10px;
   margin:0;
   padding:0;
   border:0;
@@ -1682,9 +1673,11 @@ button, input { font:inherit; } button { cursor:pointer; }
   color:inherit;
   font:inherit;
   text-align:left;
+  cursor:pointer;
 }
-.brand-name:hover,
-.brand-name:focus-visible { color:var(--accent); text-decoration:underline; outline:none; }
+.brand-home:hover .brand-mark,
+.brand-home:focus-visible .brand-mark { filter:brightness(1.12); }
+.brand-home:focus-visible { outline:2px solid var(--accent); outline-offset:4px; border-radius:8px; }
 
 /* 데스크톱 메뉴 폭은 참고 이미지의 빨간 표시선 오른쪽 경계에 맞춰 256px로 고정합니다. */
 @media (min-width:761px) {
