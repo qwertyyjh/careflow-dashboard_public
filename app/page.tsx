@@ -281,6 +281,7 @@ function formatAuthError(error: DbErrorLike | null | undefined) {
   if (/email rate limit exceeded|rate limit/i.test(message)) return "무료 인증 메일 발송 한도를 초과했습니다. 잠시 후 다시 시도해 주세요.";
   if (/token.*(expired|invalid)|otp.*(expired|invalid)/i.test(message)) return "인증코드가 만료되었거나 올바르지 않습니다.";
   if (error?.code === "23505" || /profiles_username_lower_unique/i.test(message)) return "이미 사용 중인 아이디입니다.";
+  if (/database error saving new user/i.test(message)) return "회원가입 정보를 저장하지 못했습니다. 아이디가 이미 사용 중이면 다른 아이디를 입력해 주세요. 계속되면 관리자에게 DB 설정 확인을 요청해 주세요.";
   return formatDbError(error);
 }
 
@@ -333,6 +334,14 @@ function AuthScreen() {
     }
     setBusy(true); setMessage("");
     try {
+      if (mode === "signup") {
+        const availability = await supabase.rpc("is_username_available", { candidate: username.trim() });
+        if (availability.error) throw availability.error;
+        if (availability.data !== true) {
+          setMessage("이미 사용 중인 아이디입니다. 다른 아이디를 입력해 주세요.");
+          return;
+        }
+      }
       const result = mode === "login"
         ? await supabase.auth.signInWithPassword({ email: normalizedEmail, password })
         : await supabase.auth.signUp({ email: normalizedEmail, password, options: { emailRedirectTo: window.location.origin, data: { display_name: username.trim(), username: username.trim() } } });
