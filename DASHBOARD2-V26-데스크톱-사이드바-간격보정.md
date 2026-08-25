@@ -28,7 +28,6 @@ Git 커밋: `918744ec8b45c4ebcb0fe0c2e3bcbf30155b0acc`
 - `npm test`: 통과
 - `npm run build`: 통과
 - `git diff --check`: 통과
-- 공개 URL HTTP 응답: 배포 도구에서 성공 확인
+- 공개 URL HTTP 응답: HTTP 200 확인
 
 브라우저 자동화 세션은 연결되지 않아 Safari에서 직접 클릭한 시각 검증은 수행하지 못했습니다. 따라서 실제 화면에서 확인할 때는 데스크톱에서 캐시를 무시한 새로고침 후 사이드바 상단을 확인해야 합니다.
-
