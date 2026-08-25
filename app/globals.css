@@ -927,3 +927,58 @@ button, input { font:inherit; } button { cursor:pointer; }
   .patient-card .qr-inline-preview.compact img { width:64px; height:64px; }
   .table-wrap td .qr-inline-preview { margin:0; }
 }
+
+/* 데스크톱에서는 상단 네비게이션을 초록색 사이드바의 빈 공간으로 이동해 헤더를 얇게 유지합니다. */
+@media (min-width:761px) {
+  .html-header {
+    grid-template-areas:"brand actions";
+    grid-template-rows:auto;
+    gap:0 18px;
+    overflow:visible;
+  }
+  .html-nav {
+    position:absolute;
+    top:100%;
+    left:0;
+    z-index:31;
+    display:flex;
+    align-items:center;
+    justify-content:flex-start;
+    flex-wrap:nowrap;
+    width:220px;
+    min-height:58px;
+    margin:0;
+    padding:8px 22px;
+    border:0;
+    background:#133f2f;
+    overflow:visible;
+  }
+  .html-nav button {
+    flex:0 0 auto;
+    min-height:36px;
+    padding:6px 12px;
+    border:1px solid transparent;
+    border-radius:9px;
+    color:rgba(255,255,255,.82);
+    font-size:12px;
+  }
+  .html-nav button.active {
+    color:#060e1f;
+    background:var(--page);
+    border-color:transparent;
+  }
+  .html-sidebar { padding-top:90px; }
+}
+
+@media (max-width:760px) {
+  .html-nav {
+    position:static;
+    width:100%;
+    min-height:34px;
+    margin:0;
+    padding:2px 0 0;
+    border-top:1px solid var(--line);
+    background:transparent;
+  }
+  .html-sidebar { padding-top:78px; }
+}
