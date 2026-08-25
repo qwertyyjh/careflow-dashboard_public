@@ -1627,6 +1627,79 @@ button, input { font:inherit; } button { cursor:pointer; }
   color:#fff !important;
 }
 
+/* 브랜드 인터랙션: 아이콘은 사이드바 토글, 영문명은 홈 이동으로 사용합니다. */
+.brand-copy { min-width:0; }
+.brand-sidebar-toggle,
+.brand-name {
+  cursor:pointer;
+}
+.brand-sidebar-toggle {
+  flex:0 0 auto;
+  padding:0;
+  border:0;
+}
+.brand-sidebar-toggle:hover,
+.brand-sidebar-toggle:focus-visible { filter:brightness(1.12); outline:2px solid var(--accent); outline-offset:3px; }
+.brand-name {
+  display:block;
+  margin:0;
+  padding:0;
+  border:0;
+  background:transparent;
+  color:inherit;
+  font:inherit;
+  text-align:left;
+}
+.brand-name:hover,
+.brand-name:focus-visible { color:var(--accent); text-decoration:underline; outline:none; }
+
+/* 데스크톱 메뉴 폭은 참고 이미지의 빨간 표시선 기준으로 맞추고, 내부 요소는 약 70%로 축소합니다. */
+@media (min-width:761px) {
+  .app-body { grid-template-columns:345px minmax(0,1fr) !important; }
+  .app .html-sidebar { width:345px; padding:10px 14px 22px; }
+  .app .sidebar-top-nav { gap:11px; margin-bottom:11px; }
+  .app .sidebar-top-nav button { min-height:34px; padding:6px 10px; font-size:13px; }
+  .app .sidebar-control-actions {
+    grid-template-columns:repeat(3,52px);
+    column-gap:11px;
+    row-gap:11px;
+    margin-bottom:11px;
+    padding-bottom:11px;
+  }
+  .app .sidebar-control-actions .circle-btn { width:52px; height:52px; font-size:21px; }
+  .app .sidebar-control-actions .circle-btn > .icon { font-size:21px; }
+  .app .sidebar-control-actions .ai-header-button { font-size:17px; }
+  .app .sidebar-control-actions .auth-logout-button { font-size:23px; }
+  .app .sidebar-control-actions .sidebar-account-button {
+    min-height:24px;
+    font-size:13px;
+    line-height:1.35;
+  }
+  .app .sidebar-menu { gap:2px; padding:0; }
+  .app .sidebar-menu button {
+    min-height:36px;
+    padding:10px 9px;
+    font-size:13px;
+  }
+  .app .sidebar-menu button.active { margin-right:-15px; }
+  .app .sidebar-menu button.active::before,
+  .app .sidebar-menu button.active::after { height:15px; }
+  .app .sidebar-menu button.active::before { top:-15px; background:radial-gradient(circle 15px at left top,transparent 0 14.5px,var(--page) 15px); }
+  .app .sidebar-menu button.active::after { bottom:-15px; background:radial-gradient(circle 15px at left bottom,transparent 0 14.5px,var(--page) 15px); }
+  .app .sidebar-footer { font-size:10px; }
+  .app.sidebar-collapsed .app-body { grid-template-columns:0 minmax(0,1fr) !important; }
+  .app.sidebar-collapsed .html-sidebar {
+    width:0;
+    min-width:0;
+    padding-right:0;
+    padding-left:0;
+    overflow:hidden;
+    border-right:0;
+    visibility:hidden;
+  }
+  .app.sidebar-collapsed .html-sidebar > * { pointer-events:none; opacity:0; }
+}
+
 /* QR 환자 선택 영역은 모바일 폭 안에서 모든 자식 요소가 함께 줄어들도록 합니다. */
 @media (max-width:760px) {
   .app .qr-workspace,
