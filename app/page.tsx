@@ -267,7 +267,8 @@ function DataPanel({ store, kind, setKind }: { store: Store; kind: DataKind; set
   return <section className="panel"><Title ey="SAMPLE DATA TABLE" title="SAMPLE Supabase DB 표" /><p className="muted">모바일에서는 표를 좌우로 밀어 모든 열을 확인할 수 있으며, 데스크탑과 동일한 데이터가 표시됩니다.</p><div className="segmented">{tabs.map(([value, label]) => <button key={value} className={kind === value ? "active" : ""} onClick={() => setKind(value)}>{label}</button>)}</div><div className="table-wrap"><div className="table-note">SAMPLE / MOCKUP 데이터만 표시</div>{table}</div></section>;
 }
 
-type AuthMode = "login" | "signup";
+type AuthMode = "login" | "signup" | "reset";
+type ResetKind = "password" | "username" | "both";
 
 const usernamePattern = /^[A-Za-z0-9_]{4,20}$/;
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -294,23 +295,70 @@ async function ensureProfile(user: { id: string; email?: string | null }, displa
   if (error) throw error;
 }
 
-function AuthScreen() {
+function AuthScreen({ recoveryUser, recoveryKind }: { recoveryUser?: { id: string; email?: string | null }; recoveryKind?: ResetKind }) {
   const [mode, setMode] = useState<AuthMode>("login");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [username, setUsername] = useState("");
   const [verificationCode, setVerificationCode] = useState("");
   const [verificationPending, setVerificationPending] = useState(false);
+  const [resetIdentifier, setResetIdentifier] = useState("");
+  const [resetKind, setResetKind] = useState<ResetKind>(recoveryKind ?? "password");
+  const [resetNewUsername, setResetNewUsername] = useState("");
+  const [resetNewPassword, setResetNewPassword] = useState("");
+  const [resetPasswordConfirm, setResetPasswordConfirm] = useState("");
+  const [resetLinkSent, setResetLinkSent] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
 
   const changeMode = (nextMode: AuthMode) => {
-    setMode(nextMode); setMessage(""); setVerificationCode(""); setVerificationPending(false);
+    setMode(nextMode); setMessage(""); setVerificationCode(""); setVerificationPending(false); setResetLinkSent(false);
+  };
+
+  const resetRequest = async (action: "send_link" | "complete_link_reset") => {
+    if (!supabase) throw new Error("Supabase 연결 설정이 없습니다.");
+    const { data, error } = await supabase.functions.invoke<{ ok?: boolean; message?: string }>("password-reset", {
+      body: {
+        action,
+        identifier: resetIdentifier.trim(),
+        resetKind,
+        newUsername: resetNewUsername.trim(),
+        newPassword: resetNewPassword,
+      },
+    });
+    if (error) throw error;
+    if (!data?.ok) throw new Error(data?.message ?? "요청을 처리할 수 없습니다.");
+    return data.message ?? "요청이 처리되었습니다.";
   };
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!supabase) { setMessage("Supabase 연결 설정이 없습니다."); return; }
+    if (recoveryUser) {
+      if ((resetKind === "username" || resetKind === "both") && !usernamePattern.test(resetNewUsername.trim())) { setMessage("새 아이디는 영문·숫자·밑줄(_) 4~20자로 입력해 주세요."); return; }
+      if ((resetKind === "password" || resetKind === "both") && resetNewPassword.length < 8) { setMessage("새 비밀번호는 8자 이상 입력해 주세요."); return; }
+      if ((resetKind === "password" || resetKind === "both") && resetNewPassword !== resetPasswordConfirm) { setMessage("새 비밀번호가 서로 일치하지 않습니다."); return; }
+      setBusy(true); setMessage("");
+      try {
+        const result = await resetRequest("complete_link_reset");
+        setResetNewPassword(""); setResetPasswordConfirm(""); setMessage(result);
+        await supabase.auth.signOut();
+      } catch (error) {
+        setMessage(`재설정 실패: ${formatAuthError(error as DbErrorLike)}`);
+      } finally { setBusy(false); }
+      return;
+    }
+    if (mode === "reset") {
+      if (!emailPattern.test(resetIdentifier.trim()) && !usernamePattern.test(resetIdentifier.trim())) { setMessage("가입 시 사용한 이메일 또는 아이디를 입력해 주세요."); return; }
+      setBusy(true); setMessage("");
+      try {
+        const result = await resetRequest("send_link");
+        setResetLinkSent(true); setMessage(result);
+      } catch (error) {
+        setMessage(`재설정 링크 발송 실패: ${formatAuthError(error as DbErrorLike)}`);
+      } finally { setBusy(false); }
+      return;
+    }
     const normalizedEmail = email.trim();
     if (mode === "signup" && !verificationPending) {
       if (!emailPattern.test(normalizedEmail)) { setMessage("유효한 이메일 주소를 입력해 주세요."); return; }
@@ -359,6 +407,12 @@ function AuthScreen() {
   };
 
   const resendCode = async () => {
+    if (mode === "reset") {
+      if (!resetIdentifier.trim()) { setMessage("먼저 이메일 또는 아이디를 입력해 주세요."); return; }
+      setBusy(true); setMessage("");
+      try { setResetLinkSent(true); setMessage(await resetRequest("send_link")); } catch (error) { setMessage(`재설정 링크 재전송 실패: ${formatAuthError(error as DbErrorLike)}`); } finally { setBusy(false); }
+      return;
+    }
     if (!supabase || !emailPattern.test(email.trim())) { setMessage("먼저 유효한 이메일 주소를 입력해 주세요."); return; }
     setBusy(true); setMessage("");
     try {
@@ -377,25 +431,36 @@ function AuthScreen() {
     if (error) { setMessage(`Google 로그인 실패: ${formatDbError(error)}`); setBusy(false); }
   };
 
-  return <main className="auth-shell"><section className="auth-card" aria-labelledby="auth-title"><div className="auth-brand"><Logo /><span className="auth-badge">ISOLATED SUPABASE</span></div><p className="auth-kicker">CAREFLOW DASHBOARD 2</p><h1 id="auth-title">CareFlow에 {mode === "login" ? "로그인" : "가입"}</h1><p className="auth-description">원본 사이트와 분리된 무료 Supabase 프로젝트를 사용하는 새 대시보드입니다.</p><div className="auth-tabs" role="tablist" aria-label="인증 방식"><button type="button" className={mode === "login" ? "active" : ""} onClick={() => changeMode("login")} role="tab" aria-selected={mode === "login"}>로그인</button><button type="button" className={mode === "signup" ? "active" : ""} onClick={() => changeMode("signup")} role="tab" aria-selected={mode === "signup"}>회원가입</button></div><form className="auth-form" onSubmit={submit}><label>이메일<input required type="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="name@example.com" disabled={verificationPending} />{verificationPending && <small className="auth-field-help">인증코드는 이 이메일로 발송됩니다.</small>}</label>{mode === "signup" && verificationPending && <label>이메일 인증코드<input required inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} value={verificationCode} onChange={(event) => setVerificationCode(event.target.value.replace(/\D/g, "").slice(0, 6))} placeholder="6자리 숫자" /></label>}{mode === "signup" && !verificationPending && <label>아이디<input required minLength={4} maxLength={20} pattern="[A-Za-z0-9_]{4,20}" autoComplete="username" value={username} onChange={(event) => setUsername(event.target.value)} placeholder="영문·숫자·밑줄 4~20자" /><small className="auth-field-help">로그인에는 이메일과 비밀번호를 사용합니다.</small></label>}{mode === "signup" && !verificationPending && <label>비밀번호<input required minLength={8} type="password" autoComplete="new-password" value={password} onChange={(event) => setPassword(event.target.value)} placeholder="8자 이상" /></label>}{mode === "login" && <label>비밀번호<input required minLength={6} type="password" autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} placeholder="6자 이상" /></label>}<button className="auth-submit" disabled={busy}>{busy ? "처리 중…" : verificationPending ? "인증코드 확인" : mode === "login" ? "로그인" : "회원가입"}</button>{verificationPending && <button type="button" className="auth-resend" onClick={() => void resendCode()} disabled={busy}>인증코드 다시 보내기</button>}</form><div className="auth-divider"><span>또는</span></div><button type="button" className="google-button" onClick={() => void googleLogin()} disabled={busy || verificationPending}>G&nbsp;&nbsp; Google로 계속하기</button>{message && <p className={`auth-message ${message.includes("실패") ? "error" : "success"}`} role="status" aria-live="polite">{message}</p>}<p className="auth-note">SAMPLE / MOCKUP 데이터만 사용하며, 원본 DB와 계정·데이터를 공유하지 않습니다.<br />무료 Supabase 기본 메일 정책에 따라 인증 메일 수신 주소가 제한될 수 있습니다.</p></section></main>;
+  const recovery = Boolean(recoveryUser);
+  return <main className="auth-shell"><section className="auth-card" aria-labelledby="auth-title"><div className="auth-brand"><Logo /><span className="auth-badge">ISOLATED SUPABASE</span></div><p className="auth-kicker">CAREFLOW DASHBOARD 2</p><h1 id="auth-title">{recovery ? "계정 재설정" : mode === "reset" ? "계정 재설정" : `CareFlow에 ${mode === "login" ? "로그인" : "가입"}`}</h1><p className="auth-description">{recovery ? "이메일 링크로 본인 확인이 완료되었습니다. 변경할 정보를 입력해 주세요." : mode === "reset" ? "등록된 이메일 또는 아이디를 입력하면 이메일로 재설정 링크를 보냅니다." : "원본 사이트와 분리된 무료 Supabase 프로젝트를 사용하는 새 대시보드입니다."}</p>{recovery ? <p className="auth-field-help auth-recovery-note">{recoveryUser?.email ?? "등록 이메일"}의 재설정 링크를 통해 안전하게 접근했습니다.</p> : mode === "reset" ? <button type="button" className="auth-link auth-reset-back" onClick={() => changeMode("login")}>← 로그인으로 돌아가기</button> : <div className="auth-tabs" role="tablist" aria-label="인증 방식"><button type="button" className={mode === "login" ? "active" : ""} onClick={() => changeMode("login")} role="tab" aria-selected={mode === "login"}>로그인</button><button type="button" className={mode === "signup" ? "active" : ""} onClick={() => changeMode("signup")} role="tab" aria-selected={mode === "signup"}>회원가입</button></div>}<form id="auth-form" className="auth-form" onSubmit={submit}>{recovery ? <><label>재설정 대상<select value={resetKind} onChange={(event) => setResetKind(event.target.value as ResetKind)}><option value="password">비밀번호 재설정</option><option value="username">아이디 재설정</option><option value="both">아이디와 비밀번호 모두 재설정</option></select></label>{(resetKind === "username" || resetKind === "both") && <label>새 아이디<input required minLength={4} maxLength={20} pattern="[A-Za-z0-9_]{4,20}" autoComplete="username" value={resetNewUsername} onChange={(event) => setResetNewUsername(event.target.value)} placeholder="영문·숫자·밑줄 4~20자" /></label>}{(resetKind === "password" || resetKind === "both") && <><label>새 비밀번호<input required minLength={8} type="password" autoComplete="new-password" value={resetNewPassword} onChange={(event) => setResetNewPassword(event.target.value)} placeholder="8자 이상" /></label><label>새 비밀번호 확인<input required minLength={8} type="password" autoComplete="new-password" value={resetPasswordConfirm} onChange={(event) => setResetPasswordConfirm(event.target.value)} placeholder="새 비밀번호를 한 번 더 입력" /></label></>}</> : mode === "reset" ? <><label>아이디 또는 이메일<input required value={resetIdentifier} onChange={(event) => setResetIdentifier(event.target.value)} placeholder="가입 시 사용한 이메일 또는 아이디" disabled={resetLinkSent} /><small className="auth-field-help">재설정 링크는 등록된 이메일 주소로 발송됩니다.</small></label><label>재설정 대상<select value={resetKind} onChange={(event) => setResetKind(event.target.value as ResetKind)} disabled={resetLinkSent}><option value="password">비밀번호 재설정</option><option value="username">아이디 재설정</option><option value="both">아이디와 비밀번호 모두 재설정</option></select></label>{resetLinkSent && <p className="auth-field-help">메일의 “재설정 링크”를 열어 새 정보를 입력해 주세요.</p>}</> : <><label>이메일<input required type="email" autoComplete="email" value={email} onChange={(event) => setEmail(event.target.value)} placeholder="name@example.com" disabled={verificationPending} />{verificationPending && <small className="auth-field-help">이메일 인증은 현재 꺼져 있습니다.</small>}</label>{mode === "signup" && !verificationPending && <label>아이디<input required minLength={4} maxLength={20} pattern="[A-Za-z0-9_]{4,20}" autoComplete="username" value={username} onChange={(event) => setUsername(event.target.value)} placeholder="영문·숫자·밑줄 4~20자" /><small className="auth-field-help">로그인에는 이메일과 비밀번호를 사용합니다.</small></label>}{mode === "signup" && !verificationPending && <label>비밀번호<input required minLength={8} type="password" autoComplete="new-password" value={password} onChange={(event) => setPassword(event.target.value)} placeholder="8자 이상" /></label>}{mode === "login" && <label>비밀번호<input required minLength={6} type="password" autoComplete="current-password" value={password} onChange={(event) => setPassword(event.target.value)} placeholder="6자 이상" /></label>}</>}</form><button className="auth-submit" disabled={busy} form="auth-form">{busy ? "처리 중…" : recovery ? "변경사항 저장" : mode === "reset" ? resetLinkSent ? "재설정 링크 다시 보내기" : "재설정 링크 받기" : mode === "login" ? "로그인" : "회원가입"}</button>{!recovery && mode === "reset" && resetLinkSent && <button type="button" className="auth-resend" onClick={() => void resendCode()} disabled={busy}>재설정 링크 다시 보내기</button>}{!recovery && mode === "login" && <button type="button" className="auth-link auth-forgot" onClick={() => changeMode("reset")}>아이디·비밀번호 재설정</button>}{!recovery && mode !== "reset" && <><div className="auth-divider"><span>또는</span></div><button type="button" className="google-button" onClick={() => void googleLogin()} disabled={busy || verificationPending}>G&nbsp;&nbsp; Google로 계속하기</button></>}{message && <p className={`auth-message ${message.includes("실패") ? "error" : "success"}`} role="status" aria-live="polite">{message}</p>}<p className="auth-note">SAMPLE / MOCKUP 데이터만 사용하며, 원본 DB와 계정·데이터를 공유하지 않습니다.<br />회원가입 이메일 인증은 현재 꺼져 있으며, 계정 재설정은 등록 이메일의 링크 방식으로 진행합니다.</p></section></main>;
 }
 
 export default function Home() {
   const [session, setSession] = useState<Session | null>(null);
+  const [recoveryUser, setRecoveryUser] = useState<{ id: string; email?: string | null } | null>(null);
+  const [recoveryKind] = useState<ResetKind>(() => {
+    if (typeof window === "undefined") return "password";
+    const queryKind = new URLSearchParams(window.location.search).get("reset_kind");
+    return queryKind === "password" || queryKind === "username" || queryKind === "both" ? queryKind : "password";
+  });
   const [checking, setChecking] = useState(() => Boolean(supabase));
 
   useEffect(() => {
     if (!supabase) return;
     let mounted = true;
     void supabase.auth.getSession().then(({ data }) => { if (mounted) { setSession(data.session); setChecking(false); } });
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, nextSession) => {
-      if (mounted) { setSession(nextSession); setChecking(false); }
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, nextSession) => {
+      if (!mounted) return;
+      if (event === "PASSWORD_RECOVERY" && nextSession?.user) setRecoveryUser({ id: nextSession.user.id, email: nextSession.user.email });
+      if (event === "SIGNED_OUT") setRecoveryUser(null);
+      setSession(nextSession); setChecking(false);
     });
     return () => { mounted = false; subscription.unsubscribe(); };
   }, []);
 
   if (checking) return <main className="auth-shell"><section className="auth-card auth-loading"><Logo /><p>Supabase 인증 상태를 확인하는 중입니다…</p></section></main>;
   if (!supabase) return <main className="auth-shell"><section className="auth-card"><Logo /><p className="auth-message error">Supabase 연결 설정을 확인해 주세요.</p></section></main>;
+  if (recoveryUser) return <AuthScreen recoveryUser={recoveryUser} recoveryKind={recoveryKind} />;
   if (!session) return <AuthScreen />;
   return <DashboardPage userEmail={session.user.email ?? "CareFlow 사용자"} onSignOut={async () => { await supabase.auth.signOut(); }} />;
 }
