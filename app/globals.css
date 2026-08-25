@@ -1160,5 +1160,5 @@ button, input { font:inherit; } button { cursor:pointer; }
     border-color:rgba(255,255,255,.28);
     background:transparent;
   }
-  .app:has(.html-sidebar.mobile-open) .html-sidebar { padding-top:176px; }
+  .app:has(.html-sidebar.mobile-open) .html-sidebar { padding-top:214px; }
 }
