@@ -1704,9 +1704,17 @@ button, input { font:inherit; } button { cursor:pointer; }
   .app .sidebar-control-actions .ai-header-button { font-size:17px; }
   .app .sidebar-control-actions .auth-logout-button { font-size:23px; }
   .app .sidebar-control-actions .sidebar-account-button {
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    justify-self:stretch;
     min-height:24px;
     font-size:13px;
     line-height:1.35;
+    text-align:center;
+    overflow:hidden;
+    text-overflow:ellipsis;
+    white-space:nowrap;
   }
   .app .sidebar-menu { gap:2px; padding:0; }
   .app .sidebar-menu button {
