@@ -692,7 +692,7 @@ button, input { font:inherit; } button { cursor:pointer; }
 .app.dark .html-nav button.active { color:var(--muted); }
 .font-size-tools { grid-area:font; width:max-content; margin:0; }
 .font-size-tools button { border-radius:6px; background:var(--panel); }
-.app-body { display:grid; grid-template-columns:220px minmax(0,1fr); min-height:calc(100vh - 120px); }
+.app-body { display:grid; grid-template-columns:256px minmax(0,1fr); min-height:calc(100vh - 120px); }
 .html-sidebar {
   width:auto;
   min-height:calc(100vh - 120px);
@@ -773,7 +773,7 @@ button, input { font:inherit; } button { cursor:pointer; }
 @media (max-width:1050px) and (min-width:761px) {
   .html-header { grid-template-columns:auto minmax(0,1fr); grid-template-areas:"brand actions" "nav nav" "font font"; }
   .font-size-tools { justify-self:end; }
-  .app-body { grid-template-columns:220px minmax(0,1fr); }
+  .app-body { grid-template-columns:256px minmax(0,1fr); }
 }
 @media (max-width:760px) {
   .html-header { display:flex; align-items:flex-start; flex-direction:column; gap:12px; padding:12px 16px; }
@@ -1686,10 +1686,10 @@ button, input { font:inherit; } button { cursor:pointer; }
 .brand-name:hover,
 .brand-name:focus-visible { color:var(--accent); text-decoration:underline; outline:none; }
 
-/* 데스크톱 메뉴 폭은 참고 이미지의 빨간 표시선 기준인 220px로 고정합니다. */
+/* 데스크톱 메뉴 폭은 참고 이미지의 빨간 표시선 오른쪽 경계에 맞춰 256px로 고정합니다. */
 @media (min-width:761px) {
-  .app-body { grid-template-columns:220px minmax(0,1fr) !important; }
-  .app .html-sidebar { width:220px; padding:10px 14px 22px; }
+  .app-body { grid-template-columns:256px minmax(0,1fr) !important; }
+  .app .html-sidebar { width:256px; padding:10px 14px 22px; }
   .app .sidebar-top-nav { gap:11px; margin-bottom:11px; }
   .app .sidebar-top-nav button { min-height:34px; padding:6px 10px; font-size:13px; }
   .app .sidebar-control-actions {
