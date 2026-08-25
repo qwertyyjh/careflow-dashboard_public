@@ -971,14 +971,51 @@ button, input { font:inherit; } button { cursor:pointer; }
 }
 
 @media (max-width:760px) {
+  .html-header { z-index:90; }
   .html-nav {
-    position:static;
+    position:fixed;
+    top:0;
+    left:-100vw;
+    z-index:100;
+    display:none;
     width:100%;
     min-height:34px;
     margin:0;
     padding:2px 0 0;
-    border-top:1px solid var(--line);
-    background:transparent;
+    border:0;
+    background:#133f2f;
   }
   .html-sidebar { padding-top:78px; }
+  .app:has(.html-sidebar.mobile-open) .html-header {
+    background:transparent;
+    border-bottom-color:transparent;
+    pointer-events:none;
+  }
+  .app:has(.html-sidebar.mobile-open) .html-header > .mobile-brand-row,
+  .app:has(.html-sidebar.mobile-open) .html-header > .html-actions { visibility:hidden; }
+  .app:has(.html-sidebar.mobile-open) .html-nav {
+    left:0;
+    display:flex;
+    align-items:center;
+    justify-content:flex-start;
+    flex-wrap:nowrap;
+    width:min(292px,86vw);
+    min-height:58px;
+    padding:8px 18px;
+    pointer-events:auto;
+  }
+  .app:has(.html-sidebar.mobile-open) .html-nav button {
+    flex:0 0 auto;
+    min-height:36px;
+    padding:6px 11px;
+    border:1px solid transparent;
+    border-radius:9px;
+    color:rgba(255,255,255,.82);
+    font-size:11px;
+  }
+  .app:has(.html-sidebar.mobile-open) .html-nav button.active {
+    color:#060e1f;
+    background:var(--page);
+    border-color:transparent;
+  }
 }
