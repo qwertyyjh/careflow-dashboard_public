@@ -1618,3 +1618,53 @@ button, input { font:inherit; } button { cursor:pointer; }
   background:#dcefe8 !important;
   color:#12382d !important;
 }
+
+/* QR 환자 선택 영역은 모바일 폭 안에서 모든 자식 요소가 함께 줄어들도록 합니다. */
+@media (max-width:760px) {
+  .app .qr-workspace,
+  .app .qr-workspace .panel,
+  .app .qr-patient-selector {
+    min-width:0;
+    width:100%;
+  }
+  .app .qr-patient-selector {
+    grid-template-columns:minmax(0,1fr);
+    gap:14px;
+  }
+  .app .qr-patient-selector > *,
+  .app .qr-patient-selector label,
+  .app .qr-patient-selector select,
+  .app .qr-empty,
+  .app .qr-print-sheet {
+    min-width:0;
+    max-width:100%;
+  }
+  .app .qr-patient-selector select {
+    width:100%;
+  }
+  .app .qr-empty {
+    min-height:180px;
+    padding:18px 14px;
+    overflow-wrap:anywhere;
+    white-space:normal;
+    line-height:1.6;
+  }
+  .app .qr-print-sheet {
+    width:100%;
+    padding:14px 12px;
+    overflow:hidden;
+  }
+  .app .qr-print-sheet img {
+    width:min(100%,220px);
+    height:auto;
+    aspect-ratio:1;
+  }
+  .app .qr-print-sheet strong,
+  .app .qr-print-sheet h3,
+  .app .qr-print-sheet p,
+  .app .qr-print-sheet small {
+    max-width:100%;
+    overflow-wrap:anywhere;
+    white-space:normal;
+  }
+}
