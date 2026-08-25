@@ -1189,6 +1189,22 @@ button, input { font:inherit; } button { cursor:pointer; }
 .font-scale-setting input { grid-column:1/-1; width:100%; accent-color:var(--accent); }
 .notice-meta { line-height:1.45; }
 
+/* 환자 중심 작업공간: 카드에서 바로 수정하고 표시 순서를 드래그·저장 */
+.patient-workspace-actions { display:flex; align-items:center; justify-content:flex-end; flex-wrap:wrap; gap:7px; }
+.patient-edit-panel { margin-top:0 !important; }
+.patient-edit-form { margin-top:16px; }
+.patient-edit-form .edit-form-spacer { display:block; }
+.patient-edit-form .edit-section-label { padding-top:13px; border-top:1px solid var(--line); color:var(--accent); font-size:11px; font-weight:900; letter-spacing:.04em; }
+.reorder-help { margin:14px 0 0; padding:10px 12px; border:1px solid color-mix(in srgb,var(--accent) 25%,var(--line)); border-radius:9px; background:var(--soft); color:var(--muted); font-size:11px; line-height:1.55; }
+.reorder-help b { color:var(--accent); }
+.workspace-message { margin:0; padding:11px 13px; border-radius:9px; }
+.patient-drag-item { position:relative; min-width:0; }
+.patient-drag-item.is-draggable { cursor:grab; }
+.patient-drag-item.is-draggable:active { cursor:grabbing; }
+.patient-drag-item.is-draggable .patient-card { border-style:dashed; }
+.drag-handle { position:absolute; z-index:1; top:10px; left:10px; width:22px; height:22px; display:grid; place-items:center; border-radius:6px; background:var(--soft); color:var(--accent); font-size:16px; line-height:1; pointer-events:none; }
+.patient-drag-item.is-draggable .patient-card { padding-top:39px; }
+
 /* 환경설정·관리 작업공간도 웹 대시보드와 동일한 공통 초록색 사이드바를 사용 */
 .app .html-sidebar { background:#133f2f; }
 .app.dark .html-sidebar { background:#133f2f; }
@@ -1209,6 +1225,9 @@ button, input { font:inherit; } button { cursor:pointer; }
   .view-mode-switch > span { width:100%; }
   .view-mode-switch button { flex:1; min-width:0; padding-inline:8px; }
   .qr-paper-select { width:100%; }
+  .patient-workspace-actions { width:100%; justify-content:flex-start; }
+  .patient-workspace-actions button { flex:1 1 auto; min-width:0; }
+  .patient-edit-form .edit-form-spacer { display:none; }
 }
 
 @media print {
