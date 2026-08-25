@@ -482,7 +482,9 @@ button, input { font:inherit; } button { cursor:pointer; }
 
   .html-sidebar {
     padding:16px 22px 32px;
+    justify-content:flex-start;
   }
+  .html-sidebar > .sidebar-footer { margin-top:auto; }
   .sidebar-control-actions {
     display:grid;
     grid-template-columns:repeat(3,38px);
