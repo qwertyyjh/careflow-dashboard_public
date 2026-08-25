@@ -771,3 +771,55 @@ button, input { font:inherit; } button { cursor:pointer; }
     left:0;
   }
 }
+
+/* QR 스캔·환자 식별표: 데스크탑과 모바일에서 동일한 흐름으로 사용 */
+.qr-workspace { display:flex; flex-direction:column; gap:var(--careflow-shape-gap); }
+.qr-actions { display:flex; flex-wrap:wrap; align-items:center; gap:10px; margin-top:16px; }
+.qr-code-form { display:flex; flex:1 1 300px; gap:8px; }
+.qr-code-form input { min-height:38px; flex:1; min-width:0; padding:0 11px; border:1px solid var(--line); border-radius:9px; background:var(--page); color:var(--ink); outline:none; font-size:12px; letter-spacing:.12em; }
+.qr-code-form input:focus { border-color:var(--accent); box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 18%,transparent); }
+.qr-camera { margin-top:16px; padding:14px; border:1px solid var(--line); border-radius:14px; background:var(--page); }
+.qr-camera-head { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:12px; }
+.qr-camera video { display:block; width:min(100%,480px); aspect-ratio:4/3; margin:auto; border-radius:12px; background:#071813; object-fit:cover; }
+.qr-camera p { margin:10px 0 0; text-align:center; }
+.qr-patient-selector { display:grid; grid-template-columns:minmax(220px,.8fr) minmax(260px,1fr); align-items:start; gap:20px; margin-top:16px; }
+.qr-patient-selector label { display:flex; flex-direction:column; gap:7px; color:var(--ink); font-size:11px; font-weight:900; }
+.qr-patient-selector select { min-height:42px; padding:0 11px; border:1px solid var(--line); border-radius:9px; background:var(--page); color:var(--ink); font:inherit; font-weight:500; outline:none; }
+.qr-patient-selector select:focus { border-color:var(--accent); box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 18%,transparent); }
+.qr-print-sheet { display:flex; flex-direction:column; align-items:center; gap:8px; width:min(100%,360px); margin:auto; padding:18px; border:1px solid #d9e7e1; border-radius:15px; background:#fff; color:#173b34; text-align:center; }
+.qr-print-title { color:#2f806a; font-size:10px; font-weight:900; letter-spacing:.1em; }
+.qr-print-sheet h3 { margin:3px 0 0; color:#173b34; font-size:20px; }
+.qr-print-sheet p { margin:0; color:#647a73; font-size:12px; font-weight:800; }
+.qr-print-sheet img { display:block; width:220px; height:220px; margin:6px 0 2px; image-rendering:auto; }
+.qr-print-sheet strong { color:#173b34; font-size:23px; letter-spacing:.16em; font-variant-numeric:tabular-nums; }
+.qr-print-sheet small { color:#647a73; font-size:10px; line-height:1.45; }
+.qr-print-button { margin-top:4px; color:#2f806a; }
+.qr-empty { display:grid; min-height:300px; place-items:center; padding:20px; border:1px dashed var(--line); border-radius:14px; color:var(--muted); font-size:12px; text-align:center; }
+.qr-patient-heading { display:flex; align-items:flex-start; justify-content:space-between; gap:12px; margin-top:4px; }
+.qr-patient-heading div { display:flex; flex-direction:column; gap:6px; min-width:0; }
+.qr-patient-heading b { font-size:14px; }
+.qr-patient-heading span { color:var(--muted); font-size:11px; line-height:1.45; }
+.qr-summary-grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:var(--careflow-shape-gap); margin:16px 0; }
+.qr-summary-grid div { min-width:0; padding:13px; border:1px solid var(--line); border-radius:12px; background:var(--soft); }
+.qr-summary-grid span,.qr-summary-grid b { display:block; }
+.qr-summary-grid span { color:var(--muted); font-size:10px; }
+.qr-summary-grid b { margin-top:7px; color:var(--ink); font-size:11px; line-height:1.45; overflow-wrap:anywhere; }
+.qr-update-form { margin-top:16px; }
+.qr-update-form h3 { grid-column:1/-1; margin:0; color:var(--ink); font-size:14px; }
+.qr-token-note { margin:0; color:var(--muted); font-size:10px; text-align:center; }
+@media (max-width:760px) {
+  .qr-actions { align-items:stretch; flex-direction:column; }
+  .qr-actions > .primary-button { width:100%; }
+  .qr-code-form { width:100%; flex-direction:column; }
+  .qr-code-form .outline-button { width:100%; }
+  .qr-patient-selector,.qr-summary-grid { grid-template-columns:1fr; }
+  .qr-patient-heading { flex-direction:column; }
+  .qr-empty { min-height:180px; }
+}
+@media print {
+  @page { size:A4 portrait; margin:12mm; }
+  body * { visibility:hidden !important; }
+  .qr-print-sheet,.qr-print-sheet * { visibility:visible !important; }
+  .qr-print-sheet { position:absolute; top:0; left:0; width:100%; max-width:420px; min-height:0; margin:0; padding:18mm 12mm; border:1px solid #b9cfc7; border-radius:0; box-shadow:none; }
+  .qr-print-button { display:none !important; }
+}
