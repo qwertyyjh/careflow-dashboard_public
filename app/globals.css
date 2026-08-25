@@ -504,6 +504,10 @@ button, input { font:inherit; } button { cursor:pointer; }
     background:rgba(255,255,255,.08);
     color:rgba(255,255,255,.92);
   }
+  .sidebar-control-actions .circle-btn { font-size:18px; }
+  .sidebar-control-actions .circle-btn > .icon { font-size:18px; }
+  .sidebar-control-actions .ai-header-button { font-size:15px; }
+  .sidebar-control-actions .auth-logout-button { font-size:20px; }
   .sidebar-control-actions .circle-btn:hover,
   .sidebar-control-actions .circle-btn:focus-visible {
     border-color:#b5e3d0;
@@ -875,6 +879,129 @@ button, input { font:inherit; } button { cursor:pointer; }
     left:0;
   }
 }
+
+/* 데스크톱도 모바일 사이드바와 같은 순서·규격으로 표시합니다. */
+@media (min-width:761px) {
+  .app-body { grid-template-columns:302px minmax(0,1fr); }
+  .app .html-sidebar {
+    width:302px;
+    padding:16px 18px 32px;
+    display:flex;
+    flex-direction:column;
+    overflow-x:visible;
+  }
+  .app .sidebar-top-nav {
+    order:1;
+    display:flex;
+    align-items:center;
+    gap:16px;
+    margin:0 0 16px;
+  }
+  .app .sidebar-top-nav button {
+    min-height:48px;
+    padding:8px 14px;
+    font-size:18px;
+  }
+  .app .sidebar-control-actions {
+    order:2;
+    display:grid;
+    grid-template-columns:repeat(3,74px);
+    grid-auto-rows:auto;
+    justify-content:center;
+    align-items:center;
+    width:100%;
+    margin:0 0 16px;
+    padding:0 0 16px;
+    border-bottom:1px solid rgba(255,255,255,.18);
+    column-gap:16px;
+    row-gap:16px;
+  }
+  .app .sidebar-control-actions .circle-btn {
+    width:74px;
+    height:74px;
+    font-size:30px;
+  }
+  .app .sidebar-control-actions .circle-btn > .icon { font-size:30px; }
+  .app .sidebar-control-actions .ai-header-button { font-size:24px; }
+  .app .sidebar-control-actions .auth-logout-button { font-size:32px; }
+  .app .sidebar-control-actions .sidebar-account-button {
+    grid-column:1 / -1;
+    grid-row:3;
+    width:100%;
+    max-width:none;
+    min-height:28px;
+    overflow:visible;
+    text-overflow:clip;
+    white-space:nowrap;
+    overflow-wrap:normal;
+    letter-spacing:-.05em;
+    line-height:1.35;
+    font-size:18px;
+    font-weight:800;
+    text-align:center;
+  }
+  .app .sidebar-menu {
+    order:3;
+  }
+  .app .sidebar-menu button {
+    padding:14px 12px;
+    font-size:18px;
+  }
+  .app .sidebar-footer {
+    order:4;
+    margin-top:auto;
+  }
+}
+
+/* 버튼 제목은 마우스 호버와 키보드 포커스에서 모두 확인할 수 있습니다. */
+.sidebar-control-actions .circle-btn[data-tooltip],
+.html-actions .circle-btn[data-tooltip] { position:relative; }
+.sidebar-control-actions .circle-btn[data-tooltip]::after,
+.html-actions .circle-btn[data-tooltip]::after {
+  content:attr(data-tooltip);
+  position:absolute;
+  z-index:120;
+  left:50%;
+  bottom:calc(100% + 8px);
+  width:max-content;
+  max-width:220px;
+  padding:7px 10px;
+  border:1px solid rgba(255,255,255,.22);
+  border-radius:7px;
+  background:#10251f;
+  color:#fff;
+  font-size:12px;
+  font-weight:800;
+  line-height:1.2;
+  white-space:nowrap;
+  pointer-events:none;
+  opacity:0;
+  transform:translate(-50%,4px);
+  transition:opacity .15s ease,transform .15s ease;
+}
+.sidebar-control-actions .circle-btn[data-tooltip]:hover::after,
+.sidebar-control-actions .circle-btn[data-tooltip]:focus-visible::after,
+.html-actions .circle-btn[data-tooltip]:hover::after,
+.html-actions .circle-btn[data-tooltip]:focus-visible::after {
+  opacity:1;
+  transform:translate(-50%,0);
+}
+
+/* 밝은·어두운 테마 모두에서 상단 메뉴와 활성 메뉴의 글자를 읽기 쉽게 유지합니다. */
+.app .sidebar-top-nav button.active {
+  background:#e7f2ed;
+  color:#12382d;
+}
+.app .sidebar-menu button.active {
+  color:#12382d;
+}
+.app.dark .sidebar-top-nav button.active,
+.app.dark .sidebar-menu button.active {
+  background:#dcefe8;
+  color:#12382d;
+}
+.sidebar-menu button,
+.sidebar-top-nav button { overflow-wrap:normal; word-break:keep-all; }
 
 /* QR 스캔·환자 식별표: 데스크탑과 모바일에서 동일한 흐름으로 사용 */
 .qr-workspace { display:flex; flex-direction:column; gap:var(--careflow-shape-gap); }
@@ -1392,13 +1519,18 @@ button, input { font:inherit; } button { cursor:pointer; }
   .sidebar-control-actions .sidebar-account-button {
     grid-column:1 / -1;
     grid-row:3;
+    width:100%;
     max-width:none;
     height:auto;
     overflow:visible;
     text-overflow:clip;
-    white-space:normal;
-    overflow-wrap:anywhere;
+    white-space:nowrap;
+    overflow-wrap:normal;
+    letter-spacing:-.05em;
     line-height:1.35;
+    font-size:11px;
+    font-weight:800;
+    text-align:center;
   }
   .sidebar-control-actions .auth-logout-button { grid-column:2; grid-row:2; }
   .sidebar-control-actions .theme-toggle { grid-column:3; grid-row:2; }
