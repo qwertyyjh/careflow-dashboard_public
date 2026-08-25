@@ -86,9 +86,28 @@ export function QrCodePreview({ code, patientName, birthYear, compact = false }:
   </div>;
 }
 
+type PrintPaper = "a4" | "a5" | "b5" | "card";
+const printPaperOptions: Array<{ value: PrintPaper; label: string; cssSize: string; className: string }> = [
+  { value: "a4", label: "A4 (210 × 297mm)", cssSize: "A4 portrait", className: "paper-a4" },
+  { value: "a5", label: "A5 (148 × 210mm)", cssSize: "A5 portrait", className: "paper-a5" },
+  { value: "b5", label: "B5 (176 × 250mm)", cssSize: "B5 portrait", className: "paper-b5" },
+  { value: "card", label: "환자 카드 (100 × 70mm)", cssSize: "100mm 70mm", className: "paper-card" },
+];
+
 function QrImage({ code, patientName, birthYear }: { code: string; patientName: string; birthYear: number | null }) {
+  const [printPaper, setPrintPaper] = useState<PrintPaper>("a4");
   const imageUrl = qrImageUrl(code);
-  return <div className="qr-print-sheet">
+  const selectedPaper = printPaperOptions.find((option) => option.value === printPaper) ?? printPaperOptions[0];
+  const print = () => {
+    const style = document.createElement("style");
+    style.dataset.careflowPrintStyle = "true";
+    style.textContent = `@media print { @page { size: ${selectedPaper.cssSize}; margin: 0; } }`;
+    document.head.appendChild(style);
+    const cleanup = () => { style.remove(); window.removeEventListener("afterprint", cleanup); };
+    window.addEventListener("afterprint", cleanup, { once: true });
+    window.print();
+  };
+  return <div className={`qr-print-sheet ${selectedPaper.className}`}>
     <div className="qr-print-title">CareFlow 환자 식별표</div>
     <h3>{patientName}</h3>
     <p>{patientAgeLabel(birthYear)}</p>
@@ -97,7 +116,9 @@ function QrImage({ code, patientName, birthYear }: { code: string; patientName: 
     <img src={imageUrl} alt={`${patientName} 환자 QR코드`} width={220} height={220} />
     <strong>{formatQrCode(code)}</strong>
     <small>QR코드 또는 아래 8자리 숫자로 환자를 조회하세요.</small>
-    <button className="outline-button qr-print-button" type="button" onClick={() => window.print()}>환자 식별표 인쇄</button>
+    <label className="qr-paper-select">인쇄 용지<select value={printPaper} onChange={(event) => setPrintPaper(event.target.value as PrintPaper)}>{printPaperOptions.map((option) => <option value={option.value} key={option.value}>{option.label}</option>)}</select></label>
+    <small className="qr-print-help">선택한 용지 크기에 맞춰 여백을 포함해 한 장으로 출력됩니다.</small>
+    <button className="outline-button qr-print-button" type="button" onClick={print}>환자 식별표 인쇄</button>
   </div>;
 }
 

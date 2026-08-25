@@ -1168,3 +1168,57 @@ button, input { font:inherit; } button { cursor:pointer; }
   }
   .app:has(.html-sidebar.mobile-open) .html-sidebar { padding-top:214px; }
 }
+
+/* 환자 중심 개편: 보기 기준과 5개 공통 정보 영역을 데스크톱·모바일에서 같은 순서로 표시 */
+.view-mode-switch { display:flex; align-items:center; flex-wrap:wrap; gap:6px; margin-top:17px; }
+.view-mode-switch > span { margin-right:3px; color:var(--muted); font-size:11px; font-weight:900; }
+.view-mode-switch button { min-height:34px; padding:0 14px; border:1px solid var(--line); border-radius:999px; background:var(--panel); color:var(--muted); font-size:11px; font-weight:900; }
+.view-mode-switch button.active { border-color:var(--accent); background:var(--accent); color:#fff; }
+.patient-workspace,.management-workspace { display:flex; flex-direction:column; gap:var(--careflow-shape-gap); }
+.patient-mode-grid { margin-top:0; }
+.patient-group { margin-top:0 !important; }
+.patient-focus-grid { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:6px; margin:12px 0; }
+.patient-focus-grid div { min-width:0; padding:8px; border-radius:9px; background:var(--soft); }
+.patient-focus-grid span,.patient-focus-grid b { display:block; }
+.patient-focus-grid span { color:var(--muted); font-size:9px; }
+.patient-focus-grid b { margin-top:5px; color:var(--ink); font-size:10px; line-height:1.4; overflow-wrap:anywhere; }
+.management-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:var(--careflow-shape-gap); margin-top:18px; }
+.management-grid .setting-card { width:100%; cursor:pointer; }
+.accessibility-panel { margin-top:0 !important; }
+.font-scale-setting { display:grid; grid-template-columns:1fr auto; gap:8px 14px; align-items:center; max-width:520px; margin-top:16px; color:var(--ink); font-size:12px; font-weight:900; }
+.font-scale-setting output { color:var(--accent); font-variant-numeric:tabular-nums; }
+.font-scale-setting input { grid-column:1/-1; width:100%; accent-color:var(--accent); }
+.notice-meta { line-height:1.45; }
+
+/* 환경설정·관리 작업공간도 웹 대시보드와 동일한 공통 초록색 사이드바를 사용 */
+.app .html-sidebar { background:#133f2f; }
+.app.dark .html-sidebar { background:#133f2f; }
+
+/* 환자 식별표: 인쇄 전 용지 선택, 화면 미리보기, 실제 용지 비율을 같은 선택값으로 유지 */
+.qr-paper-select { display:flex; align-items:center; gap:8px; width:min(100%,300px); margin-top:5px; color:#647a73; font-size:10px; font-weight:900; }
+.qr-paper-select select { min-height:34px; flex:1; padding:0 8px; border:1px solid #d9e7e1; border-radius:8px; background:#fff; color:#173b34; font:inherit; }
+.qr-print-help { max-width:290px; }
+.qr-print-sheet.paper-card { width:min(100%,300px); padding:13px; }
+.qr-print-sheet.paper-card img { width:150px; height:150px; }
+.qr-print-sheet.paper-card h3 { font-size:17px; }
+
+@media (max-width:760px) {
+  .management-grid { grid-template-columns:1fr; }
+  .patient-focus-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .patient-focus-grid div:last-child { grid-column:1/-1; }
+  .view-mode-switch { align-items:stretch; }
+  .view-mode-switch > span { width:100%; }
+  .view-mode-switch button { flex:1; min-width:0; padding-inline:8px; }
+  .qr-paper-select { width:100%; }
+}
+
+@media print {
+  .qr-print-sheet { position:absolute; inset:0; display:flex; width:100%; max-width:none; min-height:100vh; margin:0; padding:18mm 14mm; border:1px solid #b9cfc7; border-radius:0; box-shadow:none; }
+  .qr-print-sheet.paper-a5 { padding:12mm 10mm; }
+  .qr-print-sheet.paper-b5 { padding:14mm 11mm; }
+  .qr-print-sheet.paper-card { min-height:100%; padding:5mm; gap:2mm; }
+  .qr-print-sheet.paper-a5 img { width:170px; height:170px; }
+  .qr-print-sheet.paper-b5 img { width:190px; height:190px; }
+  .qr-print-sheet.paper-card img { width:34mm; height:34mm; }
+  .qr-paper-select,.qr-print-help,.qr-print-button { display:none !important; }
+}
