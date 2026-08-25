@@ -1412,10 +1412,11 @@ button, input { font:inherit; } button { cursor:pointer; }
     grid-auto-rows:auto;
     justify-content:center;
     align-items:center;
-    width:min(292px, 86vw);
+    width:min(302px, calc(100vw - 16px));
     min-height:0;
     padding:8px 18px 12px;
-    gap:16px;
+    column-gap:16px;
+    row-gap:16px;
   }
   .app:has(.html-sidebar.mobile-open) .html-actions .ai-header-button { grid-column:1; grid-row:1; width:74px !important; height:74px !important; }
   .app:has(.html-sidebar.mobile-open) .html-actions > .circle-btn:not(.mobile-search-toggle):not(.ai-header-button):not(.bell-button):not(.auth-logout-button):not(.theme-toggle) { grid-column:2; grid-row:1; width:74px !important; height:74px !important; }
@@ -1438,5 +1439,8 @@ button, input { font:inherit; } button { cursor:pointer; }
     line-height:1.35;
     text-align:center;
   }
-  .app:has(.html-sidebar.mobile-open) .html-sidebar { padding-top:292px; }
+  .app:has(.html-sidebar.mobile-open) .html-sidebar {
+    width:min(302px, calc(100vw - 16px));
+    padding-top:292px;
+  }
 }
