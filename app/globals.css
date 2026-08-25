@@ -1619,6 +1619,14 @@ button, input { font:inherit; } button { cursor:pointer; }
   color:#12382d !important;
 }
 
+/* 다크 모드의 활성 상단 메뉴는 어두운 글자 대신 흰색으로 표시합니다. */
+.app.dark .sidebar-top-nav button.active,
+.app.dark .html-nav button.active {
+  background:#275044 !important;
+  border-color:#9bd6c1 !important;
+  color:#fff !important;
+}
+
 /* QR 환자 선택 영역은 모바일 폭 안에서 모든 자식 요소가 함께 줄어들도록 합니다. */
 @media (max-width:760px) {
   .app .qr-workspace,
