@@ -104,12 +104,31 @@ function QrImage({ code, patientName, birthYear }: { code: string; patientName: 
 function CameraScanner({ onCode, onClose }: { onCode: (code: string) => void; onClose: () => void }) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const streamRef = useRef<MediaStream | null>(null);
+  const timerRef = useRef<number | null>(null);
+  const cancelledRef = useRef(false);
+  const onCodeRef = useRef(onCode);
   const [status, setStatus] = useState("카메라 권한을 확인하는 중입니다.");
+  const [detectedCodes, setDetectedCodes] = useState<string[]>([]);
 
   useEffect(() => {
-    let stream: MediaStream | null = null;
-    let timer: number | null = null;
-    let cancelled = false;
+    onCodeRef.current = onCode;
+  }, [onCode]);
+
+  const stopCamera = useCallback(() => {
+    cancelledRef.current = true;
+    if (timerRef.current !== null) window.clearTimeout(timerRef.current);
+    timerRef.current = null;
+    streamRef.current?.getTracks().forEach((track) => track.stop());
+    streamRef.current = null;
+    if (videoRef.current) {
+      videoRef.current.pause();
+      videoRef.current.srcObject = null;
+    }
+  }, []);
+
+  useEffect(() => {
+    cancelledRef.current = false;
     const requestCamera = async () => {
       if (!navigator.mediaDevices?.getUserMedia) throw new DOMException("카메라 API를 사용할 수 없습니다.", "NotSupportedError");
       try {
@@ -130,24 +149,30 @@ function CameraScanner({ onCode, onClose }: { onCode: (code: string) => void; on
     const start = async () => {
       const detectorType = (window as Window & { BarcodeDetector?: BarcodeDetectorConstructor }).BarcodeDetector;
       try {
-        stream = await requestCamera();
-        if (cancelled || !videoRef.current) return;
+        const stream = await requestCamera();
+        if (cancelledRef.current || !videoRef.current) {
+          stream.getTracks().forEach((track) => track.stop());
+          return;
+        }
+        streamRef.current = stream;
         videoRef.current.srcObject = stream;
         await videoRef.current.play();
+        if (cancelledRef.current) return;
+        setDetectedCodes([]);
         setStatus(detectorType ? "QR코드를 화면 안에 맞춰 주세요." : "QR코드를 화면 안에 맞춰 주세요. 자동 호환 판독 중입니다.");
         const detector = detectorType ? new detectorType({ formats: ["qr_code"] }) : null;
         const canvas = canvasRef.current;
         const context = canvas?.getContext("2d", { willReadFrequently: true });
         const scan = async () => {
-          if (cancelled || !videoRef.current) return;
-          let code = "";
+          if (cancelledRef.current || !videoRef.current) return;
+          let codes: string[] = [];
           try {
             if (detector) {
               const results = await detector.detect(videoRef.current);
-              code = results.map((result) => extractCode(result.rawValue ?? "")).find(Boolean) ?? "";
+              codes = results.map((result) => extractCode(result.rawValue ?? "")).filter(Boolean);
             }
           } catch { /* 카메라 프레임이 준비되지 않은 동안은 다음 프레임에서 재시도 */ }
-          if (!code && canvas && context && videoRef.current.videoWidth > 0 && videoRef.current.videoHeight > 0) {
+          if (!codes.length && canvas && context && videoRef.current.videoWidth > 0 && videoRef.current.videoHeight > 0) {
             const maxWidth = 720;
             const width = Math.min(videoRef.current.videoWidth, maxWidth);
             const height = Math.round(width * videoRef.current.videoHeight / videoRef.current.videoWidth);
@@ -155,21 +180,31 @@ function CameraScanner({ onCode, onClose }: { onCode: (code: string) => void; on
             canvas.height = height;
             context.drawImage(videoRef.current, 0, 0, width, height);
             const result = jsQR(context.getImageData(0, 0, width, height).data, width, height, { inversionAttempts: "attemptBoth" });
-            code = extractCode(result?.data ?? "");
+            const code = extractCode(result?.data ?? "");
+            if (code) codes = [code];
           }
-          if (code) { onCode(code); return; }
-          timer = window.setTimeout(() => void scan(), 450);
+          codes = Array.from(new Set(codes));
+          if (codes.length > 1) {
+            stopCamera();
+            setDetectedCodes(codes);
+            setStatus("QR코드가 여러 개 감지되었습니다. 조회할 코드를 하나 선택해 주세요.");
+            return;
+          }
+          if (codes.length === 1) { stopCamera(); onCodeRef.current(codes[0]); return; }
+          timerRef.current = window.setTimeout(() => void scan(), 450);
         };
         void scan();
       } catch (error) {
-        setStatus(explainCameraError(error));
+        if (!cancelledRef.current) setStatus(explainCameraError(error));
       }
     };
     void start();
-    return () => { cancelled = true; if (timer !== null) window.clearTimeout(timer); stream?.getTracks().forEach((track) => track.stop()); };
-  }, [onCode]);
+    return stopCamera;
+  }, [stopCamera]);
 
-  return <div className="qr-camera"><div className="qr-camera-head"><b>QR코드 스캔</b><button className="modal-close" type="button" onClick={onClose} aria-label="QR 스캔 닫기">×</button></div><video ref={videoRef} playsInline muted aria-label="QR코드 카메라 미리보기" /><canvas ref={canvasRef} className="qr-scanner-canvas" aria-hidden="true" /><p className="muted">{status}</p></div>;
+  const closeCamera = () => { stopCamera(); onClose(); };
+  const chooseDetectedCode = (code: string) => { onCodeRef.current(code); onClose(); };
+  return <div className="qr-camera"><div className="qr-camera-head"><b>QR코드 스캔</b><div className="qr-camera-actions"><button className="outline-button mini" type="button" onClick={closeCamera}>카메라 끄기</button><button className="modal-close qr-camera-close" type="button" onClick={closeCamera} aria-label="QR 스캔 닫기">×</button></div></div>{detectedCodes.length > 1 ? <div className="qr-detected-list"><p className="muted">여러 코드가 감지되었습니다. 조회할 환자 코드를 선택하세요.</p>{detectedCodes.map((code, index) => <button className="outline-button" type="button" key={code} onClick={() => chooseDetectedCode(code)}>QR코드 {index + 1} · {formatQrCode(code)}</button>)}</div> : <video ref={videoRef} playsInline muted aria-label="QR코드 카메라 미리보기" />}<canvas ref={canvasRef} className="qr-scanner-canvas" aria-hidden="true" /><p className="muted">{status}</p></div>;
 }
 
 function latest<T extends { patient_id: string }>(rows: T[], patientId: string) { return rows.find((row) => row.patient_id === patientId); }
