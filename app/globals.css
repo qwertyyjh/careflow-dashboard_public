@@ -1686,10 +1686,10 @@ button, input { font:inherit; } button { cursor:pointer; }
 .brand-name:hover,
 .brand-name:focus-visible { color:var(--accent); text-decoration:underline; outline:none; }
 
-/* 데스크톱 메뉴 폭은 참고 이미지의 빨간 표시선 기준으로 맞추고, 내부 요소는 약 70%로 축소합니다. */
+/* 데스크톱 메뉴 폭은 참고 이미지의 빨간 표시선 기준인 220px로 고정합니다. */
 @media (min-width:761px) {
-  .app-body { grid-template-columns:328px minmax(0,1fr) !important; }
-  .app .html-sidebar { width:328px; padding:10px 14px 22px; }
+  .app-body { grid-template-columns:220px minmax(0,1fr) !important; }
+  .app .html-sidebar { width:220px; padding:10px 14px 22px; }
   .app .sidebar-top-nav { gap:11px; margin-bottom:11px; }
   .app .sidebar-top-nav button { min-height:34px; padding:6px 10px; font-size:13px; }
   .app .sidebar-control-actions {
