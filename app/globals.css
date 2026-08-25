@@ -829,16 +829,20 @@ button, input { font:inherit; } button { cursor:pointer; }
   position:sticky;
   top:0;
   z-index:30;
+  box-sizing:border-box;
   grid-template-columns:auto minmax(0,1fr);
   grid-template-areas:"brand actions" "nav nav";
   gap:8px 18px;
   padding:12px 28px 8px;
 }
-.html-actions { padding-right:50px; }
+.html-actions { box-sizing:border-box; min-width:0; padding-right:50px; }
 .html-nav {
   position:static;
+  box-sizing:border-box;
   min-height:36px;
   align-items:center;
+  justify-content:flex-start;
+  flex-wrap:nowrap;
   padding-top:4px;
   border-top:1px solid var(--line);
   overflow:visible;
@@ -910,6 +914,8 @@ button, input { font:inherit; } button { cursor:pointer; }
     margin:0;
     padding:2px 0 0;
     gap:8px;
+    justify-content:flex-start;
+    flex-wrap:nowrap;
     border-top:1px solid var(--line);
     overflow-x:auto;
   }

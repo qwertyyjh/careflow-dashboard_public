@@ -16,6 +16,7 @@
   "dependencies": {
     "@supabase/supabase-js": "^2.87.1",
     "drizzle-orm": "0.45.2",
+    "jsqr": "^1.4.0",
     "react": "19.2.6",
     "react-dom": "19.2.6",
     "react-loading-skeleton": "3.5.0"
