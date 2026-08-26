@@ -2378,11 +2378,27 @@ type AllowlistEntry = {
   created_at: string;
 };
 
-function AdminWorkspace() {
+type ManagedAccount = {
+  id: string;
+  email: string;
+  email_confirmed_at: string | null;
+  created_at: string;
+  last_sign_in_at: string | null;
+  banned_until: string | null;
+  username: string;
+  display_name: string;
+  role: string;
+  banned: boolean;
+};
+
+function AdminWorkspace({ userId }: { userId: string }) {
   const [entries, setEntries] = useState<AllowlistEntry[]>([]);
+  const [accounts, setAccounts] = useState<ManagedAccount[]>([]);
   const [email, setEmail] = useState("");
   const [message, setMessage] = useState("");
+  const [accountMessage, setAccountMessage] = useState("");
   const [busy, setBusy] = useState(false);
+  const [accountBusy, setAccountBusy] = useState(false);
   const load = useCallback(async () => {
     if (!supabase) return;
     const { data, error } = await supabase
@@ -2395,10 +2411,27 @@ function AdminWorkspace() {
     }
     setEntries((data ?? []) as AllowlistEntry[]);
   }, []);
+  const loadAccounts = useCallback(async () => {
+    if (!supabase) return;
+    const { data, error } = await supabase.functions.invoke<{
+      ok?: boolean;
+      accounts?: ManagedAccount[];
+      message?: string;
+    }>("admin-account-management", { body: { action: "list" } });
+    if (error || !data?.ok) {
+      setAccountMessage(`계정 현황 조회 실패: ${data?.message ?? error?.message ?? "권한을 확인해 주세요."}`);
+      return;
+    }
+    setAccounts(data.accounts ?? []);
+  }, []);
   useEffect(() => {
     const timer = window.setTimeout(() => void load(), 0);
     return () => window.clearTimeout(timer);
   }, [load]);
+  useEffect(() => {
+    const timer = window.setTimeout(() => void loadAccounts(), 0);
+    return () => window.clearTimeout(timer);
+  }, [loadAccounts]);
   const add = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const normalized = email.trim().toLowerCase();
@@ -2455,6 +2488,29 @@ function AdminWorkspace() {
     }
     setMessage("회원가입 허용 이메일을 삭제했습니다.");
     await load();
+  };
+  const accountAction = async (account: ManagedAccount, action: "set_ban" | "delete") => {
+    if (!supabase || account.id === userId || account.role === "admin") return;
+    if (action === "delete" && !window.confirm(`${account.email} 계정을 삭제할까요?`)) return;
+    setAccountBusy(true);
+    setAccountMessage("");
+    const { data, error } = await supabase.functions.invoke<{
+      ok?: boolean;
+      message?: string;
+    }>("admin-account-management", {
+      body: {
+        action,
+        userId: account.id,
+        ...(action === "set_ban" ? { banned: !account.banned } : {}),
+      },
+    });
+    setAccountBusy(false);
+    if (error || !data?.ok) {
+      setAccountMessage(`계정 작업 실패: ${data?.message ?? error?.message ?? "요청을 처리하지 못했습니다."}`);
+      return;
+    }
+    setAccountMessage(data.message ?? "계정 정보를 변경했습니다.");
+    await loadAccounts();
   };
   return (
     <section className="admin-workspace">
@@ -2538,6 +2594,72 @@ function AdminWorkspace() {
                 <tr>
                   <td colSpan={3}>등록된 허용 이메일이 없습니다.</td>
                 </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      </section>
+      <section className="panel">
+        <Title ey="REGISTERED ACCOUNTS" title="회원가입 계정 현황" />
+        <p className="muted">
+          인증 완료 여부, 아이디, 권한, 최근 로그인 상태를 확인하고 일반 계정을 정지하거나 삭제할 수 있습니다.
+          관리자 계정은 이 화면에서 변경할 수 없습니다.
+        </p>
+        {accountMessage && (
+          <p className={accountMessage.includes("실패") ? "form-error" : "form-success"} role="status">
+            {accountMessage}
+          </p>
+        )}
+        <div className="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>이메일</th>
+                <th>아이디</th>
+                <th>상태</th>
+                <th>최근 로그인</th>
+                <th>관리</th>
+              </tr>
+            </thead>
+            <tbody>
+              {accounts.map((account) => {
+                const protectedAccount = account.id === userId || account.role === "admin";
+                return (
+                  <tr key={account.id}>
+                    <td>{account.email}</td>
+                    <td>{account.username || "-"}</td>
+                    <td>
+                      <div className="row-actions">
+                        <span className={`state ${account.email_confirmed_at ? "good" : "warn"}`}>
+                          {account.email_confirmed_at ? "인증 완료" : "인증 대기"}
+                        </span>
+                        {account.banned && <span className="state warn">로그인 정지</span>}
+                      </div>
+                    </td>
+                    <td>{account.last_sign_in_at ? new Date(account.last_sign_in_at).toLocaleString("ko-KR") : "로그인 기록 없음"}</td>
+                    <td>
+                      <div className="row-actions">
+                        <button
+                          className="outline-button"
+                          disabled={accountBusy || protectedAccount}
+                          onClick={() => void accountAction(account, "set_ban")}
+                        >
+                          {account.banned ? "정지 해제" : "로그인 정지"}
+                        </button>
+                        <button
+                          className="danger-button"
+                          disabled={accountBusy || protectedAccount}
+                          onClick={() => void accountAction(account, "delete")}
+                        >
+                          삭제
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
+              {accounts.length === 0 && (
+                <tr><td colSpan={5}>등록된 계정이 없습니다.</td></tr>
               )}
             </tbody>
           </table>
@@ -2701,7 +2823,7 @@ function Dashboard({
     tab === "admin" &&
     isAdmin
   )
-    return <AdminWorkspace />;
+    return <AdminWorkspace userId={userId} />;
   if (tab === "main")
     return (
       <>
