@@ -5066,7 +5066,7 @@ function AuthScreen({
         return;
       }
     }
-    if (mode === "signup" && verificationPending) {
+    if (verificationPending) {
       const token = verificationCode.trim();
       if (!/^\d{6}$/.test(token)) {
         setMessage("이메일로 받은 6자리 숫자 인증코드를 입력해 주세요.");
@@ -5151,9 +5151,11 @@ function AuthScreen({
       }
     } catch (error) {
       const authError = error as DbErrorLike;
-      setConfirmationResendAvailable(
-        /email_not_confirmed/i.test(authError.message ?? ""),
+      const emailNotConfirmed = /email_not_confirmed/i.test(
+        authError.message ?? "",
       );
+      setConfirmationResendAvailable(emailNotConfirmed);
+      setVerificationPending(emailNotConfirmed);
       setMessage(`인증 실패: ${formatAuthError(authError)}`);
     } finally {
       setBusy(false);
@@ -5218,6 +5220,7 @@ function AuthScreen({
       });
       if (error) throw error;
       setConfirmationResendAvailable(false);
+      setVerificationPending(true);
       setMessage(
         "새 6자리 숫자 인증코드를 보냈습니다. 이메일의 숫자를 입력해 주세요.",
       );
@@ -5425,7 +5428,7 @@ function AuthScreen({
                   </small>
                 )}
               </label>
-              {mode === "signup" && verificationPending && (
+              {verificationPending && (
                 <label>
                   이메일 인증코드
                   <input
@@ -5479,7 +5482,7 @@ function AuthScreen({
                   />
                 </label>
               )}
-              {mode === "login" && (
+              {mode === "login" && !verificationPending && (
                 <label>
                   비밀번호
                   <input
@@ -5504,14 +5507,14 @@ function AuthScreen({
                   ? resetLinkSent
                     ? "재설정 링크 다시 보내기"
                     : "재설정 링크 받기"
-                    : mode === "login"
-                      ? "로그인"
-                      : verificationPending
-                        ? "이메일 인증"
+                    : verificationPending
+                      ? "이메일 인증"
+                      : mode === "login"
+                        ? "로그인"
                         : "회원가입"}
           </button>
         </form>
-        {mode === "signup" && verificationPending && (
+        {verificationPending && (
           <button
             type="button"
             className="auth-resend"
