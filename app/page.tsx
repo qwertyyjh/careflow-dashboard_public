@@ -691,7 +691,7 @@ function AuthScreen({ recoveryUser, recoveryKind }: { recoveryUser?: { id: strin
       }
       const result = mode === "login"
         ? await supabase.auth.signInWithPassword({ email: normalizedEmail, password })
-        : await supabase.auth.signUp({ email: normalizedEmail, password, options: { emailRedirectTo: window.location.origin, data: { display_name: username.trim(), username: username.trim() } } });
+        : await supabase.auth.signUp({ email: normalizedEmail, password, options: { data: { display_name: username.trim(), username: username.trim() } } });
       if (result.error) throw result.error;
       if (result.data.user && result.data.session) {
         await ensureProfile(result.data.user, username, mode === "signup" ? username : undefined);
@@ -717,7 +717,7 @@ function AuthScreen({ recoveryUser, recoveryKind }: { recoveryUser?: { id: strin
     if (!supabase || !emailPattern.test(email.trim())) { setMessage("먼저 유효한 이메일 주소를 입력해 주세요."); return; }
     setBusy(true); setMessage("");
     try {
-      const { error } = await supabase.auth.resend({ type: "signup", email: email.trim(), options: { emailRedirectTo: window.location.origin } });
+      const { error } = await supabase.auth.resend({ type: "signup", email: email.trim() });
       if (error) throw error;
       setMessage("새 6자리 숫자 인증코드를 요청했습니다. 이메일을 확인해 주세요.");
     } catch (error) {
@@ -729,10 +729,10 @@ function AuthScreen({ recoveryUser, recoveryKind }: { recoveryUser?: { id: strin
     if (!supabase || !emailPattern.test(email.trim())) { setMessage("먼저 가입한 이메일 주소를 입력해 주세요."); return; }
     setBusy(true); setMessage("");
     try {
-      const { error } = await supabase.auth.resend({ type: "signup", email: email.trim(), options: { emailRedirectTo: window.location.origin } });
+      const { error } = await supabase.auth.resend({ type: "signup", email: email.trim() });
       if (error) throw error;
       setConfirmationResendAvailable(false);
-      setMessage("현재 사이트 주소로 새 인증 메일을 보냈습니다. 이전 localhost 링크는 사용하지 말고 새 메일의 링크를 열어 주세요.");
+      setMessage("새 6자리 숫자 인증코드를 보냈습니다. 이메일의 숫자를 입력해 주세요.");
     } catch (error) { setMessage(`인증 메일 재발송 실패: ${formatAuthError(error as DbErrorLike)}`); } finally { setBusy(false); }
   };
 
