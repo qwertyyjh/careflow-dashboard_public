@@ -133,3 +133,23 @@ create trigger prevent_profile_role_change
   for each row execute function private.prevent_profile_role_change();
 
 comment on table public.signup_allowlist is 'Dashboard2 가입 허용 이메일 목록. 관리자만 RLS로 관리.';
+
+-- Defense in depth: regular users may edit their own profile metadata, but
+-- cannot insert or promote a profile to the admin role. The trigger above
+-- remains the authoritative protection for role changes.
+drop policy if exists "dashboard2 profiles insert own" on public.profiles;
+create policy "dashboard2 profiles insert own" on public.profiles
+  for insert to authenticated
+  with check (
+    (select auth.uid()) = id
+    and ((select private.is_admin()) or role = 'member')
+  );
+
+drop policy if exists "dashboard2 profiles update own" on public.profiles;
+create policy "dashboard2 profiles update own" on public.profiles
+  for update to authenticated
+  using ((select auth.uid()) = id)
+  with check (
+    (select auth.uid()) = id
+    and ((select private.is_admin()) or role = 'member')
+  );

@@ -2698,7 +2698,7 @@ function Dashboard({
     );
   if (
     tab === "admin" &&
-    (isAdmin || userEmail.toLowerCase() === "yangjeehoo0925@gmail.com")
+    isAdmin
   )
     return <AdminWorkspace />;
   if (tab === "main")
