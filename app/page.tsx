@@ -5110,24 +5110,32 @@ function AuthScreen({
     setMessage("");
     try {
       if (mode === "signup") {
-        const emailAllowed = await supabase.rpc("is_email_allowed", {
-          candidate_email: normalizedEmail,
+        const { data, error } = await supabase.functions.invoke<{
+          ok?: boolean;
+          message?: string;
+          user?: { id: string; email?: string | null };
+          session?: Session | null;
+        }>("signup-start", {
+          body: {
+            email: normalizedEmail,
+            username: normalizedUsername,
+            password,
+          },
         });
-        if (emailAllowed.error) throw emailAllowed.error;
-        if (emailAllowed.data !== true) {
-          setMessage("관리자가 승인한 이메일 주소만 회원가입할 수 있습니다.");
-          return;
+        if (error) throw error;
+        if (!data?.ok || !data.user) {
+          throw new Error(data?.message ?? "회원가입에 실패했습니다.");
         }
-        const availability = await supabase.rpc("is_username_available", {
-          candidate: username.trim(),
-        });
-        if (availability.error) throw availability.error;
-        if (availability.data !== true) {
+        if (data.session) {
+          await ensureProfile(data.user, normalizedUsername, normalizedUsername);
+          setMessage("회원가입 및 로그인이 완료되었습니다.");
+        } else {
+          setVerificationPending(true);
           setMessage(
-            "이미 사용 중인 아이디입니다. 다른 아이디를 입력해 주세요.",
+            "입력한 이메일로 8자리 숫자 인증코드를 보냈습니다. 이메일 입력란 아래에 코드를 입력해 주세요.",
           );
-          return;
         }
+        return;
       }
       if (mode === "login") {
         const { data, error } = await supabase.functions.invoke<{
@@ -5148,30 +5156,6 @@ function AuthScreen({
         if (sessionError) throw sessionError;
         setMessage("로그인되었습니다. 대시보드를 불러오는 중입니다.");
         return;
-      }
-      const result = await supabase.auth.signUp({
-              email: normalizedEmail,
-              password,
-              options: {
-                data: {
-                  display_name: normalizedUsername,
-                  username: normalizedUsername,
-                },
-              },
-            });
-      if (result.error) throw result.error;
-      if (result.data.user && result.data.session) {
-        await ensureProfile(
-          result.data.user,
-          username,
-          mode === "signup" ? username : undefined,
-        );
-        setMessage("로그인되었습니다. 대시보드를 불러오는 중입니다.");
-      } else if (mode === "signup") {
-        setVerificationPending(true);
-        setMessage(
-          "입력한 이메일로 8자리 숫자 인증코드를 보냈습니다. 이메일 입력란 아래에 코드를 입력해 주세요.",
-        );
       }
     } catch (error) {
       const authError = error as DbErrorLike;
