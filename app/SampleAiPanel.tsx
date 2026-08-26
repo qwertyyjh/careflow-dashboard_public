@@ -5,8 +5,10 @@ import { FormEvent, useState } from "react";
 type Provider = "groq" | "gemini" | "openrouter";
 type Usage = { used: number; limit: number | null; status: string };
 type ModelOption = { id: string; label: string; provider: Provider };
+type Artifact = { kind: "xlsx" | "pdf"; fileName: string; mimeType: string; base64: string };
 
 const modelOptions: ModelOption[] = [
+  { id: "openrouter/free", label: "OpenRouter 무료 모델 자동 선택", provider: "openrouter" },
   { id: "llama-3.1-8b-instant", label: "Groq · Llama 3.1 8B", provider: "groq" },
   { id: "openai/gpt-oss-20b", label: "Groq · GPT-OSS 20B", provider: "groq" },
   { id: "openai/gpt-oss-120b", label: "Groq · GPT-OSS 120B", provider: "groq" },
@@ -14,13 +16,15 @@ const modelOptions: ModelOption[] = [
   { id: "gemini-2.5-flash", label: "Gemini · 2.5 Flash", provider: "gemini" },
   { id: "gemini-2.5-flash-lite", label: "Gemini · 2.5 Flash-Lite", provider: "gemini" },
   { id: "gemini-2.0-flash", label: "Gemini · 2.0 Flash", provider: "gemini" },
-  { id: "openrouter/free", label: "OpenRouter · 무료 모델 자동 선택", provider: "openrouter" },
   { id: "meta-llama/llama-3.2-3b-instruct:free", label: "OpenRouter · Llama 3.2 3B (무료)", provider: "openrouter" },
   { id: "deepseek/deepseek-r1-0528", label: "OpenRouter · DeepSeek R1 0528", provider: "openrouter" },
   { id: "nvidia/nemotron-3.5-lightning:free", label: "OpenRouter · Nemotron 3.5 Lightning (무료)", provider: "openrouter" },
   { id: "liquid/lfm-2.5-2.6b:free", label: "OpenRouter · LFM 2.5 2.6B (무료)", provider: "openrouter" },
   { id: "dots-studio/dots-3-note-preview:free", label: "OpenRouter · Dots3 Note (무료)", provider: "openrouter" },
 ];
+
+const DEFAULT_MODEL_ID = "openrouter/free";
+const capabilityNotice = "SAMPLE AI가 할 수 있는 작업: CareFlow 화면 사용법 안내, SAMPLE 기록 요약·정리, SAMPLE 엑셀(XLSX)·PDF 파일 생성 및 다운로드, 입력한 SAMPLE 문장의 형식 정리. 실제 환자정보·진단·처방·투약 판단·DB 수정은 처리하지 않습니다.";
 
 const providerLabels: Record<Provider, string> = { groq: "Groq", gemini: "Gemini", openrouter: "OpenRouter" };
 const initialUsage: Record<Provider, Usage> = {
@@ -30,7 +34,7 @@ const initialUsage: Record<Provider, Usage> = {
 };
 
 export default function SampleAiPanel({ maximized, onClose, onToggleMaximize }: { maximized?: boolean; onClose?: () => void; onToggleMaximize?: () => void }) {
-  const [model, setModel] = useState(modelOptions[0].id);
+  const [model, setModel] = useState(DEFAULT_MODEL_ID);
   const [question, setQuestion] = useState("");
   const [answer, setAnswer] = useState("");
   const [status, setStatus] = useState("클라우드 AI 대기 중");
@@ -55,9 +59,14 @@ export default function SampleAiPanel({ maximized, onClose, onToggleMaximize }: 
     setStatus(`${selectedModel.label}에 요청 중…`);
     try {
       const response = await fetch("/api/ai", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ provider: selectedModel.provider, model: selectedModel.id, question: cleanQuestion, mode: "SAMPLE" }) });
-      const result = await response.json() as { answer?: string; provider?: string; model?: string; error?: string; usage?: Usage };
+      const result = await response.json() as { answer?: string; provider?: string; model?: string; error?: string; usage?: Usage; artifact?: Artifact };
       if (!response.ok) throw new Error(result.error || "클라우드 AI 요청에 실패했습니다.");
-      setAnswer(result.answer || "SAMPLE 답변이 없습니다.");
+      if (result.artifact) {
+        const bytes = Uint8Array.from(atob(result.artifact.base64), (character) => character.charCodeAt(0));
+        const url = URL.createObjectURL(new Blob([bytes], { type: result.artifact.mimeType }));
+        const anchor = document.createElement("a"); anchor.href = url; anchor.download = result.artifact.fileName; document.body.appendChild(anchor); anchor.click(); anchor.remove(); window.setTimeout(() => URL.revokeObjectURL(url), 1500);
+      }
+      setAnswer(`${capabilityNotice}\n\n${result.answer || "SAMPLE 답변이 없습니다."}`);
       setStatus(`${result.provider || providerLabels[selectedModel.provider]} · ${result.model || selectedModel.id} 처리 완료`);
       setUsage((current) => ({ ...current, [selectedModel.provider]: result.usage || { ...current[selectedModel.provider], used: current[selectedModel.provider].used + 1, status: "요청 확인됨" } }));
     } catch (caught) {

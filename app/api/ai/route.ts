@@ -1,3 +1,5 @@
+import { blobAsBase64, createAiPdf, createAiXlsx } from "../../sample-ai-files";
+
 const MAX_QUESTION_LENGTH = 600;
 
 type Provider = "groq" | "gemini" | "openrouter";
@@ -26,6 +28,20 @@ function messages(question: string) {
   return [{ role: "system", content: systemPrompt() }, { role: "user", content: `SAMPLE 질문: ${question}` }];
 }
 
+function requestedArtifact(question: string) {
+  if (/pdf|피디에프/i.test(question)) return "pdf" as const;
+  if (/xlsx|excel|엑셀|액셀|스프레드시트/i.test(question)) return "xlsx" as const;
+  return null;
+}
+
+async function addArtifact(question: string, answer: string, provider: string, model: string) {
+  const kind = requestedArtifact(question);
+  if (!kind) return { provider, model, answer };
+  const blob = kind === "pdf" ? createAiPdf(question, answer) : createAiXlsx(question, answer);
+  const fileName = kind === "pdf" ? "SAMPLE_CareFlow_AI_결과.pdf" : "SAMPLE_CareFlow_AI_결과.xlsx";
+  return { provider, model, answer: `${answer}\n\nSAMPLE ${kind.toUpperCase()} 파일을 생성했습니다. 아래 다운로드 버튼을 눌러 저장하세요.`, artifact: { kind, fileName, mimeType: blob.type, base64: await blobAsBase64(blob) } };
+}
+
 async function openAiCompatible(url: string, apiKey: string, model: string, question: string, referer?: string) {
   const headers: Record<string, string> = { Authorization: `Bearer ${apiKey}`, "Content-Type": "application/json" };
   if (referer) { headers["HTTP-Referer"] = referer; headers["X-Title"] = "CareFlow SAMPLE Cloud AI"; }
@@ -37,8 +53,8 @@ async function openAiCompatible(url: string, apiKey: string, model: string, ques
 export async function POST(request: Request) {
   try {
     const body = await request.json() as { provider?: string; model?: string; question?: string; mode?: string };
-    const provider = (body.provider || "groq") as Provider;
-    const model = body.model || "";
+    const provider = (body.provider || "openrouter") as Provider;
+    const model = body.model || "openrouter/free";
     const question = String(body.question || "").trim();
     if (body.mode !== "SAMPLE") return json({ error: "SAMPLE 모드에서만 AI를 사용할 수 있습니다." }, 400);
     if (!question) return json({ error: "SAMPLE 질문을 입력해 주세요." }, 400);
@@ -53,15 +69,19 @@ export async function POST(request: Request) {
       const upstream = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ systemInstruction: { parts: [{ text: systemPrompt() }] }, contents: [{ role: "user", parts: [{ text: `SAMPLE 질문: ${question}` }] }], generationConfig: { temperature: 0.2, maxOutputTokens: 220 } }) });
       if (!upstream.ok) { if (upstream.status === 429) return json({ error: "Gemini 무료 사용 한도에 도달했습니다. 다른 모델을 선택해 주세요." }, 429); return json({ error: `Gemini 클라우드 AI 오류(${upstream.status})입니다.` }, 502); }
       const result = await upstream.json() as { candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }> };
-      return json({ provider: providerNames[provider], model, answer: result.candidates?.[0]?.content?.parts?.map((part) => part.text || "").join("").trim() || "SAMPLE 답변이 없습니다." });
+      return json(await addArtifact(question, result.candidates?.[0]?.content?.parts?.map((part) => part.text || "").join("").trim() || "SAMPLE 답변이 없습니다.", providerNames[provider], model));
     }
 
     const apiKey = provider === "groq" ? env.GROQ_API_KEY : env.OPENROUTER_API_KEY;
-    if (!apiKey) return json({ error: `${providerNames[provider]} 서버 키가 아직 등록되지 않았습니다. 운영자가 Sites 환경변수를 등록해야 합니다.` }, 503);
+    if (!apiKey) {
+      const kind = requestedArtifact(question);
+      if (kind) return json(await addArtifact(question, `SAMPLE ${kind.toUpperCase()} 파일 생성 요청을 확인했습니다.`, providerNames[provider], model));
+      return json({ error: `${providerNames[provider]} 서버 키가 아직 등록되지 않았습니다. 운영자가 Sites 환경변수를 등록해야 합니다.` }, 503);
+    }
     const url = provider === "groq" ? "https://api.groq.com/openai/v1/chat/completions" : "https://openrouter.ai/api/v1/chat/completions";
     const { upstream, result } = await openAiCompatible(url, apiKey, model, question, provider === "openrouter" ? "https://careflow-dashboard.abraham0925.chatgpt.site" : undefined);
     if (!upstream.ok) { if (upstream.status === 404) return json({ error: "선택한 OpenRouter 모델을 찾을 수 없습니다. 모델 목록에서 다른 모델을 선택해 주세요." }, 404); if (upstream.status === 429) return json({ error: `${providerNames[provider]} 무료 사용 한도에 도달했습니다. 다른 모델을 선택해 주세요.` }, 429); return json({ error: `${providerNames[provider]} 클라우드 AI 오류(${upstream.status})입니다.` }, 502); }
-    return json({ provider: providerNames[provider], model, answer: result?.choices?.[0]?.message?.content?.trim() || "SAMPLE 답변이 없습니다." });
+    return json(await addArtifact(question, result?.choices?.[0]?.message?.content?.trim() || "SAMPLE 답변이 없습니다.", providerNames[provider], model));
   } catch {
     return json({ error: "클라우드 AI 요청 형식을 확인할 수 없습니다." }, 400);
   }
