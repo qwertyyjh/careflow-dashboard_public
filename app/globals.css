@@ -1895,6 +1895,22 @@ button, input { font:inherit; } button { cursor:pointer; }
 .brand-home:focus-visible .brand-mark { filter:brightness(1.12); }
 .brand-home:focus-visible { outline:2px solid var(--accent); outline-offset:4px; border-radius:8px; }
 
+/* Raspberry Pi Chromium low-power and touch optimization */
+@media (max-width:1024px) {
+  .panel:hover,.notice-card:hover,.staff-row:hover,.zone-card:hover,.patient-card:hover { transform:none !important; box-shadow:0 2px 6px rgba(0,0,0,.05) !important; }
+  .panel,.notice-card,.staff-row,.zone-card,.patient-card { contain:layout paint; }
+  .mobile-sidebar-backdrop { backdrop-filter:none !important; }
+  .html-sidebar,.ai-header-panel { box-shadow:0 10px 24px rgba(12,32,28,.16) !important; }
+}
+@media (pointer:coarse) {
+  button,input,select,textarea { touch-action:manipulation; }
+  button { min-height:40px; }
+  .circle-btn { min-width:40px; min-height:40px; }
+}
+@media (prefers-reduced-motion:reduce) {
+  *,*::before,*::after { animation-duration:.001ms !important; animation-iteration-count:1 !important; scroll-behavior:auto !important; transition-duration:.001ms !important; }
+}
+
 /* 데스크톱 메뉴 폭은 참고 이미지의 빨간 표시선 오른쪽 경계에 맞춰 256px로 고정합니다. */
 @media (min-width:761px) {
   .app-body { grid-template-columns:256px minmax(0,1fr) !important; }
