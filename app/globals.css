@@ -427,7 +427,77 @@ button, input { font:inherit; } button { cursor:pointer; }
     font-size:20px;
     border-color:var(--line);
   }
-  .mobile-brand-row .brand { min-width:0; }
+.mobile-brand-row .brand { min-width:0; }
+}
+
+/* iPhone safe-area and open-menu stack: keep the brand, controls, account, and navigation readable. */
+@media (max-width:760px) {
+  html, body { overflow-x:hidden; }
+  body { min-width:320px; }
+  .app { min-height:100dvh; }
+  .app-body { min-height:calc(100dvh - env(safe-area-inset-top)); }
+  .html-header {
+    min-height:106px;
+    padding-top:calc(10px + env(safe-area-inset-top));
+    padding-bottom:8px;
+    background:var(--panel);
+  }
+  .mobile-brand-row { min-height:44px; align-items:center; }
+  .mobile-brand-row .brand { min-width:0; flex:1 1 auto; }
+  .mobile-brand-row .brand b { white-space:nowrap; }
+  .html-actions { grid-template-columns:minmax(0,1fr) repeat(2,40px); }
+  .html-actions .search input { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+
+  .app:has(.html-sidebar.mobile-open) .html-header { min-height:0; padding:0; background:transparent; }
+  .app:has(.html-sidebar.mobile-open) .html-header > .mobile-brand-row {
+    position:fixed; top:0; left:0; z-index:102;
+    display:flex; width:min(320px,calc(100vw - 16px)); height:126px; min-height:126px;
+    padding:calc(14px + env(safe-area-inset-top)) 16px 12px; box-sizing:border-box;
+    visibility:visible !important; background:#133f2f;
+    border-bottom:1px solid rgba(255,255,255,.16); pointer-events:auto;
+  }
+  .app:has(.html-sidebar.mobile-open) .html-header > .mobile-brand-row .mobile-menu-button {
+    width:46px; height:46px; flex:0 0 46px; border-color:rgba(220,239,232,.55); color:#e7f2ed; font-size:24px;
+  }
+  .app:has(.html-sidebar.mobile-open) .html-header > .mobile-brand-row .brand { color:#e7f2ed; }
+  .app:has(.html-sidebar.mobile-open) .html-header > .mobile-brand-row .brand b { font-size:20px; }
+  .app:has(.html-sidebar.mobile-open) .html-header > .mobile-brand-row .brand small { color:rgba(231,242,237,.72); }
+  .app:has(.html-sidebar.mobile-open) .html-header > .mobile-brand-row .device-wrap { display:none; }
+  .app:has(.html-sidebar.mobile-open) .html-nav {
+    top:126px; left:0; width:min(320px,calc(100vw - 16px)); height:110px; min-height:110px;
+    padding:18px 16px; box-sizing:border-box; background:#133f2f;
+    border-bottom:1px solid rgba(255,255,255,.14); visibility:visible !important;
+  }
+  .app:has(.html-sidebar.mobile-open) .html-nav button { min-height:42px; padding:6px 12px; font-size:13px; }
+  .app:has(.html-sidebar.mobile-open) .html-actions {
+    position:fixed; top:236px; left:0; z-index:101; display:grid;
+    grid-template-columns:repeat(3,72px); grid-auto-rows:72px; justify-content:center; align-items:center;
+    width:min(320px,calc(100vw - 16px)); min-height:242px; margin:0; padding:10px 14px 14px;
+    box-sizing:border-box; gap:14px; background:#133f2f; visibility:visible !important; pointer-events:auto;
+  }
+  .app:has(.html-sidebar.mobile-open) .html-actions .ai-header-button,
+  .app:has(.html-sidebar.mobile-open) .html-actions > .circle-btn:not(.mobile-search-toggle):not(.ai-header-button):not(.bell-button):not(.auth-logout-button):not(.theme-toggle),
+  .app:has(.html-sidebar.mobile-open) .html-actions .bell-button,
+  .app:has(.html-sidebar.mobile-open) .html-actions .auth-logout-button,
+  .app:has(.html-sidebar.mobile-open) .html-actions .theme-toggle {
+    width:72px !important; height:72px !important; min-width:72px; min-height:72px;
+  }
+  .app:has(.html-sidebar.mobile-open) .html-actions .auth-user-chip {
+    grid-column:1 / -1; grid-row:3; align-self:center; width:100%; max-width:none; min-height:32px; height:auto;
+    margin:0; color:#e7f2ed; font-size:14px !important; text-align:center;
+  }
+  .app:has(.html-sidebar.mobile-open) .html-actions .ai-header-button { grid-column:1; grid-row:1; }
+  .app:has(.html-sidebar.mobile-open) .html-actions > .circle-btn:not(.mobile-search-toggle):not(.ai-header-button):not(.bell-button):not(.auth-logout-button):not(.theme-toggle) { grid-column:2; grid-row:1; }
+  .app:has(.html-sidebar.mobile-open) .html-actions .bell-button { grid-column:3; grid-row:1; }
+  .app:has(.html-sidebar.mobile-open) .html-actions .auth-logout-button { grid-column:2; grid-row:2; }
+  .app:has(.html-sidebar.mobile-open) .html-actions .theme-toggle { grid-column:3; grid-row:2; }
+  .app:has(.html-sidebar.mobile-open) .html-sidebar {
+    width:min(320px,calc(100vw - 16px)); min-height:100dvh; padding-top:500px;
+    padding-bottom:calc(24px + env(safe-area-inset-bottom)); box-sizing:border-box;
+  }
+  .app:has(.html-sidebar.mobile-open) .sidebar-menu { gap:3px; }
+  .app:has(.html-sidebar.mobile-open) .sidebar-menu button { min-height:54px; padding:12px 16px; font-size:15px; }
+  .app:has(.html-sidebar.mobile-open) .sidebar-footer { margin-top:auto; padding-top:28px; }
 }
 
 /* 모바일 열린 메뉴 최종 레이아웃: 헤더, 메뉴, 빠른 작업을 하나의 패널로 구성합니다. */
