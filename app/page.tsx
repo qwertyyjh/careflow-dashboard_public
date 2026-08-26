@@ -1427,7 +1427,10 @@ function DashboardPage({
   const [query, setQuery] = useState("");
   const [device, setDevice] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  // The navigation is always opened as the same fixed-size drawer.  Keeping
+  // the desktop rail collapsed at rest prevents it from expanding with the
+  // browser width before the drawer rules can take effect.
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(true);
   const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
   const [fontScale, setFontScale] = useState(100);
   const [aiOpen, setAiOpen] = useState(false);
@@ -1772,23 +1775,19 @@ function DashboardPage({
     setTab(next);
     setDevice(false);
     setMobileMenuOpen(false);
+    setSidebarCollapsed(true);
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
   const toggleSidebar = () => {
-    if (
-      typeof window !== "undefined" &&
-      window.matchMedia("(max-width:760px)").matches
-    )
-      setMobileMenuOpen((open) => !open);
-    else setSidebarCollapsed((collapsed) => !collapsed);
+    setMobileMenuOpen((open) => {
+      const nextOpen = !open;
+      setSidebarCollapsed(!nextOpen);
+      return nextOpen;
+    });
   };
   const closeSidebar = () => {
-    if (
-      typeof window !== "undefined" &&
-      window.matchMedia("(max-width:760px)").matches
-    )
-      setMobileMenuOpen(false);
-    else setSidebarCollapsed(true);
+    setMobileMenuOpen(false);
+    setSidebarCollapsed(true);
   };
   useEffect(() => {
     const sidebar = document.getElementById("sample-mobile-sidebar");
@@ -1845,10 +1844,10 @@ function DashboardPage({
           <button
             className="circle-btn mobile-menu-button"
             onClick={toggleSidebar}
-            aria-expanded={mobileMenuOpen || !sidebarCollapsed}
+            aria-expanded={mobileMenuOpen}
             aria-controls="sample-mobile-sidebar"
             aria-label={
-              mobileMenuOpen || !sidebarCollapsed
+              mobileMenuOpen
                 ? "메뉴 바 접기"
                 : "메뉴 바 펼치기"
             }
@@ -2074,13 +2073,6 @@ function DashboardPage({
             <p>SAMPLE 요양병원 안전·돌봄 모니터링</p>
           </div>
         </aside>
-        {mobileMenuOpen && (
-          <button
-            className="mobile-sidebar-backdrop"
-            onClick={() => setMobileMenuOpen(false)}
-            aria-label="SAMPLE 메뉴 닫기"
-          />
-        )}
         <section className="content">
           <div className="page-context">
             <p className="eyebrow">SAMPLE MOCKUP · 2026년 8월 20일 목요일</p>
