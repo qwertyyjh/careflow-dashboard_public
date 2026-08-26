@@ -2118,6 +2118,7 @@ function DashboardPage({
                 onSignOut={onSignOut}
                 showKoreanAge={showKoreanAge}
                 setShowKoreanAge={setShowKoreanAge}
+                isAdmin={isAdmin}
               />
             )}
           </div>
@@ -4890,7 +4891,7 @@ function formatAuthError(error: DbErrorLike | null | undefined) {
   if (/invalid api key/i.test(message))
     return "Supabase 인증 설정 오류입니다. 관리자에게 설정 확인을 요청해 주세요.";
   if (/invalid login credentials/i.test(message))
-    return "이메일 또는 비밀번호가 올바르지 않습니다.";
+    return "아이디 또는 비밀번호가 올바르지 않습니다.";
   if (/user already registered/i.test(message))
     return "이미 가입된 이메일입니다. 로그인 탭을 이용해 주세요.";
   if (/password should be at least/i.test(message))
@@ -5052,6 +5053,15 @@ function AuthScreen({
       return;
     }
     const normalizedEmail = email.trim();
+    const normalizedUsername = username.trim();
+    if (mode === "login" && !usernamePattern.test(normalizedUsername)) {
+      setMessage("아이디는 영문·숫자·밑줄(_) 4~20자로 입력해 주세요.");
+      return;
+    }
+    if (mode === "login" && password.length < 8) {
+      setMessage("비밀번호는 8자 이상 입력해 주세요.");
+      return;
+    }
     if (mode === "signup" && !verificationPending) {
       if (!emailPattern.test(normalizedEmail)) {
         setMessage("유효한 이메일 주소를 입력해 주세요.");
@@ -5119,19 +5129,33 @@ function AuthScreen({
           return;
         }
       }
-      const result =
-        mode === "login"
-          ? await supabase.auth.signInWithPassword({
-              email: normalizedEmail,
-              password,
-            })
-          : await supabase.auth.signUp({
+      if (mode === "login") {
+        const { data, error } = await supabase.functions.invoke<{
+          ok?: boolean;
+          code?: string;
+          message?: string;
+          session?: { access_token: string; refresh_token: string };
+        }>("username-login", {
+          body: { username: normalizedUsername, password },
+        });
+        if (error) throw error;
+        if (!data?.ok || !data.session) {
+          const authError = new Error(data?.message ?? "아이디 또는 비밀번호가 올바르지 않습니다.") as DbErrorLike;
+          authError.code = data?.code;
+          throw authError;
+        }
+        const { error: sessionError } = await supabase.auth.setSession(data.session);
+        if (sessionError) throw sessionError;
+        setMessage("로그인되었습니다. 대시보드를 불러오는 중입니다.");
+        return;
+      }
+      const result = await supabase.auth.signUp({
               email: normalizedEmail,
               password,
               options: {
                 data: {
-                  display_name: username.trim(),
-                  username: username.trim(),
+                  display_name: normalizedUsername,
+                  username: normalizedUsername,
                 },
               },
             });
@@ -5154,8 +5178,8 @@ function AuthScreen({
       const emailNotConfirmed = /email_not_confirmed/i.test(
         authError.message ?? "",
       );
-      setConfirmationResendAvailable(emailNotConfirmed);
-      setVerificationPending(emailNotConfirmed);
+      setConfirmationResendAvailable(emailNotConfirmed && mode !== "login");
+      setVerificationPending(emailNotConfirmed && mode !== "login");
       setMessage(`인증 실패: ${formatAuthError(authError)}`);
     } finally {
       setBusy(false);
@@ -5411,23 +5435,37 @@ function AuthScreen({
             </>
           ) : (
             <>
-              <label>
-                이메일
-                <input
-                  required
-                  type="email"
-                  autoComplete="email"
-                  value={email}
-                  onChange={(event) => setEmail(event.target.value)}
-                  placeholder="name@example.com"
-                  disabled={verificationPending}
-                />
-                {verificationPending && (
-                  <small className="auth-field-help">
-                    승인 이메일이면 인증 절차를 진행할 수 있습니다.
-                  </small>
-                )}
-              </label>
+              {mode === "login" && !verificationPending ? (
+                <label>
+                  아이디
+                  <input
+                    required
+                    type="text"
+                    autoComplete="username"
+                    value={username}
+                    onChange={(event) => setUsername(event.target.value)}
+                    placeholder="영문·숫자·밑줄 4~20자"
+                  />
+                </label>
+              ) : (
+                <label>
+                  이메일
+                  <input
+                    required
+                    type="email"
+                    autoComplete="email"
+                    value={email}
+                    onChange={(event) => setEmail(event.target.value)}
+                    placeholder="name@example.com"
+                    disabled={verificationPending}
+                  />
+                  {verificationPending && (
+                    <small className="auth-field-help">
+                      승인 이메일이면 인증 절차를 진행할 수 있습니다.
+                    </small>
+                  )}
+                </label>
+              )}
               {verificationPending && (
                 <label>
                   이메일 인증코드
