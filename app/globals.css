@@ -394,13 +394,13 @@ button, input { font:inherit; } button { cursor:pointer; }
   .mobile-brand-row .brand-mark { width:32px; height:32px; border-radius:10px; }
   .mobile-menu-button { width:36px; height:36px; flex-basis:36px; font-size:17px; }
   .mobile-device-button { display:none; }
-  .html-actions { display:grid; grid-template-columns:minmax(0,1fr) 40px 40px; width:100%; gap:8px; }
-  .html-actions .search { display:flex; width:100%; min-width:0; height:40px; padding-inline:11px; border-radius:12px; }
+  .html-actions { display:grid; grid-template-columns:1fr 40px 40px; grid-template-rows:auto auto; width:100%; gap:8px; }
+  .html-actions .search { display:flex; grid-column:1 / -1; grid-row:1; width:100%; min-width:0; height:40px; padding-inline:11px; border-radius:12px; }
   .html-actions .search input { height:38px; font-size:11px; }
   .html-actions .mobile-search-toggle { display:none; }
-  .html-actions .ai-header-button { display:grid; width:40px; height:40px; }
+  .html-actions .ai-header-button { display:grid; grid-column:2; grid-row:2; width:40px; height:40px; justify-self:end; }
   .html-actions .bell-button,.html-actions > .circle-btn:not(.ai-header-button):not(.theme-toggle) { display:none; }
-  .html-actions .theme-toggle { display:grid; width:40px; height:40px; }
+  .html-actions .theme-toggle { display:grid; grid-column:3; grid-row:2; width:40px; height:40px; justify-self:end; }
   .html-nav { width:calc(100% + 28px); margin:0 -14px; padding:2px 14px 4px; gap:4px; border-top:1px solid var(--line); overflow-x:auto; overscroll-behavior-x:contain; scroll-behavior:smooth; }
   .html-nav button { min-height:36px; padding:0 11px; border-radius:9px; font-size:11px; }
   .html-nav button.active { background:var(--soft); box-shadow:none; }
@@ -1450,7 +1450,16 @@ button, input { font:inherit; } button { cursor:pointer; }
 /* 좁은 데스크톱·태블릿에서는 환자 카드를 한 열로 넓게 쌓아 내부 정보를 식별하기 쉽게 표시합니다. */
 @media (min-width:761px) and (max-width:1280px) {
   .patient-grid { grid-template-columns:1fr; }
-  .patient-card { padding:18px; }
+  .patient-card {
+    display:block;
+    padding:18px;
+  }
+  .patient-values {
+    grid-template-columns:repeat(3,minmax(0,1fr));
+    margin:14px 0 12px;
+    padding-top:11px;
+    border-top:1px solid var(--line);
+  }
   .patient-focus-grid { gap:10px; }
 }
 
