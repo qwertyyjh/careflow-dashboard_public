@@ -5068,8 +5068,8 @@ function AuthScreen({
     }
     if (verificationPending) {
       const token = verificationCode.trim();
-      if (!/^\d{6}$/.test(token)) {
-        setMessage("이메일로 받은 6자리 숫자 인증코드를 입력해 주세요.");
+      if (!/^\d{8}$/.test(token)) {
+        setMessage("이메일로 받은 8자리 숫자 인증코드를 입력해 주세요.");
         return;
       }
       setBusy(true);
@@ -5146,7 +5146,7 @@ function AuthScreen({
       } else if (mode === "signup") {
         setVerificationPending(true);
         setMessage(
-          "입력한 이메일로 6자리 숫자 인증코드를 보냈습니다. 이메일 입력란 아래에 코드를 입력해 주세요.",
+          "입력한 이메일로 8자리 숫자 인증코드를 보냈습니다. 이메일 입력란 아래에 코드를 입력해 주세요.",
         );
       }
     } catch (error) {
@@ -5195,7 +5195,7 @@ function AuthScreen({
       });
       if (error) throw error;
       setMessage(
-        "새 6자리 숫자 인증코드를 요청했습니다. 이메일을 확인해 주세요.",
+        "새 8자리 숫자 인증코드를 요청했습니다. 이메일을 확인해 주세요.",
       );
     } catch (error) {
       setMessage(
@@ -5222,7 +5222,7 @@ function AuthScreen({
       setConfirmationResendAvailable(false);
       setVerificationPending(true);
       setMessage(
-        "새 6자리 숫자 인증코드를 보냈습니다. 이메일의 숫자를 입력해 주세요.",
+        "새 8자리 숫자 인증코드를 보냈습니다. 이메일의 숫자를 입력해 주세요.",
       );
     } catch (error) {
       setMessage(
@@ -5435,18 +5435,18 @@ function AuthScreen({
                     required
                     inputMode="numeric"
                     autoComplete="one-time-code"
-                    pattern="[0-9]{6}"
-                    maxLength={6}
+                    pattern="[0-9]{8}"
+                    maxLength={8}
                     value={verificationCode}
                     onChange={(event) =>
                       setVerificationCode(
-                        event.target.value.replace(/\D/g, "").slice(0, 6),
+                        event.target.value.replace(/\D/g, "").slice(0, 8),
                       )
                     }
-                    placeholder="이메일로 받은 6자리 숫자"
+                    placeholder="이메일로 받은 8자리 숫자"
                   />
                   <small className="auth-field-help">
-                    이메일로 받은 6자리 숫자를 입력해 주세요.
+                    이메일로 받은 8자리 숫자를 입력해 주세요.
                   </small>
                 </label>
               )}
