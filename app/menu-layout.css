@@ -103,11 +103,14 @@ body .app.menu-open.menu-open .auth-logout-button .logout-glyph {
   body .app.menu-open.menu-open .mobile-menu-button,
   body .app.menu-open.menu-open .mobile-device-button {
     display: grid !important;
-    width: 40px !important;
-    height: 40px !important;
-    min-width: 40px !important;
-    min-height: 40px !important;
-    flex: 0 0 40px !important;
+    width: 38px !important;
+    height: 38px !important;
+    min-width: 38px !important;
+    min-height: 38px !important;
+    flex: 0 0 38px !important;
+    padding: 0 !important;
+    font-size: 16px !important;
+    line-height: 1 !important;
     visibility: visible !important;
   }
 
@@ -207,6 +210,44 @@ body .app.menu-open.menu-open .auth-logout-button .logout-glyph {
 }
 
 @media (max-width: 760px) {
+  /* The mobile header keeps one geometry in both drawer states. */
+  body .app.app > .html-header > .html-actions {
+    position: static !important;
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) 40px 40px !important;
+    grid-template-rows: 40px !important;
+    align-items: center !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    height: 40px !important;
+    min-height: 40px !important;
+    padding: 0 !important;
+    gap: 8px !important;
+  }
+
+  body .app.app > .html-header > .html-actions > .search {
+    position: static !important;
+    display: flex !important;
+    grid-column: 1 !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    max-width: none !important;
+    height: 40px !important;
+    margin: 0 !important;
+  }
+
+  body .app.app > .html-header > .html-actions > .ai-header-button,
+  body .app.app > .html-header > .html-actions > .theme-toggle {
+    position: static !important;
+    display: grid !important;
+    place-items: center !important;
+    width: 40px !important;
+    height: 40px !important;
+    min-width: 40px !important;
+    min-height: 40px !important;
+    margin: 0 !important;
+  }
+
   body .app.menu-open.menu-open > .html-header {
     position: sticky !important;
     top: 0 !important;
@@ -260,6 +301,27 @@ body .app.menu-open.menu-open .auth-logout-button .logout-glyph {
 
   body .app.menu-open.menu-open > .html-header > .html-actions > * {
     display: none !important;
+  }
+
+  body .app.app.menu-open.menu-open > .html-header > .html-actions > button:not(.ai-header-button):not(.theme-toggle) {
+    position: static !important;
+    display: none !important;
+    width: 0 !important;
+    height: 0 !important;
+    min-width: 0 !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: hidden !important;
+    visibility: hidden !important;
+    opacity: 0 !important;
+    pointer-events: none !important;
+  }
+
+  body .app.app.menu-open.menu-open > .html-header > .html-actions > button:not(.ai-header-button):not(.theme-toggle)::before,
+  body .app.app.menu-open.menu-open > .html-header > .html-actions > button:not(.ai-header-button):not(.theme-toggle)::after {
+    display: none !important;
+    content: none !important;
   }
 
   body .app.menu-open.menu-open > .html-header > .html-actions > .search {

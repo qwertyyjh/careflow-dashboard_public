@@ -33,6 +33,8 @@ test("desktop drawer contract keeps the whole header above a 200px drawer", asyn
   assert.match(css, /\.app\.menu-open[\s\S]+\.html-sidebar[\s\S]*top:\s*var\(--menu-desktop-header-height\)\s*!important/);
   assert.match(css, /\.app\.menu-open[\s\S]+\.content[\s\S]*grid-column:\s*2\s*!important/);
   assert.match(css, /\.app\.menu-open\.menu-open\s+\.mobile-menu-button[\s\S]*display:\s*grid\s*!important/);
+  assert.match(css, /\.mobile-menu-button,[\s\S]*\.mobile-device-button\s*\{[^}]*width:\s*38px\s*!important/);
+  assert.match(css, /\.mobile-menu-button,[\s\S]*\.mobile-device-button\s*\{[^}]*height:\s*38px\s*!important/);
 });
 
 test("mobile drawer contract preserves the header and bounds every control", async () => {
@@ -46,6 +48,15 @@ test("mobile drawer contract preserves the header and bounds every control", asy
   assert.match(css, /sidebar-control-actions\s*>\s*:nth-child\(5\)[\s\S]*grid-row:\s*2\s*!important/);
   assert.match(css, /sidebar-control-actions\s*>\s*:nth-child\(6\)[\s\S]*grid-row:\s*2\s*!important/);
   assert.match(css, /sidebar-control-actions\s*>\s*:nth-child\(4\)[^}]*white-space:\s*nowrap\s*!important/);
+  assert.match(css, /grid-template-columns:\s*minmax\(0,\s*1fr\)\s+40px\s+40px\s*!important/);
+  assert.match(css, /html-actions\s*>\s*button:not\(\.ai-header-button\):not\(\.theme-toggle\)[^}]*visibility:\s*hidden\s*!important/);
+});
+
+test("mobile search and AI controls keep an explicit non-overlapping gap", async () => {
+  const css = await readContract();
+  assert.match(css, /body\s+\.app\.app\s*>\s*\.html-header\s*>\s*\.html-actions\s*\{[^}]*gap:\s*8px\s*!important/);
+  assert.match(css, /html-actions\s*>\s*\.search\s*\{[^}]*min-width:\s*0\s*!important/);
+  assert.match(css, /html-actions\s*>\s*\.ai-header-button,[\s\S]*\.theme-toggle\s*\{[^}]*margin:\s*0\s*!important/);
 });
 
 test("closed menu gives the main content the full viewport width", async () => {
