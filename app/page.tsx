@@ -1838,11 +1838,16 @@ function DashboardPage({
       ),
     [store.patients, query],
   );
-  const go = (next: Tab) => {
+  const go = (next: Tab, preserveDesktopDrawer = false) => {
     setTab(next);
     setDevice(false);
-    setMobileMenuOpen(false);
-    setSidebarCollapsed(true);
+    const shouldCloseDrawer =
+      !preserveDesktopDrawer ||
+      window.matchMedia("(max-width: 760px)").matches;
+    if (shouldCloseDrawer) {
+      setMobileMenuOpen(false);
+      setSidebarCollapsed(true);
+    }
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
   const toggleSidebar = () => {
@@ -2120,13 +2125,13 @@ function DashboardPage({
           <nav className="sidebar-top-nav" aria-label="CareFlow 상단 메뉴">
             <button
               className={tab === "main" ? "active" : ""}
-              onClick={() => go("main")}
+              onClick={() => go("main", true)}
             >
               웹 대시보드
             </button>
             <button
               className={tab === "settings" ? "active" : ""}
-              onClick={() => go("settings")}
+              onClick={() => go("settings", true)}
             >
               환경설정
             </button>
