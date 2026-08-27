@@ -1889,15 +1889,22 @@ function DashboardPage({
           <div className="device-wrap" ref={deviceWrapRef}>
             <button
               className="circle-btn mobile-device-button"
-              onClick={() => setDevice(!device)}
+              type="button"
+              onClick={() => setDevice((open) => !open)}
               aria-label="Edge AI 상태 확인"
               aria-expanded={device}
+              aria-controls="edge-ai-status-popover"
             >
               <I n="wifi" />
               <i className="device-dot" />
             </button>
             {device && (
-              <div className="device-popover">
+              <div
+                id="edge-ai-status-popover"
+                className="device-popover"
+                role="dialog"
+                aria-label="SAMPLE Edge AI 상태"
+              >
                 <button
                   className="popover-close"
                   onClick={() => setDevice(false)}
@@ -2028,13 +2035,19 @@ function DashboardPage({
                 onClick={() => setDevice((open) => !open)}
                 aria-label="Edge AI 상태 확인"
                 aria-expanded={device}
+                aria-controls="sidebar-edge-ai-status-popover"
                 title="Edge AI 상태 확인"
               >
                 <I n="wifi" />
                 <i className="device-dot" />
               </button>
               {device && (
-                <div className="sidebar-device-popover">
+                <div
+                  id="sidebar-edge-ai-status-popover"
+                  className="sidebar-device-popover"
+                  role="dialog"
+                  aria-label="SAMPLE Edge AI 상태"
+                >
                   <b>SAMPLE MOCKUP Edge AI 상태</b>
                   <span className="device-good">● SAMPLE Supabase 실시간 연결</span>
                   <span className="device-warn">● MOCKUP 데이터 전용</span>
