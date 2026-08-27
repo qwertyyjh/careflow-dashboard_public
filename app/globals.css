@@ -344,6 +344,9 @@ button, input { font:inherit; } button { cursor:pointer; }
 .app:has(.html-sidebar.mobile-open) .html-sidebar > .sidebar-brand-row .brand small {
   font-size:9px !important;
 }
+.app > .html-header .mobile-brand-row .mobile-device-button {
+  display:grid !important;
+}
 
 .app:has(.html-sidebar.mobile-open) .sidebar-device-button {
   display:none !important;
