@@ -771,6 +771,7 @@ button, input { font:inherit; } button { cursor:pointer; }
   .app:has(.html-sidebar.mobile-open) .html-sidebar > .sidebar-footer { padding-top:28px !important; font-size:12px !important; }
 }
 
+
 /* Narrow iPhones keep the same composition without crowding the brand or quick actions. */
 @media (max-width:420px) {
   .app:has(.html-sidebar.mobile-open) .html-header,
@@ -3275,4 +3276,21 @@ button, input { font:inherit; } button { cursor:pointer; }
   .app:has(.html-sidebar.mobile-open) .sidebar-control-actions .circle-btn { width:60px !important; height:60px !important; font-size:21px !important; }
   .app:has(.html-sidebar.mobile-open) .sidebar-menu button { min-height:54px !important; padding:9px 16px !important; font-size:18px !important; }
   .app:has(.html-sidebar.mobile-open) .html-sidebar > .sidebar-footer { padding-top:34px !important; }
+}
+
+/* Keep the expanded menu masthead level with the page header. */
+.app:has(.html-sidebar.mobile-open) {
+  --careflow-expanded-header-height:118px;
+}
+
+.app:has(.html-sidebar.mobile-open) > .html-header,
+.app:has(.html-sidebar.mobile-open) .html-sidebar > .sidebar-brand-row {
+  box-sizing:border-box !important;
+  height:var(--careflow-expanded-header-height) !important;
+  min-height:var(--careflow-expanded-header-height) !important;
+  max-height:var(--careflow-expanded-header-height) !important;
+}
+
+.app:has(.html-sidebar.mobile-open) .html-sidebar > .sidebar-brand-row {
+  flex-basis:var(--careflow-expanded-header-height) !important;
 }
