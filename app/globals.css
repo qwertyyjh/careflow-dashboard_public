@@ -304,6 +304,10 @@ button, input { font:inherit; } button { cursor:pointer; }
   flex:0 0 auto !important;
   margin-left:16px !important;
 }
+.app > .html-header .mobile-brand-row > .brand {
+  flex:0 0 auto !important;
+  width:auto !important;
+}
 
 .app:has(.html-sidebar.mobile-open) > .html-header .mobile-menu-button {
   display:none !important;
@@ -323,6 +327,22 @@ button, input { font:inherit; } button { cursor:pointer; }
   border:2px solid rgba(221,239,232,.42) !important;
   border-radius:50% !important;
   font-size:32px !important;
+}
+.app:has(.html-sidebar.mobile-open) .html-sidebar > .sidebar-brand-row > .brand {
+  min-width:0 !important;
+  gap:8px !important;
+  overflow:hidden !important;
+}
+.app:has(.html-sidebar.mobile-open) .html-sidebar > .sidebar-brand-row .brand-mark {
+  width:42px !important;
+  height:42px !important;
+  flex-basis:42px !important;
+}
+.app:has(.html-sidebar.mobile-open) .html-sidebar > .sidebar-brand-row .brand b {
+  font-size:20px !important;
+}
+.app:has(.html-sidebar.mobile-open) .html-sidebar > .sidebar-brand-row .brand small {
+  font-size:9px !important;
 }
 
 .app:has(.html-sidebar.mobile-open) .sidebar-device-button {
@@ -3575,4 +3595,26 @@ button, input { font:inherit; } button { cursor:pointer; }
   .patient-grid { grid-template-columns:1fr !important; }
   .patient-focus-grid { grid-template-columns:repeat(2,minmax(0,1fr)) !important; }
   .patient-focus-grid div:last-child { grid-column:1 / -1 !important; }
+}
+
+/* Final placement corrections after legacy header flex rules. */
+.app > .html-header .mobile-brand-row > .brand {
+  flex:0 0 auto !important;
+  width:auto !important;
+}
+.app:has(.html-sidebar.mobile-open) .html-sidebar > .sidebar-brand-row > .brand {
+  min-width:0 !important;
+  gap:8px !important;
+  overflow:hidden !important;
+}
+.app:has(.html-sidebar.mobile-open) .html-sidebar > .sidebar-brand-row .brand-mark {
+  width:42px !important;
+  height:42px !important;
+  flex-basis:42px !important;
+}
+.app:has(.html-sidebar.mobile-open) .html-sidebar > .sidebar-brand-row .brand b {
+  font-size:20px !important;
+}
+.app:has(.html-sidebar.mobile-open) .html-sidebar > .sidebar-brand-row .brand small {
+  font-size:9px !important;
 }
