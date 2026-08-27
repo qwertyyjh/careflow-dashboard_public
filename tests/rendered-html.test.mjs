@@ -43,11 +43,11 @@ test("contains the requested interactive feature markers", async () => {
   assert.match(page, /DataPanel/);
   assert.match(page, /SAMPLE 201/);
   assert.match(page, /4인실 3개 · 6인실 2개 · 총 24병상/);
-  assert.match(page, /supabase\.channel/);
+  assert.match(page, /supabase\s*\.channel/);
   assert.match(page, /data_origin", "SAMPLE/);
   assert.match(page, /acknowledged_at/);
   assert.match(page, /usernamePattern/);
   assert.match(page, /verifyOtp/);
-  assert.match(page, /resend\(\{ type: "signup"/);
-  assert.match(page, /6자리 숫자/);
+  assert.match(page, /resend\(\{\s*type:\s*"signup"/);
+  assert.match(page, /8자리 숫자/);
 });

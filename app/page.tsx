@@ -1789,42 +1789,6 @@ function DashboardPage({
     setMobileMenuOpen(false);
     setSidebarCollapsed(true);
   };
-  useEffect(() => {
-    const sidebar = document.getElementById("sample-mobile-sidebar");
-    if (!sidebar) return;
-    let closeButton = sidebar.querySelector<HTMLButtonElement>(
-      ".sidebar-close-button",
-    );
-    if (!closeButton) {
-      closeButton = document.createElement("button");
-      closeButton.className = "sidebar-close-button";
-      closeButton.type = "button";
-      closeButton.textContent = "×";
-      closeButton.setAttribute("aria-label", "메뉴 바 닫기");
-      closeButton.title = "메뉴 바 닫기";
-      sidebar.prepend(closeButton);
-    }
-    closeButton.onclick = closeSidebar;
-    const nav = sidebar.querySelector<HTMLElement>(".sidebar-menu");
-    let adminButton =
-      nav?.querySelector<HTMLButtonElement>(".admin-menu-button");
-    if (isAdmin && nav && !adminButton) {
-      adminButton = document.createElement("button");
-      adminButton.className = "admin-menu-button";
-      adminButton.type = "button";
-      adminButton.textContent = "관리자 모드";
-      nav.append(adminButton);
-    }
-    if (adminButton) {
-      adminButton.classList.toggle("active", tab === "admin");
-      adminButton.onclick = () => go("admin");
-      if (!isAdmin) adminButton.remove();
-    }
-    return () => {
-      closeButton.onclick = null;
-      if (adminButton) adminButton.onclick = null;
-    };
-  }, [isAdmin, tab, mobileMenuOpen, sidebarCollapsed]);
   const acknowledge = async (id: string) => {
     if (!supabase) return;
     const { error } = await supabase
@@ -1979,6 +1943,34 @@ function DashboardPage({
           id="sample-mobile-sidebar"
           className={`html-sidebar ${mobileMenuOpen ? "mobile-open" : ""}${sidebarCollapsed ? " sidebar-collapsed" : ""}`}
         >
+          <div className="sidebar-brand-row">
+            <button
+              className="circle-btn sidebar-menu-toggle"
+              onClick={closeSidebar}
+              aria-label="메뉴 바 닫기"
+              title="메뉴 바 닫기"
+            >
+              ☰
+            </button>
+            <Logo onHomeClick={() => go("main")} />
+            <button
+              className="circle-btn sidebar-device-button"
+              onClick={() => setDevice(!device)}
+              aria-label="디바이스 통신 상태"
+            >
+              <I n="wifi" />
+              <i className="device-dot" />
+            </button>
+          </div>
+          <button
+            className="sidebar-close-button"
+            type="button"
+            onClick={closeSidebar}
+            aria-label="메뉴 바 닫기"
+            title="메뉴 바 닫기"
+          >
+            ×
+          </button>
           <div
             className="sidebar-control-actions"
             aria-label="CareFlow 빠른 작업"
@@ -2065,6 +2057,14 @@ function DashboardPage({
                 {item.label}
               </button>
             ))}
+            {isAdmin && (
+              <button
+                className={`admin-menu-button ${tab === "admin" ? "active" : ""}`}
+                onClick={() => go("admin")}
+              >
+                관리자 모드
+              </button>
+            )}
           </nav>
           <div className="sidebar-footer">
             <div className="sample-mode">
