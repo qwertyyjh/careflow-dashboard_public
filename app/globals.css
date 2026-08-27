@@ -4129,6 +4129,21 @@ button, input { font:inherit; } button { cursor:pointer; }
     color:var(--ink) !important;
     visibility:visible !important;
   }
+  .app:has(.html-sidebar.mobile-open) > .html-header > .mobile-brand-row .brand {
+    color:var(--ink) !important;
+  }
+  .app:has(.html-sidebar.mobile-open) > .html-header > .mobile-brand-row .brand small {
+    color:var(--muted) !important;
+  }
+  .app:has(.html-sidebar.mobile-open) > .html-header > .mobile-brand-row .mobile-menu-button,
+  .app:has(.html-sidebar.mobile-open) > .html-header > .mobile-brand-row .mobile-device-button {
+    width:40px !important;
+    height:40px !important;
+    flex-basis:40px !important;
+    border-color:var(--line) !important;
+    background:transparent !important;
+    color:var(--muted) !important;
+  }
   .app:has(.html-sidebar.mobile-open) > .html-header > .html-actions {
     position:static !important;
     display:grid !important;
