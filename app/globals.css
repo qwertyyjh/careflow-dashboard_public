@@ -344,8 +344,50 @@ button, input { font:inherit; } button { cursor:pointer; }
 .app:has(.html-sidebar.mobile-open) .html-sidebar > .sidebar-brand-row .brand small {
   font-size:9px !important;
 }
+
+/* The opened menu masthead and page header share the reference height. */
+.app:has(.html-sidebar.mobile-open) {
+  --careflow-expanded-header-height:106px;
+}
+
+.app:has(.html-sidebar.mobile-open) > .html-header,
+.app:has(.html-sidebar.mobile-open) .html-sidebar > .sidebar-brand-row {
+  height:106px !important;
+  min-height:106px !important;
+  max-height:106px !important;
+}
+
+.app:has(.html-sidebar.mobile-open) .html-sidebar > .sidebar-brand-row,
+.app:has(.html-sidebar.mobile-open) > .html-header .mobile-brand-row {
+  align-items:center !important;
+}
+
+@media (max-width:760px) {
+  .app > .html-header .mobile-brand-row .device-wrap {
+    display:block !important;
+  }
+  .app > .html-header .device-popover {
+    position:fixed !important;
+    top:calc(106px + 12px) !important;
+    right:auto !important;
+    left:16px !important;
+    width:min(260px,calc(100vw - 32px)) !important;
+  }
+}
 .app > .html-header .mobile-brand-row .mobile-device-button {
   display:grid !important;
+}
+@media (max-width:760px) {
+  .app > .html-header .mobile-brand-row .device-wrap {
+    display:block !important;
+  }
+  .app > .html-header .device-popover {
+    position:fixed !important;
+    top:92px !important;
+    right:auto !important;
+    left:16px !important;
+    width:min(260px,calc(100vw - 32px)) !important;
+  }
 }
 
 .app:has(.html-sidebar.mobile-open) .sidebar-device-button {
@@ -3451,7 +3493,7 @@ button, input { font:inherit; } button { cursor:pointer; }
 
 /* Keep the expanded menu masthead level with the page header. */
 .app:has(.html-sidebar.mobile-open) {
-  --careflow-expanded-header-height:118px;
+  --careflow-expanded-header-height:100px;
 }
 
 .app:has(.html-sidebar.mobile-open) > .html-header,
@@ -3464,6 +3506,11 @@ button, input { font:inherit; } button { cursor:pointer; }
 
 .app:has(.html-sidebar.mobile-open) .html-sidebar > .sidebar-brand-row {
   flex-basis:var(--careflow-expanded-header-height) !important;
+  align-items:center !important;
+}
+
+.app:has(.html-sidebar.mobile-open) > .html-header .mobile-brand-row {
+  align-items:center !important;
 }
 
 .app:has(.html-sidebar.mobile-open) .sidebar-close-button {
