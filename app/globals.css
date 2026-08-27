@@ -3303,4 +3303,18 @@ button, input { font:inherit; } button { cursor:pointer; }
   .app:has(.html-sidebar.mobile-open) .sidebar-close-button {
     right:30px !important;
   }
+
+  .app:not(:has(.html-sidebar.mobile-open)) > .html-header .html-actions .ai-header-button {
+    display:grid !important;
+    place-items:center !important;
+    padding:0 !important;
+    font-size:24px !important;
+    line-height:1 !important;
+    text-align:center !important;
+  }
+
+  .app:not(:has(.html-sidebar.mobile-open)) > .html-header .html-actions .ai-header-button::after {
+    display:none !important;
+    content:none !important;
+  }
 }
