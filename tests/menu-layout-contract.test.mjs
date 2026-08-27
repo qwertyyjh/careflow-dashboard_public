@@ -2,16 +2,13 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 
-const cssPath = new URL("../app/globals.css", import.meta.url);
+const cssPath = new URL("../app/menu-layout.css", import.meta.url);
 const pagePath = new URL("../app/page.tsx", import.meta.url);
-const contractMarker = "/* Responsive drawer harness: do not add menu layout rules after this block. */";
 
 async function readContract() {
   const css = await readFile(cssPath, "utf8");
-  const markerIndex = css.lastIndexOf(contractMarker);
-  assert.notEqual(markerIndex, -1, "responsive drawer contract block must exist");
-  assert.equal(css.indexOf(contractMarker, markerIndex + 1), -1, "responsive drawer contract must be unique");
-  return css.slice(markerIndex);
+  assert.doesNotMatch(css, /:has\(/, "the final layout contract must not depend on :has()");
+  return css;
 }
 
 test("uses an explicit root class for the open-menu state", async () => {
@@ -22,23 +19,37 @@ test("uses an explicit root class for the open-menu state", async () => {
 
 test("desktop drawer contract keeps the whole header above a 200px drawer", async () => {
   const css = await readContract();
-  assert.match(css, /--careflow-drawer-width:\s*200px/);
-  assert.match(css, /--careflow-desktop-header-height:\s*67px/);
-  assert.match(css, /\.app\.menu-open\s*>\s*\.html-header[\s\S]*position:\s*fixed\s*!important/);
-  assert.match(css, /\.app\.menu-open\s*>\s*\.html-header[\s\S]*z-index:\s*120\s*!important/);
-  assert.match(css, /\.app\.menu-open\s+\.html-sidebar[\s\S]*top:\s*var\(--careflow-desktop-header-height\)\s*!important/);
-  assert.match(css, /\.app\.menu-open\s+\.mobile-menu-button[\s\S]*display:\s*grid\s*!important/);
+  assert.match(css, /--menu-desktop-width:\s*200px/);
+  assert.match(css, /--menu-desktop-header-height:\s*67px/);
+  assert.match(css, /\.app\.menu-open\.menu-open\s*>\s*\.html-header\s*\{[^}]*position:\s*fixed\s*!important/);
+  assert.match(css, /\.app\.menu-open\.menu-open\s*>\s*\.html-header\s*\{[^}]*z-index:\s*120\s*!important/);
+  assert.match(css, /\.app\.menu-open[\s\S]+\.html-sidebar[\s\S]*top:\s*var\(--menu-desktop-header-height\)\s*!important/);
+  assert.match(css, /\.app\.menu-open[\s\S]+\.content[\s\S]*grid-column:\s*2\s*!important/);
+  assert.match(css, /\.app\.menu-open\.menu-open\s+\.mobile-menu-button[\s\S]*display:\s*grid\s*!important/);
 });
 
 test("mobile drawer contract preserves the header and bounds every control", async () => {
   const css = await readContract();
-  assert.match(css, /--careflow-mobile-header-height:\s*106px/);
-  assert.match(css, /\.app\.menu-open\s*>\s*\.html-header[\s\S]*background:\s*var\(--panel\)\s*!important/);
-  assert.match(css, /\.app\.menu-open\s+\.html-sidebar[\s\S]*top:\s*var\(--careflow-header-height,\s*var\(--careflow-mobile-header-height\)\)\s*!important/);
-  assert.match(css, /\.app\.menu-open\s+\.html-sidebar[\s\S]*width:\s*var\(--careflow-drawer-width\)\s*!important/);
+  assert.match(css, /--menu-mobile-width:\s*240px/);
+  assert.match(css, /\.app\.menu-open\.menu-open\s*>\s*\.html-header\s*\{[^}]*background:\s*var\(--panel\)\s*!important/);
+  assert.match(css, /\.app\.menu-open[\s\S]+\.html-sidebar[\s\S]*top:\s*var\(--careflow-header-height,\s*106px\)\s*!important/);
+  assert.match(css, /\.app\.menu-open[\s\S]+\.html-sidebar[\s\S]*width:\s*var\(--menu-mobile-width\)\s*!important/);
   assert.match(css, /grid-template-columns:\s*repeat\(3,\s*42px\)\s*!important/);
-  assert.match(css, /grid-template-rows:\s*42px\s+42px\s+22px\s*!important/);
+  assert.match(css, /grid-template-rows:\s*42px\s+42px\s+24px\s*!important/);
   assert.match(css, /sidebar-control-actions\s*>\s*:nth-child\(5\)[\s\S]*grid-row:\s*2\s*!important/);
   assert.match(css, /sidebar-control-actions\s*>\s*:nth-child\(6\)[\s\S]*grid-row:\s*2\s*!important/);
-  assert.match(css, /sidebar-account-button[\s\S]*white-space:\s*nowrap\s*!important/);
+  assert.match(css, /sidebar-control-actions\s*>\s*:nth-child\(4\)[^}]*white-space:\s*nowrap\s*!important/);
+});
+
+test("closed menu gives the main content the full viewport width", async () => {
+  const css = await readContract();
+  assert.match(css, /\.app\.sidebar-collapsed[\s\S]+\.app-body[\s\S]*width:\s*100%\s*!important/);
+  assert.match(css, /\.app\.sidebar-collapsed[\s\S]+\.content[\s\S]*width:\s*100%\s*!important/);
+  assert.match(css, /\.app\.sidebar-collapsed[\s\S]+\.html-sidebar[\s\S]*visibility:\s*hidden\s*!important/);
+});
+
+test("drawer tooltips cannot render oversized ghost controls", async () => {
+  const css = await readContract();
+  assert.match(css, /\[data-tooltip\]::before[\s\S]*display:\s*none\s*!important/);
+  assert.match(css, /\[data-tooltip\]::after[\s\S]*content:\s*none\s*!important/);
 });
