@@ -3294,3 +3294,13 @@ button, input { font:inherit; } button { cursor:pointer; }
 .app:has(.html-sidebar.mobile-open) .html-sidebar > .sidebar-brand-row {
   flex-basis:var(--careflow-expanded-header-height) !important;
 }
+
+.app:has(.html-sidebar.mobile-open) .sidebar-close-button {
+  right:40px !important;
+}
+
+@media (max-width:760px) {
+  .app:has(.html-sidebar.mobile-open) .sidebar-close-button {
+    right:30px !important;
+  }
+}
