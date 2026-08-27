@@ -1979,7 +1979,7 @@ function DashboardPage({
             title="로그아웃"
             data-tooltip="로그아웃"
           >
-            ⎋
+            <span className="logout-glyph" aria-hidden="true">⎋</span>
           </button>
           <button
             className="circle-btn theme-toggle"
@@ -2092,7 +2092,7 @@ function DashboardPage({
               title="로그아웃"
               data-tooltip="로그아웃"
             >
-              ⎋
+              <span className="logout-glyph" aria-hidden="true">⎋</span>
             </button>
             <button
               className="circle-btn theme-toggle"
