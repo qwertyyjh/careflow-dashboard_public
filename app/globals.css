@@ -3882,6 +3882,9 @@ button, input { font:inherit; } button { cursor:pointer; }
   }
   .app:has(.html-sidebar.mobile-open) > .html-header .mobile-brand-row { display:none !important; }
 }
+
+/* The menu masthead intentionally extends above the drawer's scroll area. */
+.app:has(.html-sidebar.mobile-open) .html-sidebar { overflow:visible !important; }
 /* Must remain last: mobile header stays visible while the drawer opens below it. */
 @media (max-width:760px) {
   .app:has(.html-sidebar.mobile-open) > .html-header {
