@@ -1427,6 +1427,7 @@ function DashboardPage({
   const [query, setQuery] = useState("");
   const [device, setDevice] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [currentTime, setCurrentTime] = useState("00시 00분 00초");
   // The navigation is always opened as the same fixed-size drawer.  Keeping
   // the desktop rail collapsed at rest prevents it from expanding with the
   // browser width before the drawer rules can take effect.
@@ -1443,6 +1444,24 @@ function DashboardPage({
   const [loading, setLoading] = useState(true);
   const [showKoreanAge, setShowKoreanAge] = useState(false);
   const [isAdmin, setIsAdmin] = useState(false);
+  useEffect(() => {
+    const updateCurrentTime = () => {
+      const parts = new Intl.DateTimeFormat("ko-KR", {
+        timeZone: "Asia/Seoul",
+        hour: "2-digit",
+        minute: "2-digit",
+        second: "2-digit",
+        hourCycle: "h23",
+      }).formatToParts(new Date());
+      const value = (type: Intl.DateTimeFormatPartTypes) =>
+        parts.find((part) => part.type === type)?.value ?? "00";
+      setCurrentTime(`${value("hour")}시 ${value("minute")}분 ${value("second")}초`);
+    };
+
+    updateCurrentTime();
+    const timer = window.setInterval(updateCurrentTime, 1000);
+    return () => window.clearInterval(timer);
+  }, []);
   useEffect(() => {
     if (!device) return;
     const closeOnOutsidePress = (event: PointerEvent) => {
@@ -2086,7 +2105,9 @@ function DashboardPage({
         </aside>
         <section className="content">
           <div className="page-context">
-            <p className="eyebrow">SAMPLE MOCKUP · 2026년 8월 20일 목요일</p>
+            <p className="eyebrow">
+              SAMPLE MOCKUP · <time dateTime={currentTime}>{currentTime}</time>
+            </p>
             <h1>
               {tab === "main"
                 ? "SAMPLE 실시간 안전 모니터링"
