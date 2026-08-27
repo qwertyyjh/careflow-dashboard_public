@@ -4169,4 +4169,32 @@ button, input { font:inherit; } button { cursor:pointer; }
     min-width:40px !important;
     min-height:40px !important;
   }
+  .app:has(.html-sidebar.mobile-open) > .html-header .brand b {
+    color:var(--ink) !important;
+  }
+  .app:has(.html-sidebar.mobile-open) > .html-header > .html-actions > * {
+    display:none !important;
+  }
+  .app:has(.html-sidebar.mobile-open) > .html-header > .html-actions > .search {
+    display:flex !important;
+    grid-column:1 !important;
+    grid-row:1 !important;
+    width:auto !important;
+    height:40px !important;
+  }
+  .app:has(.html-sidebar.mobile-open) > .html-header > .html-actions > .ai-header-button,
+  .app:has(.html-sidebar.mobile-open) > .html-header > .html-actions > .theme-toggle {
+    display:grid !important;
+    grid-column:auto !important;
+    grid-row:1 !important;
+  }
+  .app:has(.html-sidebar.mobile-open) > .html-header > .html-actions > .ai-header-button {
+    background:#2f7055 !important;
+    color:#fff !important;
+    border-color:#2f7055 !important;
+  }
+  .app:has(.html-sidebar.mobile-open) > .html-header > .html-actions > .theme-toggle {
+    color:var(--muted) !important;
+    border-color:var(--line) !important;
+  }
 }
