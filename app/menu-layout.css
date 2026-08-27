@@ -18,6 +18,12 @@ body .app.app {
   max-width: none !important;
 }
 
+body .app.app.menu-open.menu-open,
+body .app.app.sidebar-collapsed.sidebar-collapsed {
+  display: block !important;
+  grid-template-columns: none !important;
+}
+
 /* Closed state: the dashboard always owns the full device width. */
 body .app.sidebar-collapsed.sidebar-collapsed .app-body {
   display: block !important;

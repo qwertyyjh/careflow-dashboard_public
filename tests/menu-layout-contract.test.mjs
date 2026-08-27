@@ -21,6 +21,7 @@ test("root container cannot collapse the body into a legacy grid column", async 
   const css = await readContract();
   assert.match(css, /body\s+\.app\.app\s*\{[^}]*display:\s*block\s*!important/);
   assert.match(css, /body\s+\.app\.app\s*\{[^}]*width:\s*100%\s*!important/);
+  assert.match(css, /\.app\.app\.menu-open\.menu-open[\s\S]*grid-template-columns:\s*none\s*!important/);
 });
 
 test("desktop drawer contract keeps the whole header above a 200px drawer", async () => {
