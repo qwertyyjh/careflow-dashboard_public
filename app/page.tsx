@@ -1439,6 +1439,7 @@ function DashboardPage({
   const appRef = useRef<HTMLElement>(null);
   const navRef = useRef<HTMLElement>(null);
   const deviceWrapRef = useRef<HTMLDivElement>(null);
+  const sidebarDeviceRef = useRef<HTMLDivElement>(null);
   const [store, setStore] = useState<Store>(emptyStore);
   const [db, setDb] = useState("SAMPLE MOCKUP DB 연결 확인 중");
   const [loading, setLoading] = useState(true);
@@ -1448,6 +1449,9 @@ function DashboardPage({
     const updateCurrentTime = () => {
       const parts = new Intl.DateTimeFormat("ko-KR", {
         timeZone: "Asia/Seoul",
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit",
         hour: "2-digit",
         minute: "2-digit",
         second: "2-digit",
@@ -1455,7 +1459,15 @@ function DashboardPage({
       }).formatToParts(new Date());
       const value = (type: Intl.DateTimeFormatPartTypes) =>
         parts.find((part) => part.type === type)?.value ?? "00";
-      setCurrentTime(`${value("hour")}시 ${value("minute")}분 ${value("second")}초`);
+      const weekday = new Intl.DateTimeFormat("ko-KR", {
+        timeZone: "Asia/Seoul",
+        weekday: "short",
+      })
+        .format(new Date())
+        .replace("요일", "");
+      setCurrentTime(
+        `${value("year")}년 ${value("month")}월 ${value("day")}일 ${weekday}요일 ${value("hour")}시 ${value("minute")}분 ${value("second")}초`,
+      );
     };
 
     updateCurrentTime();
@@ -1465,7 +1477,10 @@ function DashboardPage({
   useEffect(() => {
     if (!device) return;
     const closeOnOutsidePress = (event: PointerEvent) => {
-      if (!deviceWrapRef.current?.contains(event.target as Node)) {
+      if (
+        !deviceWrapRef.current?.contains(event.target as Node) &&
+        !sidebarDeviceRef.current?.contains(event.target as Node)
+      ) {
         setDevice(false);
       }
     };
@@ -1991,15 +2006,26 @@ function DashboardPage({
               ☰
             </button>
             <Logo onHomeClick={() => go("main")} />
-            <button
-              className="sidebar-close-button"
-              type="button"
-              onClick={closeSidebar}
-              aria-label="메뉴 바 닫기"
-              title="메뉴 바 닫기"
-            >
-              ×
-            </button>
+            <div className="sidebar-device-wrap" ref={sidebarDeviceRef}>
+              <button
+                className="circle-btn sidebar-device-button"
+                type="button"
+                onClick={() => setDevice((open) => !open)}
+                aria-label="Edge AI 상태 확인"
+                aria-expanded={device}
+                title="Edge AI 상태 확인"
+              >
+                <I n="wifi" />
+                <i className="device-dot" />
+              </button>
+              {device && (
+                <div className="sidebar-device-popover">
+                  <b>SAMPLE MOCKUP Edge AI 상태</b>
+                  <span className="device-good">● SAMPLE Supabase 실시간 연결</span>
+                  <span className="device-warn">● MOCKUP 데이터 전용</span>
+                </div>
+              )}
+            </div>
           </div>
           <div
             className="sidebar-control-actions"
