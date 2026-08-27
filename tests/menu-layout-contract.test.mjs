@@ -75,6 +75,14 @@ test("logo color follows theme instead of drawer state", async () => {
   assert.match(css, /\.app\.app\.dark\s+\.brand-mark\s*\{[^}]*background:\s*var\(--careflow-logo-dark\)\s*!important/);
 });
 
+test("logo shell stays front-facing while its three bars lean upward-right", async () => {
+  const css = await readContract();
+  assert.match(css, /body\s+\.app\.app\s+\.brand-mark\s*\{[^}]*transform:\s*none\s*!important/);
+  assert.match(css, /body\s+\.app\.app\s+\.brand-mark\s*>\s*i\s*\{[^}]*transform:\s*rotate\(12deg\)\s*!important/);
+  assert.match(css, /\.brand-mark\s*>\s*i:nth-child\(2\)\s*\{[^}]*height:\s*66%\s*!important/);
+  assert.match(css, /\.brand-mark\s*>\s*i:nth-child\(3\)\s*\{[^}]*height:\s*38%\s*!important/);
+});
+
 test("brand typography is invariant across drawer states", async () => {
   const css = await readContract();
   assert.match(css, /header\.html-header\.html-header\s+\.brand b\s*\{[^}]*font-size:\s*19px\s*!important/);

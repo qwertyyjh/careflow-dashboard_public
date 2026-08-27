@@ -21,6 +21,32 @@ body .app.app.dark .brand-mark {
   background: var(--careflow-logo-dark) !important;
 }
 
+/* The outer mark faces forward. Only the three inner care-flow bars lean
+ * slightly upward to the right, and the geometry scales with every logo size. */
+body .app.app .brand-mark {
+  align-items: center !important;
+  justify-content: center !important;
+  gap: 5.7% !important;
+  border-radius: 29% !important;
+  transform: none !important;
+}
+
+body .app.app .brand-mark > i {
+  width: 11.4% !important;
+  height: 49% !important;
+  border-radius: 999px !important;
+  transform: rotate(12deg) !important;
+  transform-origin: center !important;
+}
+
+body .app.app .brand-mark > i:nth-child(2) {
+  height: 66% !important;
+}
+
+body .app.app .brand-mark > i:nth-child(3) {
+  height: 38% !important;
+}
+
 /* Historical rules turned the root into a two-column grid. The drawer contract
  * lives in .app-body, so the root itself must always remain a single block. */
 body .app.app {

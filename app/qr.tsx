@@ -2,6 +2,7 @@
 
 import { FormEvent, useCallback, useEffect, useRef, useState } from "react";
 import jsQR from "jsqr";
+import { normalizeQrColor, renderQrRgba } from "./qr-design.mjs";
 import { supabase } from "./supabase-client";
 import { patientAgeLabel } from "./patient-age";
 
@@ -80,12 +81,18 @@ function qrImageUrl(code: string) {
 export function QrCodePreview({ code, patientName, birthDate, birthYear, showKoreanAge = false, compact = false }: { code: string; patientName: string; birthDate?: string | null; birthYear: number | null; showKoreanAge?: boolean; compact?: boolean }) {
   return <div className={`qr-inline-preview${compact ? " compact" : ""}`}>
     {/* eslint-disable-next-line @next/next/no-img-element */}
-    <img src={qrImageUrl(code)} alt={`${patientName} 환자 QR코드`} width={compact ? 72 : 112} height={compact ? 72 : 112} />
+    <img src={qrImageUrl(code)} alt={`${patientName} 환자 QR코드`} width={compact ? 72 : 112} height={compact ? 72 : 112} loading="lazy" decoding="async" referrerPolicy="no-referrer" />
     <div><strong>{formatQrCode(code)}</strong><span>{patientAgeLabel({ birth_date: birthDate, birth_year: birthYear }, showKoreanAge)}</span></div>
   </div>;
 }
 
 type PrintPaper = "a4" | "a5" | "b5" | "card";
+type QrDisplayMode = "standard" | "color";
+type QrPartitionCount = 1 | 2 | 3 | 4;
+type QrPartitionAxis = "horizontal" | "vertical";
+type QrMatrix = { size: number; get: (row: number, column: number) => boolean };
+
+const qrPalette = ["#173b34", "#1e3a5f", "#4a235a", "#3b2f2f"];
 const printPaperOptions: Array<{ value: PrintPaper; label: string; cssSize: string; className: string }> = [
   { value: "a4", label: "A4 (210 × 297mm)", cssSize: "A4 portrait", className: "paper-a4" },
   { value: "a5", label: "A5 (148 × 210mm)", cssSize: "A5 portrait", className: "paper-a5" },
@@ -93,11 +100,69 @@ const printPaperOptions: Array<{ value: PrintPaper; label: string; cssSize: stri
   { value: "card", label: "환자 카드 (100 × 70mm)", cssSize: "100mm 70mm", className: "paper-card" },
 ];
 
+function ColorQrCanvas({ code, patientName, colors, partitions, axis, onReady }: { code: string; patientName: string; colors: string[]; partitions: QrPartitionCount; axis: QrPartitionAxis; onReady: (code: string) => void }) {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const [matrixState, setMatrixState] = useState<{ code: string; matrix: QrMatrix } | null>(null);
+  const [errorState, setErrorState] = useState<{ code: string; message: string } | null>(null);
+  const matrix = matrixState?.code === code ? matrixState.matrix : null;
+  const error = errorState?.code === code ? errorState.message : "";
+
+  useEffect(() => {
+    let cancelled = false;
+    void import("qr")
+      .then(({ default: encodeQR }) => {
+        const bordered = encodeQR(code, "raw", { ecc: "high", encoding: "numeric", border: 1 });
+        const raw = bordered.slice(1, -1).map((row) => row.slice(1, -1));
+        if (!cancelled) {
+          setErrorState(null);
+          setMatrixState({ code, matrix: { size: raw.length, get: (row, column) => Boolean(raw[row]?.[column]) } });
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setErrorState({ code, message: "색상 QR을 만들 수 없어 기본 QR을 표시합니다." });
+      });
+    return () => { cancelled = true; };
+  }, [code]);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas || !matrix) return;
+    const rendered = renderQrRgba({ matrix, pixelSize: 440, colors, partitions, axis, marginModules: 4 });
+    const context = canvas.getContext("2d", { alpha: false });
+    if (!context) return;
+    canvas.width = rendered.size;
+    canvas.height = rendered.size;
+    const image = context.createImageData(rendered.size, rendered.size);
+    image.data.set(rendered.data);
+    context.putImageData(image, 0, 0);
+    onReady(code);
+  }, [axis, code, colors, matrix, onReady, partitions]);
+
+  if (error) return <div className="qr-color-fallback"><p>{error}</p>
+    {/* eslint-disable-next-line @next/next/no-img-element */}
+    <img className="qr-visual" src={qrImageUrl(code)} alt={`${patientName} 환자 기본 QR코드`} width={220} height={220} decoding="async" referrerPolicy="no-referrer" onLoad={() => onReady(code)} />
+  </div>;
+  if (!matrix) return <div className="qr-visual qr-color-loading" role="status" aria-live="polite">색상 QR 생성 중…</div>;
+  return <canvas ref={canvasRef} className="qr-visual qr-color-canvas" role="img" aria-label={`${patientName} 환자 ${partitions}색 ${axis === "horizontal" ? "가로" : "세로"} 분할 QR코드`} data-qr-renderer="local-color" data-qr-ready="true" data-qr-code={code} data-qr-partitions={partitions} data-qr-axis={axis} />;
+}
+
 function QrImage({ code, patientName, birthDate, birthYear, showKoreanAge = false }: { code: string; patientName: string; birthDate?: string | null; birthYear: number | null; showKoreanAge?: boolean }) {
   const [printPaper, setPrintPaper] = useState<PrintPaper>("a4");
+  const [displayMode, setDisplayMode] = useState<QrDisplayMode>("standard");
+  const [partitions, setPartitions] = useState<QrPartitionCount>(1);
+  const [axis, setAxis] = useState<QrPartitionAxis>("horizontal");
+  const [colors, setColors] = useState(qrPalette);
+  const [colorReadyFor, setColorReadyFor] = useState<string | null>(null);
   const imageUrl = qrImageUrl(code);
   const selectedPaper = printPaperOptions.find((option) => option.value === printPaper) ?? printPaperOptions[0];
+  const markColorReady = useCallback((readyCode: string) => setColorReadyFor(readyCode), []);
+  const updateColor = (index: number, value: string) => {
+    const safeColor = normalizeQrColor(value);
+    setColorReadyFor(null);
+    setColors((current) => current.map((color, colorIndex) => colorIndex === index ? safeColor : color));
+  };
   const print = () => {
+    if (displayMode === "color" && colorReadyFor !== code) return;
     const style = document.createElement("style");
     style.dataset.careflowPrintStyle = "true";
     style.textContent = `@media print { @page { size: ${selectedPaper.cssSize}; margin: 0; } }`;
@@ -110,14 +175,28 @@ function QrImage({ code, patientName, birthDate, birthYear, showKoreanAge = fals
     <div className="qr-print-title">CareFlow 환자 식별표</div>
     <h3>{patientName}</h3>
     <p>{patientAgeLabel({ birth_date: birthDate, birth_year: birthYear }, showKoreanAge)}</p>
-    {/* QR 이미지는 외부 QR 생성기의 정적 이미지만 사용합니다. */}
-    {/* eslint-disable-next-line @next/next/no-img-element */}
-    <img src={imageUrl} alt={`${patientName} 환자 QR코드`} width={220} height={220} />
+    {displayMode === "standard" ? <>{/* 기존 기본 QR은 외부 QR 생성기의 정적 이미지를 계속 사용합니다. */}
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img className="qr-visual" src={imageUrl} alt={`${patientName} 환자 기본 QR코드`} width={220} height={220} decoding="async" referrerPolicy="no-referrer" data-qr-renderer="external-api" />
+    </> : <ColorQrCanvas key={code} code={code} patientName={patientName} colors={colors.slice(0, partitions)} partitions={partitions} axis={axis} onReady={markColorReady} />}
     <strong>{formatQrCode(code)}</strong>
     <small>QR코드 또는 아래 8자리 숫자로 환자를 조회하세요.</small>
+    <fieldset className="qr-style-controls">
+      <legend>QR 표시 방식</legend>
+      <div className="qr-mode-switch">
+        <label aria-label="기본 QR" htmlFor={`qr-standard-${code}`} className={displayMode === "standard" ? "active" : ""}><input id={`qr-standard-${code}`} aria-label="기본 QR" type="radio" name={`qr-display-${code}`} value="standard" checked={displayMode === "standard"} onChange={() => setDisplayMode("standard")} /><span><b>기본 QR</b><small>기존 외부 API 사용</small></span></label>
+        <label aria-label="색상 QR" htmlFor={`qr-color-${code}`} className={displayMode === "color" ? "active" : ""}><input id={`qr-color-${code}`} aria-label="색상 QR" type="radio" name={`qr-display-${code}`} value="color" checked={displayMode === "color"} onChange={() => { setColorReadyFor(null); setDisplayMode("color"); }} /><span><b>색상 QR</b><small>기기 안에서 빠르게 생성</small></span></label>
+      </div>
+      {displayMode === "color" && <div className="qr-color-options">
+        <label>색상 수<select value={partitions} onChange={(event) => { setColorReadyFor(null); setPartitions(Number(event.target.value) as QrPartitionCount); }}><option value={1}>1색</option><option value={2}>2분할 · 2색</option><option value={3}>3분할 · 3색</option><option value={4}>4분할 · 4색</option></select></label>
+        {partitions > 1 && <div className="qr-axis-options" role="group" aria-label="QR 색상 분할 방향"><button type="button" className={axis === "horizontal" ? "active" : ""} aria-pressed={axis === "horizontal"} onClick={() => { setColorReadyFor(null); setAxis("horizontal"); }}>가로 · 좌→우</button><button type="button" className={axis === "vertical" ? "active" : ""} aria-pressed={axis === "vertical"} onClick={() => { setColorReadyFor(null); setAxis("vertical"); }}>세로 · 위→아래</button></div>}
+        <div className="qr-color-grid">{colors.slice(0, partitions).map((color, index) => <label key={index}><span>색상 {index + 1}</span><input type="color" value={color} onChange={(event) => updateColor(index, event.target.value)} aria-label={`QR 색상 ${index + 1}`} /><code>{color.toUpperCase()}</code></label>)}</div>
+        <small className="qr-color-help">세 모서리의 위치 표시는 첫 번째 색상으로 고정합니다. 너무 밝은 색은 스캔 안정성을 위해 자동으로 진하게 조정됩니다.</small>
+      </div>}
+    </fieldset>
     <label className="qr-paper-select">인쇄 용지<select value={printPaper} onChange={(event) => setPrintPaper(event.target.value as PrintPaper)}>{printPaperOptions.map((option) => <option value={option.value} key={option.value}>{option.label}</option>)}</select></label>
     <small className="qr-print-help">선택한 용지 크기에 맞춰 여백을 포함해 한 장으로 출력됩니다.</small>
-    <button className="outline-button qr-print-button" type="button" onClick={print}>환자 식별표 인쇄</button>
+    <button className="outline-button qr-print-button" type="button" onClick={print} disabled={displayMode === "color" && colorReadyFor !== code}>{displayMode === "color" && colorReadyFor !== code ? "색상 QR 생성 중…" : "환자 식별표 인쇄"}</button>
   </div>;
 }
 

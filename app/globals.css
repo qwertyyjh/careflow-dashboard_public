@@ -3063,7 +3063,7 @@ button, input { font:inherit; } button { cursor:pointer; }
 .qr-print-title { color:#2f806a; font-size:10px; font-weight:900; letter-spacing:.1em; }
 .qr-print-sheet h3 { margin:3px 0 0; color:#173b34; font-size:20px; }
 .qr-print-sheet p { margin:0; color:#647a73; font-size:12px; font-weight:800; }
-.qr-print-sheet img { display:block; width:220px; height:220px; margin:6px 0 2px; image-rendering:auto; }
+.qr-print-sheet .qr-visual { display:block; width:220px; height:220px; margin:6px 0 2px; background:#fff; border-radius:5px; image-rendering:auto; print-color-adjust:exact; -webkit-print-color-adjust:exact; }
 .qr-print-sheet strong { color:#173b34; font-size:23px; letter-spacing:.16em; font-variant-numeric:tabular-nums; }
 .qr-print-sheet small { color:#647a73; font-size:10px; line-height:1.45; }
 .qr-print-button { margin-top:4px; color:#2f806a; }
@@ -3080,6 +3080,32 @@ button, input { font:inherit; } button { cursor:pointer; }
 .qr-update-form { margin-top:16px; }
 .qr-update-form h3 { grid-column:1/-1; margin:0; color:var(--ink); font-size:14px; }
 .qr-token-note { margin:0; color:var(--muted); font-size:10px; text-align:center; }
+.qr-style-controls { width:100%; margin:8px 0 2px; padding:12px; border:1px solid #d9e7e1; border-radius:12px; background:#f3f7f5; color:#173b34; text-align:left; }
+.qr-style-controls legend { padding:0 5px; color:#2f806a; font-size:10px; font-weight:900; }
+.qr-mode-switch { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; }
+.qr-mode-switch label { display:flex; align-items:center; gap:8px; min-width:0; min-height:48px; padding:8px 10px; border:1px solid #d9e7e1; border-radius:10px; background:#fff; cursor:pointer; }
+.qr-mode-switch label.active { border-color:#2f806a; box-shadow:inset 0 0 0 1px #2f806a; }
+.qr-mode-switch label:focus-within { outline:2px solid #2f806a; outline-offset:2px; }
+.qr-mode-switch input { accent-color:#2f806a; }
+.qr-mode-switch span,.qr-mode-switch b,.qr-mode-switch small { display:block; min-width:0; }
+.qr-mode-switch b { font-size:11px; }
+.qr-mode-switch small { margin-top:2px; color:#647a73; font-size:9px; }
+.qr-color-options { display:grid; gap:10px; margin-top:10px; }
+.qr-color-options > label { display:flex; align-items:center; gap:8px; color:#647a73; font-size:10px; font-weight:900; }
+.qr-color-options select { min-height:40px; flex:1; padding:0 8px; border:1px solid #d9e7e1; border-radius:8px; background:#fff; color:#173b34; font:inherit; }
+.qr-axis-options { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:7px; }
+.qr-axis-options button { min-height:44px; padding:7px 8px; border:1px solid #d9e7e1; border-radius:8px; background:#fff; color:#647a73; font-size:10px; font-weight:900; }
+.qr-axis-options button.active { border-color:#2f806a; background:#e7f2ed; color:#173b34; }
+.qr-color-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:7px; }
+.qr-color-grid label { display:grid; grid-template-columns:auto 42px; grid-template-rows:auto auto; align-items:center; gap:3px 8px; min-width:0; padding:7px 8px; border:1px solid #d9e7e1; border-radius:9px; background:#fff; }
+.qr-color-grid span { color:#173b34; font-size:10px; font-weight:900; }
+.qr-color-grid input[type="color"] { grid-column:2; grid-row:1 / 3; width:44px; height:44px; padding:3px; border:1px solid #d9e7e1; border-radius:8px; background:#fff; }
+.qr-color-grid code { color:#647a73; font-family:ui-monospace,SFMono-Regular,Menlo,monospace; font-size:10px; }
+.qr-color-help { color:#647a73 !important; font-size:10px !important; line-height:1.5 !important; }
+.qr-color-canvas { image-rendering:pixelated !important; }
+.qr-color-loading { display:grid !important; place-items:center; padding:14px; color:#647a73; font-size:11px; font-weight:800; text-align:center; }
+.qr-color-fallback { display:flex; flex-direction:column; align-items:center; gap:6px; }
+.qr-color-fallback p { margin:0; color:#a13f42; font-size:9px; }
 @media (max-width:760px) {
   .qr-actions { align-items:stretch; flex-direction:column; }
   .qr-actions > .primary-button { width:100%; }
@@ -3088,6 +3114,7 @@ button, input { font:inherit; } button { cursor:pointer; }
   .qr-patient-selector,.qr-summary-grid { grid-template-columns:1fr; }
   .qr-patient-heading { flex-direction:column; }
   .qr-empty { min-height:180px; }
+  .qr-color-grid { grid-template-columns:1fr; }
 }
 @media print {
   @page { size:A4 portrait; margin:12mm; }
@@ -3540,7 +3567,7 @@ button, input { font:inherit; } button { cursor:pointer; }
 .qr-paper-select select { min-height:34px; flex:1; padding:0 8px; border:1px solid #d9e7e1; border-radius:8px; background:#fff; color:#173b34; font:inherit; }
 .qr-print-help { max-width:290px; }
 .qr-print-sheet.paper-card { width:min(100%,300px); padding:13px; }
-.qr-print-sheet.paper-card img { width:150px; height:150px; }
+.qr-print-sheet.paper-card .qr-visual { width:150px; height:150px; }
 .qr-print-sheet.paper-card h3 { font-size:17px; }
 
 @media (max-width:760px) {
@@ -3561,10 +3588,10 @@ button, input { font:inherit; } button { cursor:pointer; }
   .qr-print-sheet.paper-a5 { padding:12mm 10mm; }
   .qr-print-sheet.paper-b5 { padding:14mm 11mm; }
   .qr-print-sheet.paper-card { min-height:100%; padding:5mm; gap:2mm; }
-  .qr-print-sheet.paper-a5 img { width:170px; height:170px; }
-  .qr-print-sheet.paper-b5 img { width:190px; height:190px; }
-  .qr-print-sheet.paper-card img { width:34mm; height:34mm; }
-  .qr-paper-select,.qr-print-help,.qr-print-button { display:none !important; }
+  .qr-print-sheet.paper-a5 .qr-visual { width:170px; height:170px; }
+  .qr-print-sheet.paper-b5 .qr-visual { width:190px; height:190px; }
+  .qr-print-sheet.paper-card .qr-visual { width:34mm; height:34mm; }
+  .qr-style-controls,.qr-paper-select,.qr-print-help,.qr-print-button { display:none !important; }
 }
 
 /* 빠른 작업 5개는 오륜기처럼 3-2로 배치하고 이메일은 그 아래에 전체 표시합니다. */
@@ -3804,7 +3831,7 @@ button, input { font:inherit; } button { cursor:pointer; }
     padding:14px 12px;
     overflow:hidden;
   }
-  .app .qr-print-sheet img {
+  .app .qr-print-sheet .qr-visual {
     width:min(100%,220px);
     height:auto;
     aspect-ratio:1;
