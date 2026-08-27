@@ -73,6 +73,28 @@ body .app.menu-open.menu-open .auth-logout-button .logout-glyph {
 }
 
 @media (min-width: 761px) {
+  body .app.app.menu-open.menu-open > header.html-header.html-header .mobile-menu-button {
+    width: 36px !important;
+    height: 36px !important;
+    min-width: 36px !important;
+    min-height: 36px !important;
+    flex-basis: 36px !important;
+    padding: 0 !important;
+    font-size: 17px !important;
+    line-height: 25.5px !important;
+  }
+
+  body .app.app.menu-open.menu-open > header.html-header.html-header .mobile-device-button {
+    width: 38px !important;
+    height: 38px !important;
+    min-width: 38px !important;
+    min-height: 38px !important;
+    flex-basis: 38px !important;
+    padding: 0 !important;
+    font-size: 16px !important;
+    line-height: 24px !important;
+  }
+
   body .app.menu-open.menu-open > .html-header {
     position: fixed !important;
     inset: 0 0 auto 0 !important;
@@ -230,10 +252,14 @@ body .app.menu-open.menu-open .auth-logout-button .logout-glyph {
     display: flex !important;
     grid-column: 1 !important;
     width: 100% !important;
+    inline-size: calc(100vw - 124px) !important;
     min-width: 0 !important;
     max-width: none !important;
     height: 40px !important;
     margin: 0 !important;
+    justify-self: stretch !important;
+    align-self: stretch !important;
+    box-sizing: border-box !important;
   }
 
   body .app.app > .html-header > .html-actions > .ai-header-button,

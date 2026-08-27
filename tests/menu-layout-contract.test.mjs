@@ -35,6 +35,8 @@ test("desktop drawer contract keeps the whole header above a 200px drawer", asyn
   assert.match(css, /\.app\.menu-open\.menu-open\s+\.mobile-menu-button[\s\S]*display:\s*grid\s*!important/);
   assert.match(css, /\.mobile-menu-button,[\s\S]*\.mobile-device-button\s*\{[^}]*width:\s*38px\s*!important/);
   assert.match(css, /\.mobile-menu-button,[\s\S]*\.mobile-device-button\s*\{[^}]*height:\s*38px\s*!important/);
+  assert.match(css, /header\.html-header\.html-header\s+\.mobile-menu-button\s*\{[^}]*width:\s*36px\s*!important/);
+  assert.match(css, /header\.html-header\.html-header\s+\.mobile-device-button\s*\{[^}]*width:\s*38px\s*!important/);
 });
 
 test("mobile drawer contract preserves the header and bounds every control", async () => {
@@ -56,6 +58,7 @@ test("mobile search and AI controls keep an explicit non-overlapping gap", async
   const css = await readContract();
   assert.match(css, /body\s+\.app\.app\s*>\s*\.html-header\s*>\s*\.html-actions\s*\{[^}]*gap:\s*8px\s*!important/);
   assert.match(css, /html-actions\s*>\s*\.search\s*\{[^}]*min-width:\s*0\s*!important/);
+  assert.match(css, /html-actions\s*>\s*\.search\s*\{[^}]*inline-size:\s*calc\(100vw\s*-\s*124px\)\s*!important/);
   assert.match(css, /html-actions\s*>\s*\.ai-header-button,[\s\S]*\.theme-toggle\s*\{[^}]*margin:\s*0\s*!important/);
 });
 
