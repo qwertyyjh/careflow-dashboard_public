@@ -410,10 +410,14 @@ body .app.menu-open.menu-open .auth-logout-button .logout-glyph {
   body .app.menu-open.menu-open .html-sidebar > .sidebar-top-nav {
     order: 1 !important;
     display: flex !important;
-    width: 100% !important;
+    justify-content: space-between !important;
+    align-self: center !important;
+    width: 154px !important;
+    min-width: 154px !important;
+    max-width: 154px !important;
     min-height: 30px !important;
     margin: 0 0 10px !important;
-    gap: 10px !important;
+    gap: 0 !important;
   }
 
   body .app.menu-open.menu-open .sidebar-top-nav button {

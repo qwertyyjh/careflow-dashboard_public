@@ -49,6 +49,9 @@ test("mobile drawer contract preserves the header and bounds every control", asy
   assert.match(css, /\.app\.menu-open[\s\S]+\.html-sidebar[\s\S]*width:\s*var\(--menu-mobile-width\)\s*!important/);
   assert.match(css, /grid-template-columns:\s*repeat\(3,\s*42px\)\s*!important/);
   assert.match(css, /grid-template-rows:\s*42px\s+42px\s+24px\s*!important/);
+  assert.match(css, /html-sidebar\s*>\s*\.sidebar-top-nav\s*\{[^}]*justify-content:\s*space-between\s*!important/);
+  assert.match(css, /html-sidebar\s*>\s*\.sidebar-top-nav\s*\{[^}]*align-self:\s*center\s*!important/);
+  assert.match(css, /html-sidebar\s*>\s*\.sidebar-top-nav\s*\{[^}]*width:\s*154px\s*!important/);
   assert.match(css, /sidebar-control-actions\s*>\s*:nth-child\(5\)[\s\S]*grid-row:\s*2\s*!important/);
   assert.match(css, /sidebar-control-actions\s*>\s*:nth-child\(6\)[\s\S]*grid-row:\s*2\s*!important/);
   assert.match(css, /sidebar-control-actions\s*>\s*:nth-child\(4\)[^}]*white-space:\s*nowrap\s*!important/);
