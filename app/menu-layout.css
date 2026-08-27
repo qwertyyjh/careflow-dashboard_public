@@ -10,6 +10,14 @@
   --menu-desktop-header-height: 67px;
 }
 
+/* Historical rules turned the root into a two-column grid. The drawer contract
+ * lives in .app-body, so the root itself must always remain a single block. */
+body .app.app {
+  display: block !important;
+  width: 100% !important;
+  max-width: none !important;
+}
+
 /* Closed state: the dashboard always owns the full device width. */
 body .app.sidebar-collapsed.sidebar-collapsed .app-body {
   display: block !important;

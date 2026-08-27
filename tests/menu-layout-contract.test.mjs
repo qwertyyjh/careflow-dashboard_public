@@ -17,6 +17,12 @@ test("uses an explicit root class for the open-menu state", async () => {
   assert.match(page, /className=\{`html-header\$\{mobileMenuOpen\s*\?\s*" menu-open"/);
 });
 
+test("root container cannot collapse the body into a legacy grid column", async () => {
+  const css = await readContract();
+  assert.match(css, /body\s+\.app\.app\s*\{[^}]*display:\s*block\s*!important/);
+  assert.match(css, /body\s+\.app\.app\s*\{[^}]*width:\s*100%\s*!important/);
+});
+
 test("desktop drawer contract keeps the whole header above a 200px drawer", async () => {
   const css = await readContract();
   assert.match(css, /--menu-desktop-width:\s*200px/);
