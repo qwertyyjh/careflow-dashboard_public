@@ -67,6 +67,30 @@ test("mobile search and AI controls keep an explicit non-overlapping gap", async
   assert.match(css, /html-actions\s*>\s*\.ai-header-button,[\s\S]*\.theme-toggle\s*\{[^}]*margin:\s*0\s*!important/);
 });
 
+test("logo color follows theme instead of drawer state", async () => {
+  const css = await readContract();
+  assert.match(css, /--careflow-logo-light:\s*#e7f5ef/);
+  assert.match(css, /--careflow-logo-dark:\s*#232938/);
+  assert.match(css, /\.app\.app:not\(\.dark\)\s+\.brand-mark\s*\{[^}]*background:\s*var\(--careflow-logo-light\)\s*!important/);
+  assert.match(css, /\.app\.app\.dark\s+\.brand-mark\s*\{[^}]*background:\s*var\(--careflow-logo-dark\)\s*!important/);
+});
+
+test("brand typography is invariant across drawer states", async () => {
+  const css = await readContract();
+  assert.match(css, /header\.html-header\.html-header\s+\.brand b\s*\{[^}]*font-size:\s*19px\s*!important/);
+  assert.match(css, /header\.html-header\.html-header\s+\.brand b\s*\{[^}]*line-height:\s*1\.05\s*!important/);
+  assert.match(css, /mobile-brand-row\s+\.brand b\s*\{[^}]*font-size:\s*18px\s*!important/);
+  assert.match(css, /mobile-brand-row\s+\.brand b\s*\{[^}]*line-height:\s*1\.5\s*!important/);
+  assert.match(css, /mobile-brand-row\s+\.brand small\s*\{[^}]*font-size:\s*9px\s*!important/);
+});
+
+test("mobile actions retain breathing room above the header boundary", async () => {
+  const css = await readContract();
+  assert.match(css, /header\.html-header\.html-header\s*\{[^}]*min-height:\s*111px\s*!important/);
+  assert.match(css, /html-header\s*>\s*\.html-actions\s*\{[^}]*margin:\s*8px\s+0\s+0\s*!important/);
+  assert.match(css, /mobile-brand-row\s*\{[^}]*min-height:\s*44px\s*!important/);
+});
+
 test("closed menu gives the main content the full viewport width", async () => {
   const css = await readContract();
   assert.match(css, /\.app\.sidebar-collapsed[\s\S]+\.app-body[\s\S]*width:\s*100%\s*!important/);

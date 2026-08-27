@@ -8,6 +8,17 @@
   --menu-desktop-width: 200px;
   --menu-mobile-width: 240px;
   --menu-desktop-header-height: 67px;
+  --careflow-logo-light: #e7f5ef;
+  --careflow-logo-dark: #232938;
+}
+
+/* The logo follows the selected theme only. Drawer state must never recolor it. */
+body .app.app:not(.dark) .brand-mark {
+  background: var(--careflow-logo-light) !important;
+}
+
+body .app.app.dark .brand-mark {
+  background: var(--careflow-logo-dark) !important;
 }
 
 /* Historical rules turned the root into a two-column grid. The drawer contract
@@ -73,6 +84,33 @@ body .app.menu-open.menu-open .auth-logout-button .logout-glyph {
 }
 
 @media (min-width: 761px) {
+  /* Desktop uses the compact open-drawer brand rhythm in both states. */
+  body .app.app > header.html-header.html-header .brand {
+    gap: 10px !important;
+  }
+
+  body .app.app > header.html-header.html-header .brand-mark {
+    width: 35px !important;
+    height: 35px !important;
+    flex-basis: 35px !important;
+  }
+
+  body .app.app > header.html-header.html-header .brand b {
+    font-size: 19px !important;
+    line-height: 1.05 !important;
+    letter-spacing: -.04em !important;
+    white-space: nowrap !important;
+  }
+
+  body .app.app > header.html-header.html-header .brand small {
+    display: block !important;
+    margin-top: 2px !important;
+    font-size: 10px !important;
+    line-height: 1.5 !important;
+    letter-spacing: 0 !important;
+    white-space: nowrap !important;
+  }
+
   body .app.app.menu-open.menu-open > header.html-header.html-header .mobile-menu-button {
     width: 40px !important;
     height: 40px !important;
@@ -233,6 +271,60 @@ body .app.menu-open.menu-open .auth-logout-button .logout-glyph {
 
 @media (max-width: 760px) {
   /* The mobile header keeps one geometry in both drawer states. */
+  body .app.app > header.html-header.html-header {
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: flex-start !important;
+    width: 100% !important;
+    height: auto !important;
+    min-height: 111px !important;
+    padding: calc(10px + env(safe-area-inset-top)) 14px 8px !important;
+    gap: 0 !important;
+  }
+
+  body .app.app > header.html-header.html-header > .mobile-brand-row {
+    display: flex !important;
+    align-items: center !important;
+    justify-content: flex-start !important;
+    width: 100% !important;
+    height: 44px !important;
+    min-height: 44px !important;
+    padding: 0 !important;
+    gap: 11px !important;
+  }
+
+  body .app.app > header.html-header.html-header > .mobile-brand-row .brand {
+    flex: 0 0 auto !important;
+    gap: 8px !important;
+  }
+
+  body .app.app > header.html-header.html-header > .mobile-brand-row .brand-mark {
+    width: 32px !important;
+    height: 32px !important;
+    flex-basis: 32px !important;
+    border-radius: 10px !important;
+  }
+
+  body .app.app > header.html-header.html-header > .mobile-brand-row .brand b {
+    font-size: 18px !important;
+    line-height: 1.5 !important;
+    letter-spacing: -.045em !important;
+    white-space: nowrap !important;
+  }
+
+  body .app.app > header.html-header.html-header > .mobile-brand-row .brand small {
+    display: block !important;
+    margin-top: 1px !important;
+    font-size: 9px !important;
+    line-height: 1.2 !important;
+    letter-spacing: 0 !important;
+    white-space: nowrap !important;
+  }
+
+  body .app.app > header.html-header.html-header > .mobile-brand-row .device-wrap {
+    margin-left: auto !important;
+  }
+
   body .app.app > .html-header > .html-actions {
     position: static !important;
     display: grid !important;
@@ -243,6 +335,7 @@ body .app.menu-open.menu-open .auth-logout-button .logout-glyph {
     min-width: 0 !important;
     height: 40px !important;
     min-height: 40px !important;
+    margin: 8px 0 0 !important;
     padding: 0 !important;
     gap: 8px !important;
   }
@@ -283,7 +376,7 @@ body .app.menu-open.menu-open .auth-logout-button .logout-glyph {
     align-items: flex-start !important;
     width: 100% !important;
     height: auto !important;
-    min-height: 0 !important;
+    min-height: 111px !important;
     margin: 0 !important;
     padding: calc(10px + env(safe-area-inset-top)) 14px 8px !important;
     gap: 0 !important;
@@ -295,12 +388,13 @@ body .app.menu-open.menu-open .auth-logout-button .logout-glyph {
     position: static !important;
     display: flex !important;
     align-items: center !important;
-    justify-content: space-between !important;
+    justify-content: flex-start !important;
     width: 100% !important;
     height: auto !important;
-    min-height: 40px !important;
+    min-height: 44px !important;
     padding: 0 !important;
     background: transparent !important;
+    gap: 11px !important;
     visibility: visible !important;
   }
 
