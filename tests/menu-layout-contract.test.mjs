@@ -17,6 +17,7 @@ async function readContract() {
 test("uses an explicit root class for the open-menu state", async () => {
   const page = await readFile(pagePath, "utf8");
   assert.match(page, /mobileMenuOpen\s*\?\s*" menu-open"\s*:\s*""/);
+  assert.match(page, /className=\{`html-header\$\{mobileMenuOpen\s*\?\s*" menu-open"/);
 });
 
 test("desktop drawer contract keeps the whole header above a 200px drawer", async () => {

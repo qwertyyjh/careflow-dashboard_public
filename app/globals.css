@@ -314,6 +314,8 @@ button, input { font:inherit; } button { cursor:pointer; }
   --careflow-mobile-header-height:106px;
 }
 
+.html-header.menu-open { isolation:isolate; }
+
 @media (min-width:761px) {
   .app.menu-open > .html-header {
     position:fixed !important;
