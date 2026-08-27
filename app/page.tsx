@@ -1437,6 +1437,7 @@ function DashboardPage({
   const [aiOpen, setAiOpen] = useState(false);
   const [aiMaximized, setAiMaximized] = useState(false);
   const appRef = useRef<HTMLElement>(null);
+  const headerRef = useRef<HTMLElement>(null);
   const navRef = useRef<HTMLElement>(null);
   const deviceWrapRef = useRef<HTMLDivElement>(null);
   const sidebarDeviceRef = useRef<HTMLDivElement>(null);
@@ -1494,6 +1495,20 @@ function DashboardPage({
       document.removeEventListener("keydown", closeOnEscape);
     };
   }, [device]);
+  useEffect(() => {
+    const header = headerRef.current;
+    if (!header) return;
+    const syncHeaderHeight = () => {
+      appRef.current?.style.setProperty(
+        "--careflow-header-height",
+        `${Math.ceil(header.getBoundingClientRect().height)}px`,
+      );
+    };
+    syncHeaderHeight();
+    const observer = new ResizeObserver(syncHeaderHeight);
+    observer.observe(header);
+    return () => observer.disconnect();
+  }, []);
   useEffect(() => {
     const root = appRef.current;
     if (!root) return;
@@ -1855,7 +1870,7 @@ function DashboardPage({
       ref={appRef}
       className={`${dark ? "app dark" : "app"} scale-${fontScale}${sidebarCollapsed ? " sidebar-collapsed" : ""}`}
     >
-      <header className="html-header">
+      <header ref={headerRef} className="html-header">
         <div className="mobile-brand-row">
           <button
             className="circle-btn mobile-menu-button"
