@@ -4509,3 +4509,33 @@ button, input { font:inherit; } button { cursor:pointer; }
   .app:has(.html-sidebar.mobile-open) .sidebar-footer .sample-mode { font-size:11px !important; }
   .app:has(.html-sidebar.mobile-open) .sidebar-footer p { font-size:8px !important; }
 }
+
+/* Desktop drawer must sit below, never over, the full-width header. */
+@media (min-width:761px) {
+  .app:has(.html-sidebar.mobile-open) > .html-header {
+    position:fixed !important;
+    inset:0 0 auto 0 !important;
+    z-index:120 !important;
+    width:100vw !important;
+    margin:0 !important;
+    grid-template-columns:282px minmax(0,1fr) auto !important;
+    grid-template-areas:"brand actions nav" !important;
+  }
+  .app:has(.html-sidebar.mobile-open) > .html-header > .mobile-brand-row {
+    display:flex !important;
+    visibility:visible !important;
+  }
+  .app:has(.html-sidebar.mobile-open) > .html-header .mobile-menu-button {
+    display:grid !important;
+    visibility:visible !important;
+    flex:0 0 40px !important;
+  }
+  .app:has(.html-sidebar.mobile-open) .app-body { margin-top:67px !important; }
+  .app:has(.html-sidebar.mobile-open) .html-sidebar {
+    position:fixed !important;
+    top:67px !important;
+    left:0 !important;
+    z-index:90 !important;
+    height:calc(100dvh - 67px) !important;
+  }
+}
