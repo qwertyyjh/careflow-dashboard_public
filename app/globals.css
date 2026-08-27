@@ -283,6 +283,30 @@ button, input { font:inherit; } button { cursor:pointer; }
   }
 }
 
+/* Desktop drawer: retain the full-width page header and open only below it. */
+@media (min-width:761px) {
+  .app:has(.html-sidebar.mobile-open) {
+    display:grid !important;
+    grid-template-columns:200px minmax(0,1fr) !important;
+    grid-template-rows:auto minmax(0,1fr) !important;
+  }
+  .app:has(.html-sidebar.mobile-open) > .html-header {
+    grid-column:1 / -1 !important;
+    grid-row:1 !important;
+    width:100% !important;
+  }
+  .app:has(.html-sidebar.mobile-open) .html-sidebar {
+    grid-column:1 !important;
+    grid-row:2 !important;
+    align-self:stretch !important;
+  }
+  .app:has(.html-sidebar.mobile-open) .content {
+    grid-column:2 !important;
+    grid-row:2 !important;
+    min-width:0 !important;
+  }
+}
+
 /* CareFlow navigation and Edge AI refinement. */
 @media (min-width:761px) {
   .app:has(.html-sidebar.mobile-open) {
