@@ -4091,3 +4091,17 @@ button, input { font:inherit; } button { cursor:pointer; }
   .app:has(.html-sidebar.mobile-open) > .html-header { min-height:100px !important; height:100px !important; background:#133f2f !important; border-bottom:1px solid rgba(221,239,232,.18) !important; }
   .app:has(.html-sidebar.mobile-open) > .html-header .mobile-brand-row { display:none !important; }
 }
+
+/* Latest drawer contract: unchanged header; menu content begins beneath it. */
+.app:has(.html-sidebar.mobile-open) > .html-header { height:auto !important; min-height:0 !important; padding:12px 28px 8px !important; background:var(--panel) !important; border-bottom:1px solid var(--line) !important; }
+.app:has(.html-sidebar.mobile-open) > .html-header .mobile-brand-row { display:flex !important; }
+.app:has(.html-sidebar.mobile-open) .html-sidebar > .sidebar-brand-row { display:none !important; }
+@media (min-width:761px) {
+  .app:has(.html-sidebar.mobile-open) .app-body { grid-template-columns:200px minmax(0,1fr) !important; }
+  .app:has(.html-sidebar.mobile-open) .html-sidebar { position:static !important; width:200px !important; height:auto !important; min-height:calc(100dvh - var(--careflow-header-height,80px)) !important; overflow:visible !important; }
+}
+@media (max-width:760px) {
+  .app:has(.html-sidebar.mobile-open) > .html-header { position:sticky !important; top:0 !important; z-index:80 !important; }
+  .app:has(.html-sidebar.mobile-open) .app-body { position:relative !important; grid-template-columns:1fr !important; }
+  .app:has(.html-sidebar.mobile-open) .html-sidebar { position:fixed !important; top:var(--careflow-header-height,0px) !important; left:0 !important; z-index:70 !important; width:200px !important; max-width:200px !important; height:calc(100dvh - var(--careflow-header-height,0px)) !important; min-height:calc(100dvh - var(--careflow-header-height,0px)) !important; overflow-y:auto !important; }
+}
