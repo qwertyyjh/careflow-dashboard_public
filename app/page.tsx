@@ -1868,7 +1868,7 @@ function DashboardPage({
   return (
     <main
       ref={appRef}
-      className={`${dark ? "app dark" : "app"} scale-${fontScale}${sidebarCollapsed ? " sidebar-collapsed" : ""}`}
+      className={`${dark ? "app dark" : "app"} scale-${fontScale}${sidebarCollapsed ? " sidebar-collapsed" : ""}${mobileMenuOpen ? " menu-open" : ""}`}
     >
       <header ref={headerRef} className="html-header">
         <div className="mobile-brand-row">
