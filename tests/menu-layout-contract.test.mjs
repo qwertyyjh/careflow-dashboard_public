@@ -35,8 +35,10 @@ test("desktop drawer contract keeps the whole header above a 200px drawer", asyn
   assert.match(css, /\.app\.menu-open\.menu-open\s+\.mobile-menu-button[\s\S]*display:\s*grid\s*!important/);
   assert.match(css, /\.mobile-menu-button,[\s\S]*\.mobile-device-button\s*\{[^}]*width:\s*38px\s*!important/);
   assert.match(css, /\.mobile-menu-button,[\s\S]*\.mobile-device-button\s*\{[^}]*height:\s*38px\s*!important/);
-  assert.match(css, /header\.html-header\.html-header\s+\.mobile-menu-button\s*\{[^}]*width:\s*36px\s*!important/);
-  assert.match(css, /header\.html-header\.html-header\s+\.mobile-device-button\s*\{[^}]*width:\s*38px\s*!important/);
+  assert.match(css, /header\.html-header\.html-header\s+\.mobile-menu-button\s*\{[^}]*width:\s*40px\s*!important/);
+  assert.match(css, /header\.html-header\.html-header\s+\.mobile-menu-button\s*\{[^}]*font-size:\s*20px\s*!important/);
+  assert.match(css, /header\.html-header\.html-header\s+\.mobile-device-button\s*\{[^}]*width:\s*40px\s*!important/);
+  assert.match(css, /header\.html-header\.html-header\s+\.mobile-device-button\s*\{[^}]*font-size:\s*16px\s*!important/);
 });
 
 test("mobile drawer contract preserves the header and bounds every control", async () => {

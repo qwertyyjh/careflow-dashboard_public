@@ -74,22 +74,22 @@ body .app.menu-open.menu-open .auth-logout-button .logout-glyph {
 
 @media (min-width: 761px) {
   body .app.app.menu-open.menu-open > header.html-header.html-header .mobile-menu-button {
-    width: 36px !important;
-    height: 36px !important;
-    min-width: 36px !important;
-    min-height: 36px !important;
-    flex-basis: 36px !important;
+    width: 40px !important;
+    height: 40px !important;
+    min-width: 40px !important;
+    min-height: 40px !important;
+    flex-basis: 40px !important;
     padding: 0 !important;
-    font-size: 17px !important;
-    line-height: 25.5px !important;
+    font-size: 20px !important;
+    line-height: 30px !important;
   }
 
   body .app.app.menu-open.menu-open > header.html-header.html-header .mobile-device-button {
-    width: 38px !important;
-    height: 38px !important;
-    min-width: 38px !important;
-    min-height: 38px !important;
-    flex-basis: 38px !important;
+    width: 40px !important;
+    height: 40px !important;
+    min-width: 40px !important;
+    min-height: 40px !important;
+    flex-basis: 40px !important;
     padding: 0 !important;
     font-size: 16px !important;
     line-height: 24px !important;
