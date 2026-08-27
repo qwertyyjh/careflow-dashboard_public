@@ -1437,11 +1437,29 @@ function DashboardPage({
   const [aiMaximized, setAiMaximized] = useState(false);
   const appRef = useRef<HTMLElement>(null);
   const navRef = useRef<HTMLElement>(null);
+  const deviceWrapRef = useRef<HTMLDivElement>(null);
   const [store, setStore] = useState<Store>(emptyStore);
   const [db, setDb] = useState("SAMPLE MOCKUP DB 연결 확인 중");
   const [loading, setLoading] = useState(true);
   const [showKoreanAge, setShowKoreanAge] = useState(false);
   const [isAdmin, setIsAdmin] = useState(false);
+  useEffect(() => {
+    if (!device) return;
+    const closeOnOutsidePress = (event: PointerEvent) => {
+      if (!deviceWrapRef.current?.contains(event.target as Node)) {
+        setDevice(false);
+      }
+    };
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setDevice(false);
+    };
+    document.addEventListener("pointerdown", closeOnOutsidePress);
+    document.addEventListener("keydown", closeOnEscape);
+    return () => {
+      document.removeEventListener("pointerdown", closeOnOutsidePress);
+      document.removeEventListener("keydown", closeOnEscape);
+    };
+  }, [device]);
   useEffect(() => {
     const root = appRef.current;
     if (!root) return;
@@ -1819,11 +1837,12 @@ function DashboardPage({
             ☰
           </button>
           <Logo onHomeClick={() => go("main")} />
-          <div className="device-wrap">
+          <div className="device-wrap" ref={deviceWrapRef}>
             <button
               className="circle-btn mobile-device-button"
               onClick={() => setDevice(!device)}
-              aria-label="디바이스 통신 상태"
+              aria-label="Edge AI 상태 확인"
+              aria-expanded={device}
             >
               <I n="wifi" />
               <i className="device-dot" />
@@ -1954,23 +1973,15 @@ function DashboardPage({
             </button>
             <Logo onHomeClick={() => go("main")} />
             <button
-              className="circle-btn sidebar-device-button"
-              onClick={() => setDevice(!device)}
-              aria-label="디바이스 통신 상태"
+              className="sidebar-close-button"
+              type="button"
+              onClick={closeSidebar}
+              aria-label="메뉴 바 닫기"
+              title="메뉴 바 닫기"
             >
-              <I n="wifi" />
-              <i className="device-dot" />
+              ×
             </button>
           </div>
-          <button
-            className="sidebar-close-button"
-            type="button"
-            onClick={closeSidebar}
-            aria-label="메뉴 바 닫기"
-            title="메뉴 바 닫기"
-          >
-            ×
-          </button>
           <div
             className="sidebar-control-actions"
             aria-label="CareFlow 빠른 작업"
