@@ -3169,13 +3169,13 @@ button, input { font:inherit; } button { cursor:pointer; }
   background:var(--panel);
   color:var(--ink);
 }
-.qr-inline-preview img { display:block; width:112px; height:112px; background:#fff; border-radius:5px; }
+.qr-inline-preview img,.qr-inline-preview .qr-local-canvas { display:block; width:112px; height:112px; background:#fff; border-radius:5px; }
 .qr-inline-preview > div { min-width:0; }
 .qr-inline-preview strong,.qr-inline-preview span { display:block; }
 .qr-inline-preview strong { color:var(--ink); font-size:14px; letter-spacing:.10em; font-variant-numeric:tabular-nums; }
 .qr-inline-preview span { margin-top:5px; color:var(--muted); font-size:10px; line-height:1.35; white-space:nowrap; }
 .qr-inline-preview.compact { min-width:116px; gap:7px; padding:5px; }
-.qr-inline-preview.compact img { width:72px; height:72px; }
+.qr-inline-preview.compact img,.qr-inline-preview.compact .qr-local-canvas { width:72px; height:72px; }
 .qr-inline-preview.compact strong { font-size:11px; letter-spacing:.06em; }
 .qr-inline-preview.compact span { font-size:9px; }
 .qr-inline-empty { color:var(--muted); font-size:10px; }
@@ -3224,7 +3224,7 @@ button, input { font:inherit; } button { cursor:pointer; }
   .font-size-tools button { min-height:40px; padding-inline:7px; font-size:11px; }
   .patient-card .qr-inline-preview { justify-content:flex-start; }
   .patient-card .qr-inline-preview.compact { width:100%; }
-  .patient-card .qr-inline-preview.compact img { width:64px; height:64px; }
+  .patient-card .qr-inline-preview.compact img,.patient-card .qr-inline-preview.compact .qr-local-canvas { width:64px; height:64px; }
   .table-wrap td .qr-inline-preview { margin:0; }
 }
 
@@ -5128,7 +5128,8 @@ button, input { font:inherit; } button { cursor:pointer; }
 
 /* Responsive drawer harness: do not add menu layout rules after this block. */
 :root { --careflow-drawer-width:200px; --careflow-mobile-drawer-width:240px; --careflow-desktop-header-height:67px; --careflow-mobile-header-height:106px; }
-.auth-logout-button .logout-glyph { display:flex; align-items:center; justify-content:center; width:1em; height:1em; margin:0; padding:0; line-height:1; transform:translateY(-.02em); }
+.auth-logout-button { padding:0 !important; line-height:0 !important; }
+.auth-logout-button .logout-glyph { position:absolute !important; inset:0 !important; display:grid !important; place-items:center !important; margin:0 !important; padding:0 !important; line-height:1 !important; transform:translate(-.03em,-.05em) !important; }
 @media (min-width:761px) {
   .app.menu-open > .html-header { position:fixed !important; z-index:120 !important; background:var(--panel) !important; }
   .app.menu-open .html-sidebar { top:var(--careflow-desktop-header-height) !important; }
@@ -5174,7 +5175,7 @@ button, input { font:inherit; } button { cursor:pointer; }
   .app.menu-open.menu-open .sidebar-control-actions > :nth-child(5) { grid-column:1 !important; grid-row:2 !important; }
   .app.menu-open.menu-open .sidebar-control-actions > :nth-child(6) { grid-column:2 !important; grid-row:2 !important; }
   .app.menu-open.menu-open .sidebar-control-actions .auth-logout-button { display:grid !important; place-items:center !important; color:#ffb7b0 !important; text-indent:0 !important; }
-  .app.menu-open.menu-open .sidebar-control-actions .auth-logout-button .logout-glyph { position:relative !important; inset:auto !important; margin:auto !important; }
+  .app.menu-open.menu-open .sidebar-control-actions .auth-logout-button .logout-glyph { position:absolute !important; inset:0 !important; margin:0 !important; }
   .app.menu-open.menu-open .html-sidebar > .sidebar-menu { order:3 !important; width:100% !important; margin-top:4px !important; }
   .app.menu-open.menu-open .sidebar-menu button { min-height:42px !important; padding:7px 12px !important; font-size:15px !important; white-space:nowrap !important; }
   .app.menu-open.menu-open .html-sidebar > .sidebar-footer { order:4 !important; width:212px !important; margin:auto 0 0 !important; padding:12px 0 0 !important; }

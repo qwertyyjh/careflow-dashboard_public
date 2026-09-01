@@ -7,6 +7,8 @@ const assets = [
   { url: new URL("../public/brand/careflow-logo-dark.png", import.meta.url), width: 1200, height: 480 },
   { url: new URL("../public/brand/careflow-mark-light.png", import.meta.url), width: 1024, height: 1024 },
   { url: new URL("../public/brand/careflow-mark-dark.png", import.meta.url), width: 1024, height: 1024 },
+  { url: new URL("../public/brand/careflow-mark-light-transparent.png", import.meta.url), width: 896, height: 896 },
+  { url: new URL("../public/brand/careflow-mark-dark-transparent.png", import.meta.url), width: 896, height: 896 },
 ];
 
 test("ships compact transparent light and dark CareFlow lockup and mark PNGs", async () => {
@@ -20,4 +22,14 @@ test("ships compact transparent light and dark CareFlow lockup and mark PNGs", a
     assert.equal(bytes[25], 6, "PNG must preserve an RGBA transparent background");
     assert.ok(metadata.size < 100 * 1024, `${asset.url.pathname} is ${metadata.size} bytes`);
   }
+});
+
+test("packages both trimmed transparent marks without browser recompression", async () => {
+  const archive = new URL("../public/brand/careflow-transparent-marks.zip", import.meta.url);
+  const bytes = await readFile(archive);
+  const metadata = await stat(archive);
+  assert.deepEqual(Array.from(bytes.subarray(0, 4)), [80, 75, 3, 4]);
+  assert.match(bytes.toString("latin1"), /careflow-mark-light-transparent\.png/);
+  assert.match(bytes.toString("latin1"), /careflow-mark-dark-transparent\.png/);
+  assert.ok(metadata.size < 100 * 1024, `transparent mark archive is ${metadata.size} bytes`);
 });

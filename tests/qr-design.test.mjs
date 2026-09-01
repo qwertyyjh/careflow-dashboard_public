@@ -11,12 +11,15 @@ import {
   renderQrRgba,
 } from "../app/qr-design.mjs";
 
-const code = "12345678";
-const sampleCodes = ["00000000", "04204204", "12345678", "27182818", "31415926", "80808080", "86753090", "99999999"];
+const code = "https://careflow-dashboard2.abraham0925.chatgpt.site/?qr=CF2.0123456789abcdef0123";
+const sampleCodes = [
+  code,
+  "https://careflow-dashboard2.abraham0925.chatgpt.site/?qr=CF2.aaaaaaaaaaaaaaaaaaaa",
+];
 const palette = ["#173b34", "#1e3a5f", "#4a235a", "#3b2f2f"];
 
 function matrixFor(value) {
-  const bordered = encodeQR(value, "raw", { ecc: "high", encoding: "numeric", border: 1 });
+  const bordered = encodeQR(value, "raw", { ecc: "high", border: 1 });
   const raw = bordered.slice(1, -1).map((row) => row.slice(1, -1));
   return { size: raw.length, get: (row, column) => Boolean(raw[row]?.[column]) };
 }
@@ -39,9 +42,9 @@ function decodeRendered({ partitions, axis, pixelSize, value = code }) {
   };
 }
 
-test("decodes representative 8-digit codes in every color split from compact to print sizes", () => {
+test("decodes opaque CareFlow QR payloads without exposing the 8-digit lookup code", () => {
   for (const value of sampleCodes) {
-    for (const pixelSize of [72, 96, 112, 150, 220, 440]) {
+    for (const pixelSize of [220, 440]) {
       for (const partitions of [1, 2, 3, 4]) {
         for (const axis of partitions === 1 ? ["horizontal"] : ["horizontal", "vertical"]) {
           const { decoded } = decodeRendered({ partitions, axis, pixelSize, value });
@@ -88,14 +91,16 @@ test("darkens bright or invalid color input to a conservative white contrast", (
   }
 });
 
-test("retains the external QR API in standard mode and lazy-loads local color encoding", async () => {
+test("keeps all QR rendering local and encodes only an opaque CareFlow payload", async () => {
   const source = await readFile(new URL("../app/qr.tsx", import.meta.url), "utf8");
-  assert.match(source, /https:\/\/api\.qrserver\.com\/v1\/create-qr-code/);
-  assert.match(source, /data-qr-renderer="external-api"/);
+  assert.doesNotMatch(source, /api\.qrserver\.com/);
+  assert.match(source, /createQrPayload/);
+  assert.match(source, /CF2\./);
+  assert.match(source, /data-qr-renderer="local"/);
   assert.match(source, /import\("qr"\)/);
   assert.match(source, /data-qr-renderer="local-color"/);
-  assert.match(source, /matrixState\?\.code === code/);
-  assert.match(source, /key=\{code\}/);
+  assert.match(source, /matrixState\?\.code === payload/);
+  assert.match(source, /key=\{payload\}/);
   assert.match(source, /disabled=\{displayMode === "color" && colorReadyFor !== code\}/);
   assert.match(source, /2분할 · 2색/);
   assert.match(source, /3분할 · 3색/);

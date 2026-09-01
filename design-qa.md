@@ -2,26 +2,37 @@
 
 ## Source and target
 
-- Reference: `/Users/jeehooyang/Desktop/실전프로젝트 관련/기획서 멘토링용/index.html`
-- Published target: [careflow-dashboard2](https://careflow-dashboard2.abraham0925.chatgpt.site)
-- Reference capture: local `index.html` served at `http://127.0.0.1:4174/index.html`.
-- Published capture: the target URL after the public deployment succeeded.
+- Source visual truth: `/var/folders/hj/zh_m6_4x51141qnhsr_6hbfw0000gn/T/codex-clipboard-39e16747-256e-479e-bc9f-7ccd297331a7.png`
+- Focused source visual: `/var/folders/hj/zh_m6_4x51141qnhsr_6hbfw0000gn/T/codex-clipboard-f295fff7-c200-42f8-a7e5-ca94b09060da.png`
+- Reference implementation source: `/Users/jeehooyang/Desktop/실전프로젝트 관련/기획서 멘토링용/index(2).html`
+- Published implementation: `https://careflow-dashboard2.abraham0925.chatgpt.site`
+- Published capture: `/private/tmp/careflow-dashboard2-live-auth.png`
+- Source pixels: 2880 x 1800; implementation capture: 420 x 810. Browser chrome and auth state are not comparable to the dashboard source state.
 
 ## Checks
 
 | Check | Result | Evidence |
 | --- | --- | --- |
-| Brand palette and rounded surface language | Pass | `#F3F3F5` page, white panels, green `#1E6B4F` accent, muted text, rounded cards and controls are used in `app/globals.css`. |
-| Header, search/tools, horizontal navigation | Pass | The dashboard path keeps the `html-header`, search/tools row, tab navigation, sidebar, page context, KPI grid, panel grid, cards, tables, and responsive layout from the supplied design. |
-| Authentication entry state | Pass | Published desktop capture shows the CareFlow-branded Supabase login gate before dashboard access. This is an intentional functional addition. |
-| Login/signup controls | Pass | Published DOM contains login, signup tab, email/password fields, username validation, six-digit email-code input, resend action, and Google OAuth action. |
-| Free email-code path | Pass with provider limitation | The client uses Supabase Auth `verifyOtp` and `resend` without a paid SMTP integration. Supabase's default hosted mail delivery may only deliver to pre-authorized organization/team addresses; arbitrary-user delivery is deferred unless a separate SMTP provider is configured. |
-| Responsive CSS | Pass | The source includes mobile breakpoints for the header, navigation, sidebar, KPI grid, cards, forms, tables, auth card, and typography. |
-| Original site isolation | Pass | The new source and Sites project use a separate Supabase URL and separate Sites project ID; the original project was not edited. |
+| Sidebar structure | Pass in source | `app/page.tsx` now exposes the seven requested menu labels and maps them to existing dashboard tabs. |
+| Active sidebar geometry | Pass in source | `app/globals.css` adds the dark green sidebar, white pill selection, and curved active-state cutouts from `index(2).html`. |
+| Header grouping | Pass in source | The header now has only `웹 대시보드` and `환경설정` navigation groups, with search/tools retained. |
+| Palette and surface language | Pass in source | The implementation uses the reference `#F3F3F5` page, white panels, `#1E6B4F` accent, and `#133F2F` sidebar palette. |
+| Functional preservation | Pass by build/tests | Existing tab routing, Supabase data loading, auth gate, and dashboard components remain in place; build, lint, and rendered HTML tests pass. |
+| Same-state visual comparison | Blocked | The deployed browser session was logged out or left in an email-verification form, so the dashboard state could not be captured without transmitting credentials or submitting a new auth mutation. |
 
-## Deferred runtime checks
+## Comparison history
 
-- A real login/signup mutation and email delivery were not submitted because they would create external auth state and require a user-approved test account. The free default SMTP recipient restriction remains an external Supabase setting.
-- Google OAuth callback behavior depends on the provider being enabled and the Supabase redirect settings.
+- Earlier dashboard comparison: not run for this iteration because the available browser session did not expose the authenticated dashboard state.
+- Fixes applied: replaced the previous light action sidebar and long horizontal tab list with the `index(2).html` grouped-header and vertical-sidebar layout; retained the existing data/auth components.
+- Post-fix evidence: deployment succeeded and the public auth shell loaded. Dashboard visual evidence remains blocked by the auth state mismatch.
 
-final result: passed
+## Verification
+
+- `npm run build`: passed.
+- `npm run lint`: passed.
+- `node --test tests/rendered-html.test.mjs`: passed.
+- Public deployment status: succeeded.
+- Primary interactions verified in code: top navigation, sidebar tab routing, active state class, mobile drawer state, existing dashboard actions.
+- Browser console errors: not checked in the authenticated dashboard state because that state was unavailable.
+
+final result: blocked

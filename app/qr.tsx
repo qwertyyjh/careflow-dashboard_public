@@ -49,16 +49,23 @@ type BarcodeDetectorConstructor = new (options?: { formats?: string[] }) => { de
 
 function sample(value: string) { return value.startsWith("SAMPLE") ? value : `SAMPLE ${value}`; }
 
-function extractCode(value: string) {
+type QrLookup =
+  | { kind: "code"; value: string }
+  | { kind: "hash"; value: string };
+
+const opaqueTokenLength = 20;
+
+function extractLookup(value: string): QrLookup | null {
   const trimmed = value.trim();
   const normalized = trimmed.replace(/[\s-]/g, "");
-  if (/^\d{8}$/.test(normalized)) return normalized;
+  if (/^\d{8}$/.test(normalized)) return { kind: "code", value: normalized };
   try {
     const url = new URL(trimmed);
-    const code = (url.searchParams.get("qr") ?? url.searchParams.get("code") ?? "").replace(/[\s-]/g, "");
-    return /^\d{8}$/.test(code) ? code : "";
+    const payload = url.searchParams.get("qr") ?? "";
+    const match = new RegExp(`^CF2\\.([a-f0-9]{${opaqueTokenLength}})$`, "i").exec(payload);
+    return match ? { kind: "hash", value: match[1].toLowerCase() } : null;
   } catch {
-    return "";
+    return null;
   }
 }
 
@@ -74,14 +81,17 @@ async function hashCode(code: string) {
 
 export { patientAgeLabel };
 
-function qrImageUrl(code: string) {
-  return `https://api.qrserver.com/v1/create-qr-code/?size=240x240&margin=12&data=${encodeURIComponent(code)}`;
+export function createQrPayload(tokenHash: string) {
+  const origin =
+    typeof window === "undefined"
+      ? "https://careflow-dashboard2.abraham0925.chatgpt.site"
+      : window.location.origin;
+  return `${origin}/?qr=${encodeURIComponent(`CF2.${tokenHash.slice(0, opaqueTokenLength)}`)}`;
 }
 
-export function QrCodePreview({ code, patientName, birthDate, birthYear, showKoreanAge = false, compact = false }: { code: string; patientName: string; birthDate?: string | null; birthYear: number | null; showKoreanAge?: boolean; compact?: boolean }) {
+export function QrCodePreview({ code, tokenHash, patientName, birthDate, birthYear, showKoreanAge = false, compact = false }: { code: string; tokenHash: string; patientName: string; birthDate?: string | null; birthYear: number | null; showKoreanAge?: boolean; compact?: boolean }) {
   return <div className={`qr-inline-preview${compact ? " compact" : ""}`}>
-    {/* eslint-disable-next-line @next/next/no-img-element */}
-    <img src={qrImageUrl(code)} alt={`${patientName} 환자 QR코드`} width={compact ? 72 : 112} height={compact ? 72 : 112} loading="lazy" decoding="async" referrerPolicy="no-referrer" />
+    <LocalQrCanvas payload={createQrPayload(tokenHash)} patientName={patientName} compact={compact} />
     <div><strong>{formatQrCode(code)}</strong><span>{patientAgeLabel({ birth_date: birthDate, birth_year: birthYear }, showKoreanAge)}</span></div>
   </div>;
 }
@@ -100,29 +110,59 @@ const printPaperOptions: Array<{ value: PrintPaper; label: string; cssSize: stri
   { value: "card", label: "환자 카드 (100 × 70mm)", cssSize: "100mm 70mm", className: "paper-card" },
 ];
 
-function ColorQrCanvas({ code, patientName, colors, partitions, axis, onReady }: { code: string; patientName: string; colors: string[]; partitions: QrPartitionCount; axis: QrPartitionAxis; onReady: (code: string) => void }) {
+function LocalQrCanvas({ payload, patientName, compact = false, className = "" }: { payload: string; patientName: string; compact?: boolean; className?: string }) {
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const [matrix, setMatrix] = useState<QrMatrix | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    void import("qr").then(({ default: encodeQR }) => {
+      const bordered = encodeQR(payload, "raw", { ecc: "high", border: 1 });
+      const raw = bordered.slice(1, -1).map((row) => row.slice(1, -1));
+      if (!cancelled) setMatrix({ size: raw.length, get: (row, column) => Boolean(raw[row]?.[column]) });
+    });
+    return () => { cancelled = true; };
+  }, [payload]);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas || !matrix) return;
+    const rendered = renderQrRgba({ matrix, pixelSize: compact ? 144 : 440, colors: ["#173b34"], partitions: 1, axis: "horizontal", marginModules: 4 });
+    const context = canvas.getContext("2d", { alpha: false });
+    if (!context) return;
+    canvas.width = rendered.size;
+    canvas.height = rendered.size;
+    const image = context.createImageData(rendered.size, rendered.size);
+    image.data.set(rendered.data);
+    context.putImageData(image, 0, 0);
+  }, [compact, matrix]);
+
+  return matrix ? <canvas ref={canvasRef} className={`qr-visual qr-local-canvas ${className}`} role="img" aria-label={`${patientName} 환자 QR코드`} data-qr-renderer="local" data-qr-ready="true" /> : <div className={`qr-visual qr-color-loading ${className}`} role="status">QR코드 생성 중…</div>;
+}
+
+function ColorQrCanvas({ payload, patientName, colors, partitions, axis, onReady }: { payload: string; patientName: string; colors: string[]; partitions: QrPartitionCount; axis: QrPartitionAxis; onReady: (payload: string) => void }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const [matrixState, setMatrixState] = useState<{ code: string; matrix: QrMatrix } | null>(null);
   const [errorState, setErrorState] = useState<{ code: string; message: string } | null>(null);
-  const matrix = matrixState?.code === code ? matrixState.matrix : null;
-  const error = errorState?.code === code ? errorState.message : "";
+  const matrix = matrixState?.code === payload ? matrixState.matrix : null;
+  const error = errorState?.code === payload ? errorState.message : "";
 
   useEffect(() => {
     let cancelled = false;
     void import("qr")
       .then(({ default: encodeQR }) => {
-        const bordered = encodeQR(code, "raw", { ecc: "high", encoding: "numeric", border: 1 });
+        const bordered = encodeQR(payload, "raw", { ecc: "high", border: 1 });
         const raw = bordered.slice(1, -1).map((row) => row.slice(1, -1));
         if (!cancelled) {
           setErrorState(null);
-          setMatrixState({ code, matrix: { size: raw.length, get: (row, column) => Boolean(raw[row]?.[column]) } });
+          setMatrixState({ code: payload, matrix: { size: raw.length, get: (row, column) => Boolean(raw[row]?.[column]) } });
         }
       })
       .catch(() => {
-        if (!cancelled) setErrorState({ code, message: "색상 QR을 만들 수 없어 기본 QR을 표시합니다." });
+        if (!cancelled) setErrorState({ code: payload, message: "색상 QR을 만들 수 없습니다." });
       });
     return () => { cancelled = true; };
-  }, [code]);
+  }, [payload]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -135,25 +175,22 @@ function ColorQrCanvas({ code, patientName, colors, partitions, axis, onReady }:
     const image = context.createImageData(rendered.size, rendered.size);
     image.data.set(rendered.data);
     context.putImageData(image, 0, 0);
-    onReady(code);
-  }, [axis, code, colors, matrix, onReady, partitions]);
+    onReady(payload);
+  }, [axis, colors, matrix, onReady, partitions, payload]);
 
-  if (error) return <div className="qr-color-fallback"><p>{error}</p>
-    {/* eslint-disable-next-line @next/next/no-img-element */}
-    <img className="qr-visual" src={qrImageUrl(code)} alt={`${patientName} 환자 기본 QR코드`} width={220} height={220} decoding="async" referrerPolicy="no-referrer" onLoad={() => onReady(code)} />
-  </div>;
+  if (error) return <div className="qr-color-fallback"><p>{error}</p><LocalQrCanvas payload={payload} patientName={patientName} className="qr-color-fallback-canvas" /></div>;
   if (!matrix) return <div className="qr-visual qr-color-loading" role="status" aria-live="polite">색상 QR 생성 중…</div>;
-  return <canvas ref={canvasRef} className="qr-visual qr-color-canvas" role="img" aria-label={`${patientName} 환자 ${partitions}색 ${axis === "horizontal" ? "가로" : "세로"} 분할 QR코드`} data-qr-renderer="local-color" data-qr-ready="true" data-qr-code={code} data-qr-partitions={partitions} data-qr-axis={axis} />;
+  return <canvas ref={canvasRef} className="qr-visual qr-color-canvas" role="img" aria-label={`${patientName} 환자 ${partitions}색 ${axis === "horizontal" ? "가로" : "세로"} 분할 QR코드`} data-qr-renderer="local-color" data-qr-ready="true" data-qr-code={payload} data-qr-partitions={partitions} data-qr-axis={axis} />;
 }
 
-function QrImage({ code, patientName, birthDate, birthYear, showKoreanAge = false }: { code: string; patientName: string; birthDate?: string | null; birthYear: number | null; showKoreanAge?: boolean }) {
+function QrImage({ code, tokenHash, patientName, birthDate, birthYear, showKoreanAge = false }: { code: string; tokenHash: string; patientName: string; birthDate?: string | null; birthYear: number | null; showKoreanAge?: boolean }) {
   const [printPaper, setPrintPaper] = useState<PrintPaper>("a4");
   const [displayMode, setDisplayMode] = useState<QrDisplayMode>("standard");
   const [partitions, setPartitions] = useState<QrPartitionCount>(1);
   const [axis, setAxis] = useState<QrPartitionAxis>("horizontal");
   const [colors, setColors] = useState(qrPalette);
   const [colorReadyFor, setColorReadyFor] = useState<string | null>(null);
-  const imageUrl = qrImageUrl(code);
+  const payload = createQrPayload(tokenHash);
   const selectedPaper = printPaperOptions.find((option) => option.value === printPaper) ?? printPaperOptions[0];
   const markColorReady = useCallback((readyCode: string) => setColorReadyFor(readyCode), []);
   const updateColor = (index: number, value: string) => {
@@ -175,16 +212,13 @@ function QrImage({ code, patientName, birthDate, birthYear, showKoreanAge = fals
     <div className="qr-print-title">CareFlow 환자 식별표</div>
     <h3>{patientName}</h3>
     <p>{patientAgeLabel({ birth_date: birthDate, birth_year: birthYear }, showKoreanAge)}</p>
-    {displayMode === "standard" ? <>{/* 기존 기본 QR은 외부 QR 생성기의 정적 이미지를 계속 사용합니다. */}
-      {/* eslint-disable-next-line @next/next/no-img-element */}
-      <img className="qr-visual" src={imageUrl} alt={`${patientName} 환자 기본 QR코드`} width={220} height={220} decoding="async" referrerPolicy="no-referrer" data-qr-renderer="external-api" />
-    </> : <ColorQrCanvas key={code} code={code} patientName={patientName} colors={colors.slice(0, partitions)} partitions={partitions} axis={axis} onReady={markColorReady} />}
+    {displayMode === "standard" ? <LocalQrCanvas payload={payload} patientName={patientName} /> : <ColorQrCanvas key={payload} payload={payload} patientName={patientName} colors={colors.slice(0, partitions)} partitions={partitions} axis={axis} onReady={markColorReady} />}
     <strong>{formatQrCode(code)}</strong>
-    <small>QR코드 또는 아래 8자리 숫자로 환자를 조회하세요.</small>
+    <small>QR에는 환자정보와 8자리 코드가 포함되지 않습니다. CareFlow 로그인 후에만 조회할 수 있습니다.</small>
     <fieldset className="qr-style-controls">
       <legend>QR 표시 방식</legend>
       <div className="qr-mode-switch">
-        <label aria-label="기본 QR" htmlFor={`qr-standard-${code}`} className={displayMode === "standard" ? "active" : ""}><input id={`qr-standard-${code}`} aria-label="기본 QR" type="radio" name={`qr-display-${code}`} value="standard" checked={displayMode === "standard"} onChange={() => setDisplayMode("standard")} /><span><b>기본 QR</b><small>기존 외부 API 사용</small></span></label>
+        <label aria-label="기본 QR" htmlFor={`qr-standard-${code}`} className={displayMode === "standard" ? "active" : ""}><input id={`qr-standard-${code}`} aria-label="기본 QR" type="radio" name={`qr-display-${code}`} value="standard" checked={displayMode === "standard"} onChange={() => setDisplayMode("standard")} /><span><b>기본 QR</b><small>이 기기 안에서 생성</small></span></label>
         <label aria-label="색상 QR" htmlFor={`qr-color-${code}`} className={displayMode === "color" ? "active" : ""}><input id={`qr-color-${code}`} aria-label="색상 QR" type="radio" name={`qr-display-${code}`} value="color" checked={displayMode === "color"} onChange={() => { setColorReadyFor(null); setDisplayMode("color"); }} /><span><b>색상 QR</b><small>기기 안에서 빠르게 생성</small></span></label>
       </div>
       {displayMode === "color" && <div className="qr-color-options">
@@ -268,7 +302,7 @@ function CameraScanner({ onCode, onClose }: { onCode: (code: string) => void; on
           try {
             if (detector) {
               const results = await detector.detect(videoRef.current);
-              codes = results.map((result) => extractCode(result.rawValue ?? "")).filter(Boolean);
+              codes = results.map((result) => result.rawValue ?? "").filter((value) => Boolean(extractLookup(value)));
             }
           } catch { /* 카메라 프레임이 준비되지 않은 동안은 다음 프레임에서 재시도 */ }
           if (!codes.length && canvas && context && videoRef.current.videoWidth > 0 && videoRef.current.videoHeight > 0) {
@@ -279,8 +313,8 @@ function CameraScanner({ onCode, onClose }: { onCode: (code: string) => void; on
             canvas.height = height;
             context.drawImage(videoRef.current, 0, 0, width, height);
             const result = jsQR(context.getImageData(0, 0, width, height).data, width, height, { inversionAttempts: "attemptBoth" });
-            const code = extractCode(result?.data ?? "");
-            if (code) codes = [code];
+            const value = result?.data ?? "";
+            if (extractLookup(value)) codes = [value];
           }
           codes = Array.from(new Set(codes));
           if (codes.length > 1) {
@@ -326,11 +360,11 @@ export default function QrWorkspace({ patients, tokens, vitals, infusions, medic
   const selectedCode = selectedToken?.token_code ?? "";
 
   const lookup = useCallback(async (rawCode: string) => {
-    const code = extractCode(rawCode);
+    const lookupValue = extractLookup(rawCode);
     setLookupCode(rawCode);
-    if (!code) { setMessage("8자리 숫자 또는 QR 링크를 확인해 주세요."); return; }
-    const token = tokens.find((item) => item.token_code === code && !item.revoked_at);
-    if (!token) { setMessage("등록된 환자 QR코드를 찾지 못했습니다."); return; }
+    if (!lookupValue) { setMessage("유효하지 않는 QR코드입니다."); return; }
+    const token = tokens.find((item) => (lookupValue.kind === "code" ? item.token_code === lookupValue.value : item.token_hash.startsWith(lookupValue.value)) && !item.revoked_at);
+    if (!token) { setMessage("유효하지 않는 QR코드입니다."); return; }
     setResolvedPatientId(token.patient_id);
     setSelectedPatientId(token.patient_id);
     setMessage("환자 요약 카드를 불러왔습니다.");
@@ -371,7 +405,7 @@ export default function QrWorkspace({ patients, tokens, vitals, infusions, medic
     ["인수인계", resolvedHandoff?.content ?? "SAMPLE 기록 없음"],
   ] : [];
 
-  return <div className="qr-workspace"><section className="panel qr-intro"><TitleQr title="QR 스캔 · 환자 요약 카드" /><p className="muted">현장에서 QR코드를 스캔하거나 하단의 8자리 숫자를 입력해 환자를 조회합니다. QR에는 개인정보를 넣지 않고 무작위 코드만 저장합니다.</p><div className="qr-actions"><button className="primary-button" type="button" onClick={() => setCameraOpen(true)}>카메라로 QR 스캔</button><form className="qr-code-form" onSubmit={(event) => { event.preventDefault(); void lookup(lookupCode); }}><input value={lookupCode} onChange={(event) => setLookupCode(event.target.value.replace(/\D/g, "").slice(0, 8))} inputMode="numeric" pattern="[0-9]{8}" placeholder="예: 0000-0000" aria-label="환자 QR 8자리 숫자 코드" /><button className="outline-button" type="submit">코드 조회</button></form></div>{cameraOpen && <CameraScanner onCode={(code) => void lookup(code)} onClose={() => setCameraOpen(false)} />}{message && <p className={message.includes("실패") || message.includes("찾지") || message.includes("확인") ? "form-error" : "form-success"}>{message}</p>}</section><section className="panel"><TitleQr title="환자별 QR코드" /><p className="muted">기존 환자와 새로 추가한 환자는 모두 이 목록에서 같은 방식으로 QR코드를 확인할 수 있습니다.</p><div className="qr-patient-selector"><label>환자 선택<select value={selectedPatientId} onChange={(event) => setSelectedPatientId(event.target.value)}><option value="">환자를 선택하세요</option>{patients.map((patient) => <option key={patient.id} value={patient.id}>{patient.display_name} · {patient.room}호 · {patient.bed}번 · {patientAgeLabel({ birth_date: patient.birth_date, birth_year: patient.birth_year }, showKoreanAge)}</option>)}</select></label>{selectedPatient && selectedCode ? <QrImage code={selectedCode} patientName={selectedPatient.display_name} birthDate={selectedPatient.birth_date} birthYear={selectedPatient.birth_year} showKoreanAge={showKoreanAge} /> : <div className="qr-empty">환자를 선택하면 QR코드·8자리 코드·환자 식별 정보가 표시됩니다.</div>}</div></section>{resolvedPatient && <section className="panel qr-summary-panel"><TitleQr title={`${resolvedPatient.display_name} 환자 요약 카드`} /><div className="qr-patient-heading"><div><b>{resolvedPatient.patient_code}</b><span>{resolvedPatient.ward} · {resolvedPatient.room}호 · {resolvedPatient.bed}번 · {patientAgeLabel({ birth_date: resolvedPatient.birth_date, birth_year: resolvedPatient.birth_year }, showKoreanAge)}</span></div><span className="state good">SAMPLE {resolvedPatient.status}</span></div><div className="qr-summary-grid">{currentSummary.map(([label, value]) => <div key={label}><span>{label}</span><b>{value}</b></div>)}</div><form className="data-form qr-update-form" onSubmit={saveUpdates}><h3>환자 관련 정보 업데이트</h3><label>환자 상태<select name="status" defaultValue={resolvedPatient.status}><option>입원</option><option>전원</option><option>퇴원</option></select></label><label>특이사항<input name="emergency_note" defaultValue={resolvedPatient.emergency_note?.replace(/^SAMPLE\s*/, "") ?? ""} placeholder="특이사항" /></label><label>체온<input name="temperature_c" type="number" min="25" max="45" step="0.1" placeholder="예: 36.5" /></label><label>수축기 혈압<input name="systolic_bp" type="number" min="40" max="300" placeholder="예: 120" /></label><label>이완기 혈압<input name="diastolic_bp" type="number" min="20" max="200" placeholder="예: 80" /></label><label>맥박<input name="pulse" type="number" min="20" max="250" placeholder="예: 72" /></label><label>산소포화도<input name="oxygen_saturation" type="number" min="50" max="100" step="0.1" placeholder="예: 98" /></label><label>활력징후 메모<input name="vital_note" placeholder="측정 메모" /></label><label>수액명<input name="infusion_name" placeholder={resolvedInfusion?.fluid_name ?? "수액명"} /></label><label>수액 총량(ml)<input name="infusion_total" type="number" min="1" placeholder={String(resolvedInfusion?.total_volume_ml ?? 500)} /></label><label>수액 잔량(ml)<input name="infusion_remaining" type="number" min="0" placeholder={String(resolvedInfusion?.remaining_volume_ml ?? 0)} /></label><label>수액 속도(ml/h)<input name="infusion_rate" type="number" min="0.1" step="0.1" placeholder={String(resolvedInfusion?.rate_ml_per_hour ?? 0.1)} /></label><label>수액 상태<select name="infusion_status" defaultValue={resolvedInfusion?.status ?? "진행중"}><option>예정</option><option>진행중</option><option>완료</option><option>중단</option></select></label><label>약품명<input name="medication_name" placeholder={resolvedMedication?.medication_name ?? "약품명"} /></label><label>투약 상태<select name="medication_status" defaultValue={resolvedMedication?.status ?? "복용예정"}><option>복용예정</option><option>복용완료</option><option>보류</option><option>중단</option></select></label><label>복약 일정<input name="medication_schedule" placeholder={resolvedMedication?.schedule_text ?? "예: SAMPLE 09:00"} /></label><label>인수인계 교대<input name="handoff_shift" placeholder="예: SAMPLE Day" /></label><label className="full">인수인계 내용<textarea name="handoff_content" placeholder="인수인계 내용을 입력하면 새 기록으로 저장됩니다." /></label><div className="full form-actions"><button className="primary-button" disabled={saving}>{saving ? "저장 중…" : "환자 정보 저장"}</button><span className="muted">입력한 항목만 새 SAMPLE 기록으로 저장됩니다.</span></div></form></section>}{resolvedPatient && resolvedToken && <p className="qr-token-note">현재 조회 코드: {formatQrCode(resolvedToken.token_code)} · 환자 개인정보는 QR 문자열에 포함하지 않습니다.</p>}</div>;
+  return <div className="qr-workspace"><section className="panel qr-intro"><TitleQr title="QR 스캔 · 환자 요약 카드" /><p className="muted">QR에는 환자정보와 8자리 코드가 포함되지 않습니다. CareFlow에 로그인한 뒤에만 QR 또는 8자리 숫자로 SAMPLE 정보를 조회할 수 있습니다.</p><div className="qr-actions"><button className="primary-button" type="button" onClick={() => setCameraOpen(true)}>카메라로 QR 스캔</button><form className="qr-code-form" onSubmit={(event) => { event.preventDefault(); void lookup(lookupCode); }}><input value={lookupCode} onChange={(event) => setLookupCode(event.target.value.replace(/\D/g, "").slice(0, 8))} inputMode="numeric" pattern="[0-9]{8}" placeholder="예: 0000-0000" aria-label="환자 QR 8자리 숫자 코드" /><button className="outline-button" type="submit">코드 조회</button></form></div>{cameraOpen && <CameraScanner onCode={(code) => void lookup(code)} onClose={() => setCameraOpen(false)} />}{message && <p className={message.includes("유효하지") || message.includes("실패") || message.includes("찾지") || message.includes("확인") ? "form-error" : "form-success"}>{message}</p>}</section><section className="panel"><TitleQr title="환자별 QR코드" /><p className="muted">기존 환자와 새로 추가한 환자는 모두 이 목록에서 같은 방식으로 QR코드를 확인할 수 있습니다.</p><div className="qr-patient-selector"><label>환자 선택<select value={selectedPatientId} onChange={(event) => setSelectedPatientId(event.target.value)}><option value="">환자를 선택하세요</option>{patients.map((patient) => <option key={patient.id} value={patient.id}>{patient.display_name} · {patient.room}호 · {patient.bed}번 · {patientAgeLabel({ birth_date: patient.birth_date, birth_year: patient.birth_year }, showKoreanAge)}</option>)}</select></label>{selectedPatient && selectedCode && selectedToken ? <QrImage code={selectedCode} tokenHash={selectedToken.token_hash} patientName={selectedPatient.display_name} birthDate={selectedPatient.birth_date} birthYear={selectedPatient.birth_year} showKoreanAge={showKoreanAge} /> : <div className="qr-empty">환자를 선택하면 QR코드·8자리 코드·환자 식별 정보가 표시됩니다.</div>}</div></section>{resolvedPatient && <section className="panel qr-summary-panel"><TitleQr title={`${resolvedPatient.display_name} 환자 요약 카드`} /><div className="qr-patient-heading"><div><b>{resolvedPatient.patient_code}</b><span>{resolvedPatient.ward} · {resolvedPatient.room}호 · {resolvedPatient.bed}번 · {patientAgeLabel({ birth_date: resolvedPatient.birth_date, birth_year: resolvedPatient.birth_year }, showKoreanAge)}</span></div><span className="state good">SAMPLE {resolvedPatient.status}</span></div><div className="qr-summary-grid">{currentSummary.map(([label, value]) => <div key={label}><span>{label}</span><b>{value}</b></div>)}</div><form className="data-form qr-update-form" onSubmit={saveUpdates}><h3>환자 관련 정보 업데이트</h3><label>환자 상태<select name="status" defaultValue={resolvedPatient.status}><option>입원</option><option>전원</option><option>퇴원</option></select></label><label>특이사항<input name="emergency_note" defaultValue={resolvedPatient.emergency_note?.replace(/^SAMPLE\s*/, "") ?? ""} placeholder="특이사항" /></label><label>체온<input name="temperature_c" type="number" min="25" max="45" step="0.1" placeholder="예: 36.5" /></label><label>수축기 혈압<input name="systolic_bp" type="number" min="40" max="300" placeholder="예: 120" /></label><label>이완기 혈압<input name="diastolic_bp" type="number" min="20" max="200" placeholder="예: 80" /></label><label>맥박<input name="pulse" type="number" min="20" max="250" placeholder="예: 72" /></label><label>산소포화도<input name="oxygen_saturation" type="number" min="50" max="100" step="0.1" placeholder="예: 98" /></label><label>활력징후 메모<input name="vital_note" placeholder="측정 메모" /></label><label>수액명<input name="infusion_name" placeholder={resolvedInfusion?.fluid_name ?? "수액명"} /></label><label>수액 총량(ml)<input name="infusion_total" type="number" min="1" placeholder={String(resolvedInfusion?.total_volume_ml ?? 500)} /></label><label>수액 잔량(ml)<input name="infusion_remaining" type="number" min="0" placeholder={String(resolvedInfusion?.remaining_volume_ml ?? 0)} /></label><label>수액 속도(ml/h)<input name="infusion_rate" type="number" min="0.1" step="0.1" placeholder={String(resolvedInfusion?.rate_ml_per_hour ?? 0.1)} /></label><label>수액 상태<select name="infusion_status" defaultValue={resolvedInfusion?.status ?? "진행중"}><option>예정</option><option>진행중</option><option>완료</option><option>중단</option></select></label><label>약품명<input name="medication_name" placeholder={resolvedMedication?.medication_name ?? "약품명"} /></label><label>투약 상태<select name="medication_status" defaultValue={resolvedMedication?.status ?? "복용예정"}><option>복용예정</option><option>복용완료</option><option>보류</option><option>중단</option></select></label><label>복약 일정<input name="medication_schedule" placeholder={resolvedMedication?.schedule_text ?? "예: SAMPLE 09:00"} /></label><label>인수인계 교대<input name="handoff_shift" placeholder="예: SAMPLE Day" /></label><label className="full">인수인계 내용<textarea name="handoff_content" placeholder="인수인계 내용을 입력하면 새 기록으로 저장됩니다." /></label><div className="full form-actions"><button className="primary-button" disabled={saving}>{saving ? "저장 중…" : "환자 정보 저장"}</button><span className="muted">입력한 항목만 새 SAMPLE 기록으로 저장됩니다.</span></div></form></section>}{resolvedPatient && resolvedToken && <p className="qr-token-note">현재 조회 코드: {formatQrCode(resolvedToken.token_code)} · QR 원문에는 환자정보와 8자리 코드가 포함되지 않습니다.</p>}</div>;
 }
 
 function TitleQr({ title }: { title: string }) { return <div className="panel-head"><div><span className="section-kicker">SAMPLE QR PATIENT WORKSPACE</span><h2>{title}</h2></div></div>; }

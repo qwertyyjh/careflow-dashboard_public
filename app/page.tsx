@@ -540,6 +540,7 @@ function PatientCard({
       {qrToken ? (
         <QrCodePreview
           code={qrToken.token_code}
+          tokenHash={qrToken.token_hash}
           patientName={patient.display_name}
           birthDate={patient.birth_date}
           birthYear={patient.birth_year}
@@ -1426,12 +1427,17 @@ function DashboardPage({
   const [tab, setTab] = useState<Tab>(initialQrCode ? "qr" : "main");
   const [query, setQuery] = useState("");
   const [device, setDevice] = useState(false);
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  // 데스크톱에서는 첫 화면부터 왼쪽 메뉴를 펼친다. 좁은 화면만 기존처럼
+  // 접힌 상태로 시작해 콘텐츠 영역을 우선한다.
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(() =>
+    typeof window !== "undefined" &&
+    window.matchMedia("(min-width: 761px)").matches,
+  );
   const [currentTime, setCurrentTime] = useState("00시 00분 00초");
-  // The navigation is always opened as the same fixed-size drawer.  Keeping
-  // the desktop rail collapsed at rest prevents it from expanding with the
-  // browser width before the drawer rules can take effect.
-  const [sidebarCollapsed, setSidebarCollapsed] = useState(true);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(() =>
+    typeof window === "undefined" ||
+    window.matchMedia("(max-width: 760px)").matches,
+  );
   const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
   const [fontScale, setFontScale] = useState(100);
   const [aiOpen, setAiOpen] = useState(false);
@@ -5141,9 +5147,11 @@ async function ensureProfile(
 function AuthScreen({
   recoveryUser,
   recoveryKind,
+  invalidQrAttempt = false,
 }: {
   recoveryUser?: { id: string; email?: string | null };
   recoveryKind?: ResetKind;
+  invalidQrAttempt?: boolean;
 }) {
   const [mode, setMode] = useState<AuthMode>("login");
   const [email, setEmail] = useState("");
@@ -5160,7 +5168,9 @@ function AuthScreen({
   const [resetPasswordConfirm, setResetPasswordConfirm] = useState("");
   const [resetLinkSent, setResetLinkSent] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState("");
+  const [message, setMessage] = useState(
+    invalidQrAttempt ? "유효하지 않는 QR코드입니다." : "",
+  );
   const [confirmationResendAvailable, setConfirmationResendAvailable] =
     useState(false);
 
@@ -5834,6 +5844,12 @@ export default function Home() {
       : "password";
   });
   const [checking, setChecking] = useState(() => Boolean(supabase));
+  const [invalidQrAttempt] = useState(() => {
+    if (typeof window === "undefined") return false;
+    return /^CF2\.[a-f0-9]{20}$/i.test(
+      new URLSearchParams(window.location.search).get("qr") ?? "",
+    );
+  });
 
   useEffect(() => {
     if (!supabase) return;
@@ -5887,7 +5903,7 @@ export default function Home() {
     return (
       <AuthScreen recoveryUser={recoveryUser} recoveryKind={recoveryKind} />
     );
-  if (!session) return <AuthScreen />;
+  if (!session) return <AuthScreen invalidQrAttempt={invalidQrAttempt} />;
   return (
     <DashboardPage
       userId={session.user.id}
