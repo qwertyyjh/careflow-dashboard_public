@@ -485,4 +485,42 @@ body .app.app > header.html-header.html-header .device-popover .popover-close {
   body .app.app.menu-open .html-sidebar.mobile-open > .sidebar-top-nav {
     background: transparent !important;
   }
+
+  /* Search belongs in the navigation-and-mode region, never above the
+   * control row.  Opening it temporarily replaces those two rows and closing
+   * it restores them without shifting the dashboard content. */
+  body .app.app > header.html-header.mobile-search-open {
+    height: 136px !important;
+    min-height: 136px !important;
+  }
+
+  body .app.app > header.html-header.mobile-search-open > .mobile-reference-nav,
+  body .app.app > header.html-header.mobile-search-open > .mobile-mode-banner {
+    display: none !important;
+  }
+
+  body .app.app > header.html-header.mobile-search-open > .html-actions > .search.mobile-search-open {
+    position: absolute !important;
+    top: 66px !important;
+    right: 8px !important;
+    left: 8px !important;
+    z-index: 125 !important;
+    display: flex !important;
+    width: auto !important;
+    height: 44px !important;
+    margin: 0 !important;
+    padding: 0 12px !important;
+    border: 1px solid var(--line) !important;
+    border-radius: 12px !important;
+    background: var(--panel) !important;
+    box-shadow: 0 6px 18px rgba(16, 50, 42, .12) !important;
+  }
+
+  body .app.app > header.html-header.mobile-search-open > .html-actions > .search.mobile-search-open input {
+    display: block !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    height: 42px !important;
+    font-size: 13px !important;
+  }
 }

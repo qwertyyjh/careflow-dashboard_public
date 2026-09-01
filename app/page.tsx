@@ -1883,7 +1883,10 @@ function DashboardPage({
       ref={appRef}
       className={`${dark ? "app dark" : "app"} scale-${fontScale}${sidebarCollapsed ? " sidebar-collapsed" : ""}${mobileMenuOpen ? " menu-open" : ""}`}
     >
-      <header ref={headerRef} className={`html-header${mobileMenuOpen ? " menu-open" : ""}`}>
+      <header
+        ref={headerRef}
+        className={`html-header${mobileMenuOpen ? " menu-open" : ""}${mobileSearchOpen ? " mobile-search-open" : ""}`}
+      >
         <div className="mobile-brand-row">
           <button
             className="circle-btn mobile-menu-button"
