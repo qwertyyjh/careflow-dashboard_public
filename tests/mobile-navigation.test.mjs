@@ -66,6 +66,13 @@ test("mobile bottom navigation stacks icon above label", async () => {
   assert.match(css, /\.mobile-bottom-nav-icon \{[\s\S]*place-items:center !important/);
 });
 
+test("mobile bottom navigation enlarges icons while reducing labels to roughly 70 percent", async () => {
+  const menuCss = await readFile(menuCssPath, "utf8");
+  assert.match(menuCss, /mobile-bottom-nav > button > \.mobile-bottom-nav-icon \{[\s\S]*width:\s*28px\s*!important/);
+  assert.match(menuCss, /mobile-bottom-nav-icon > \.icon \{[\s\S]*font-size:\s*28px\s*!important/);
+  assert.match(menuCss, /span:not\(\.mobile-bottom-nav-icon\) \{[\s\S]*font-size:\s*11px\s*!important/);
+});
+
 test("late-loaded menu stylesheet cannot restore the retired two-row mobile header", async () => {
   const menuCss = await readFile(menuCssPath, "utf8");
   assert.doesNotMatch(menuCss, /\.html-header\.html-header \{[\s\S]*flex-direction: column !important/);

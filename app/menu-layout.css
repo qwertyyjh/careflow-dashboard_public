@@ -481,6 +481,25 @@ body .app.app > header.html-header.html-header .device-popover .popover-close {
     height: 32px !important;
   }
 
+  /* Bottom navigation prioritises the icon.  Labels use roughly 70% of the
+   * previous 16px inline size without reducing the 60px touch target. */
+  body .app.app .mobile-bottom-nav > button > .mobile-bottom-nav-icon {
+    width: 28px !important;
+    height: 28px !important;
+    font-size: 28px !important;
+    line-height: 1 !important;
+  }
+
+  body .app.app .mobile-bottom-nav > button > .mobile-bottom-nav-icon > .icon {
+    font-size: 28px !important;
+    line-height: 1 !important;
+  }
+
+  body .app.app .mobile-bottom-nav > button > span:not(.mobile-bottom-nav-icon) {
+    font-size: 11px !important;
+    line-height: 12px !important;
+  }
+
   /* The desktop top navigation was still fixed behind the drawer on mobile,
    * leaving a viewport-wide green strip and a short line beside Edge AI. */
   /* Match the legacy selector's duplicated header class so its mobile
