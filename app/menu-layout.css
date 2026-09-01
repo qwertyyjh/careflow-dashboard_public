@@ -778,4 +778,28 @@ body .app.app > header.html-header.html-header .device-popover .popover-close {
     max-height: calc(100dvh - 74px) !important;
     overflow-y: auto !important;
   }
+
+  /* Keep the cloud-AI workspace in the content band: it begins after the
+   * compact header (controls, tabs, and SAMPLE banner) and ends above the
+   * translucent bottom navigation.  This prevents either fixed UI region
+   * from being hidden behind the AI sheet on a phone. */
+  body .app.app .ai-header-panel,
+  body .app.app .ai-header-panel.maximized {
+    position: fixed !important;
+    top: 126px !important;
+    right: 0 !important;
+    bottom: calc(85px + env(safe-area-inset-bottom)) !important;
+    left: 0 !important;
+    z-index: 130 !important;
+    width: auto !important;
+    max-height: none !important;
+    overflow-y: auto !important;
+    border-radius: 0 !important;
+    box-shadow: 0 -8px 22px rgba(12, 32, 28, .12) !important;
+  }
+
+  body .app.app .ai-header-panel .sample-ai-panel {
+    min-height: 100% !important;
+    border-radius: 0 !important;
+  }
 }

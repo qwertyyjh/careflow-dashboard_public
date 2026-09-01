@@ -32,6 +32,16 @@ test("mobile Edge AI status sheet stays inside the viewport below the control ro
   assert.match(css, /device-popover\s*\{[^}]*max-height:\s*calc\(100dvh - 74px\)\s*!important/);
 });
 
+test("mobile cloud-AI sheet is contained between the compact header and bottom navigation", async () => {
+  const css = await readFile(cssPath, "utf8");
+  assert.match(css, /Keep the cloud-AI workspace in the content band/);
+  assert.match(css, /\.ai-header-panel,\s*\n\s*body \.app\.app \.ai-header-panel\.maximized\s*\{[^}]*position:\s*fixed\s*!important/);
+  assert.match(css, /\.ai-header-panel\.maximized\s*\{[^}]*top:\s*126px\s*!important/);
+  assert.match(css, /\.ai-header-panel\.maximized\s*\{[^}]*bottom:\s*calc\(85px \+ env\(safe-area-inset-bottom\)\)\s*!important/);
+  assert.match(css, /\.ai-header-panel\.maximized\s*\{[^}]*z-index:\s*130\s*!important/);
+  assert.match(css, /\.ai-header-panel \.sample-ai-panel\s*\{[^}]*min-height:\s*100%\s*!important/);
+});
+
 test("mobile controls retain circular geometry and centered logout glyph", async () => {
   const css = await readFile(cssPath, "utf8");
   assert.match(css, /sidebar-control-actions\s+\.auth-logout-button\s*\{[^}]*position:\s*relative\s*!important/);
