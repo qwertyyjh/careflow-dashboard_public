@@ -4,6 +4,7 @@ import test from "node:test";
 
 const pagePath = new URL("../app/page.tsx", import.meta.url);
 const cssPath = new URL("../app/globals.css", import.meta.url);
+const menuCssPath = new URL("../app/menu-layout.css", import.meta.url);
 
 test("mobile navigation exposes the four workspaces and admin-only settings", async () => {
   const page = await readFile(pagePath, "utf8");
@@ -63,4 +64,11 @@ test("mobile bottom navigation stacks icon above label", async () => {
   const css = await readFile(cssPath, "utf8");
   assert.match(css, /\.mobile-bottom-nav > button \{[\s\S]*flex-direction:column !important/);
   assert.match(css, /\.mobile-bottom-nav-icon \{[\s\S]*place-items:center !important/);
+});
+
+test("late-loaded menu stylesheet cannot restore the retired two-row mobile header", async () => {
+  const menuCss = await readFile(menuCssPath, "utf8");
+  assert.doesNotMatch(menuCss, /\.html-header\.html-header \{[\s\S]*flex-direction: column !important/);
+  assert.doesNotMatch(menuCss, /\.html-actions \{[\s\S]*grid-template-columns: minmax\(0, 1fr\) 40px 40px !important/);
+  assert.doesNotMatch(menuCss, /\.html-sidebar \{[\s\S]*top: var\(--careflow-header-height, 106px\) !important/);
 });

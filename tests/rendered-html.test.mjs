@@ -50,5 +50,5 @@ test("contains the requested interactive feature markers", async () => {
   assert.match(page, /verifyOtp/);
   assert.match(page, /resend\(\{\s*type:\s*"signup"/);
   assert.match(page, /8자리 숫자/);
-  assert.match(page, /window\.matchMedia\("\(min-width: 761px\)"\)/);
+  assert.match(page, /window\.matchMedia\("\(min-width: 1101px\)"\)/);
 });

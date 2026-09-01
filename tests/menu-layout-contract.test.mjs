@@ -3,12 +3,21 @@ import { readFile } from "node:fs/promises";
 import test from "node:test";
 
 const cssPath = new URL("../app/menu-layout.css", import.meta.url);
+const globalsPath = new URL("../app/globals.css", import.meta.url);
 const pagePath = new URL("../app/page.tsx", import.meta.url);
 
 async function readContract() {
   const css = await readFile(cssPath, "utf8");
   assert.doesNotMatch(css, /:has\(/, "the final layout contract must not depend on :has()");
   return css;
+}
+
+async function readMobileContract() {
+  const css = await readFile(globalsPath, "utf8");
+  const marker = "/* Mobile visual contract v2: one control row, clean drawer, stacked bottom tabs. */";
+  const start = css.lastIndexOf(marker);
+  assert.notEqual(start, -1, "expected the final mobile visual contract");
+  return css.slice(start);
 }
 
 test("uses an explicit root class for the open-menu state", async () => {
@@ -26,7 +35,7 @@ test("every sidebar navigation item preserves the desktop drawer", async () => {
   assert.ok(topNavigation, "expected the drawer top navigation");
   assert.ok(sidebarNavigation, "expected the drawer sidebar navigation");
   assert.match(goBlock[0], /preserveDesktopDrawer = true/);
-  assert.match(goBlock[0], /window\.matchMedia\("\(max-width: 760px\)"\)\.matches/);
+  assert.match(goBlock[0], /window\.matchMedia\("\(max-width: 1100px\)"\)\.matches/);
   assert.match(goBlock[0], /if \(shouldCloseDrawer\)[\s\S]*setMobileMenuOpen\(false\)[\s\S]*setSidebarCollapsed\(true\)/);
   assert.match(topNavigation[0], /go\("main", true\)/);
   assert.match(topNavigation[0], /go\("settings", true\)/);
@@ -60,19 +69,11 @@ test("desktop drawer contract keeps the whole header above a compact 190px drawe
 
 test("desktop drawer keeps account and footer copy inside the narrower rail", async () => {
   const css = await readContract();
-  assert.match(css, /sidebar-control-actions\s*\{[^}]*grid-template-columns:\s*repeat\(3,\s*minmax\(0,\s*1fr\)\)\s*!important/);
-  assert.match(css, /sidebar-control-actions\s*>\s*:nth-child\(4\)[\s\S]*width:\s*calc\(100%\s*-\s*20px\)\s*!important/);
-  assert.match(css, /sidebar-control-actions\s*>\s*:nth-child\(4\)[\s\S]*font-size:\s*13px\s*!important/);
   assert.match(css, /sidebar-control-actions\s+\.sidebar-account-button\s*\{[^}]*width:\s*100%\s*!important/);
   assert.match(css, /sidebar-control-actions\s+\.sidebar-account-button\s*\{[^}]*font-size:\s*10px\s*!important/);
-  assert.match(css, /html-sidebar\s*>\s*\.sidebar-footer\s*\{[^}]*width:\s*calc\(100%\s*-\s*20px\)\s*!important/);
-  assert.match(css, /html-sidebar\s*>\s*\.sidebar-footer\s*\{[^}]*margin:\s*auto\s+auto\s+0\s*!important/);
-  assert.match(css, /html-sidebar\s*>\s*\.sidebar-footer\s*\{[^}]*text-align:\s*center\s*!important/);
   assert.match(css, /sidebar-footer\s+\.sample-mode\s*\{[^}]*font-size:\s*9px\s*!important/);
   assert.match(css, /sidebar-footer\s+\.sample-mode\s*\{[^}]*justify-content:\s*center\s*!important/);
   assert.match(css, /sidebar-footer\s+\.sample-mode\s*\{[^}]*text-align:\s*center\s*!important/);
-  assert.match(css, /sidebar-footer\s+\.sample-mode\s*>\s*span\s*\{[^}]*position:\s*absolute\s*!important/);
-  assert.match(css, /sidebar-footer\s+\.sample-mode\s*>\s*span\s*\{[^}]*left:\s*calc\(50%\s*-\s*60px\)\s*!important/);
   assert.match(css, /sidebar-footer\s+p\s*\{[^}]*font-size:\s*7px\s*!important/);
   assert.match(css, /sidebar-footer\s+p\s*\{[^}]*text-align:\s*center\s*!important/);
 });
@@ -95,30 +96,24 @@ test("patient metric values keep Korean status phrases from splitting by charact
   assert.match(css, /\.patient-values b\s*\{[^}]*word-break:\s*keep-all\s*!important/);
 });
 
-test("mobile drawer contract preserves the header and bounds every control", async () => {
-  const css = await readContract();
-  assert.match(css, /--menu-mobile-width:\s*240px/);
-  assert.match(css, /\.app\.menu-open\.menu-open\s*>\s*\.html-header\s*\{[^}]*background:\s*var\(--panel\)\s*!important/);
-  assert.match(css, /\.app\.menu-open[\s\S]+\.html-sidebar[\s\S]*top:\s*var\(--careflow-header-height,\s*106px\)\s*!important/);
-  assert.match(css, /\.app\.menu-open[\s\S]+\.html-sidebar[\s\S]*width:\s*var\(--menu-mobile-width\)\s*!important/);
-  assert.match(css, /grid-template-columns:\s*repeat\(3,\s*minmax\(0,\s*1fr\)\)\s*!important/);
-  assert.match(css, /grid-template-rows:\s*42px\s+42px\s+24px\s*!important/);
-  assert.match(css, /html-sidebar\s*>\s*\.sidebar-top-nav\s*\{[^}]*justify-content:\s*space-between\s*!important/);
-  assert.match(css, /html-sidebar\s*>\s*\.sidebar-top-nav\s*\{[^}]*align-self:\s*center\s*!important/);
-  assert.match(css, /html-sidebar\s*>\s*\.sidebar-top-nav\s*\{[^}]*width:\s*154px\s*!important/);
-  assert.match(css, /sidebar-control-actions\s*>\s*:nth-child\(5\)[\s\S]*grid-row:\s*2\s*!important/);
-  assert.match(css, /sidebar-control-actions\s*>\s*:nth-child\(6\)[\s\S]*grid-row:\s*2\s*!important/);
-  assert.match(css, /sidebar-control-actions\s*>\s*:nth-child\(4\)[^}]*white-space:\s*nowrap\s*!important/);
-  assert.match(css, /grid-template-columns:\s*minmax\(0,\s*1fr\)\s+40px\s+40px\s*!important/);
-  assert.match(css, /html-actions\s*>\s*button:not\(\.ai-header-button\):not\(\.theme-toggle\)[^}]*visibility:\s*hidden\s*!important/);
+test("mobile header keeps all six requested controls on one row", async () => {
+  const css = await readMobileContract();
+  assert.match(css, /@media \(max-width:1100px\)/);
+  assert.match(css, /header\.html-header[\s\S]*display:flex\s*!important[\s\S]*flex-wrap:wrap\s*!important[\s\S]*height:136px\s*!important/);
+  assert.match(css, /\.mobile-brand-row\s*\{\s*display:contents\s*!important/);
+  assert.match(css, /\.mobile-brand-row\s*>\s*\.device-wrap\s*\{[^}]*display:grid\s*!important/);
+  assert.match(css, /\.mobile-search-toggle,[\s\S]*\.ai-header-button,[\s\S]*\.theme-toggle\s*\{[^}]*display:grid\s*!important/);
+  assert.match(css, /\.mobile-reference-nav\s*\{[^}]*height:42px\s*!important/);
+  assert.match(css, /\.mobile-mode-banner\s*\{[^}]*height:36px\s*!important/);
 });
 
-test("mobile search and AI controls keep an explicit non-overlapping gap", async () => {
-  const css = await readContract();
-  assert.match(css, /body\s+\.app\.app\s*>\s*\.html-header\s*>\s*\.html-actions\s*\{[^}]*gap:\s*8px\s*!important/);
-  assert.match(css, /html-actions\s*>\s*\.search\s*\{[^}]*min-width:\s*0\s*!important/);
-  assert.match(css, /html-actions\s*>\s*\.search\s*\{[^}]*inline-size:\s*calc\(100vw\s*-\s*124px\)\s*!important/);
-  assert.match(css, /html-actions\s*>\s*\.ai-header-button,[\s\S]*\.theme-toggle\s*\{[^}]*margin:\s*0\s*!important/);
+test("mobile drawer begins below the control row without a green masthead", async () => {
+  const css = await readMobileContract();
+  assert.match(css, /\.html-sidebar\.mobile-open\s*\{[^}]*top:58px\s*!important/);
+  assert.match(css, /\.html-sidebar\.mobile-open\s*\{[^}]*width:230px\s*!important/);
+  assert.match(css, /\.html-sidebar\.mobile-open\s*>\s*\.sidebar-brand-row\s*\{\s*display:none\s*!important/);
+  assert.doesNotMatch(await readContract(), /@media\s*\(max-width:\s*760px\)/);
+  assert.match(await readContract(), /@media\s*\(min-width:\s*1101px\)/);
 });
 
 test("logo color follows theme instead of drawer state", async () => {
@@ -137,20 +132,17 @@ test("logo shell stays front-facing while its three bars lean upward-right", asy
   assert.match(css, /\.brand-mark\s*>\s*i:nth-child\(3\)\s*\{[^}]*height:\s*38%\s*!important/);
 });
 
-test("brand typography is invariant across drawer states", async () => {
-  const css = await readContract();
-  assert.match(css, /header\.html-header\.html-header\s+\.brand b\s*\{[^}]*font-size:\s*19px\s*!important/);
-  assert.match(css, /header\.html-header\.html-header\s+\.brand b\s*\{[^}]*line-height:\s*1\.05\s*!important/);
-  assert.match(css, /mobile-brand-row\s+\.brand b\s*\{[^}]*font-size:\s*18px\s*!important/);
-  assert.match(css, /mobile-brand-row\s+\.brand b\s*\{[^}]*line-height:\s*1\.5\s*!important/);
-  assert.match(css, /mobile-brand-row\s+\.brand small\s*\{[^}]*font-size:\s*9px\s*!important/);
+test("mobile brand stays compact beside the Edge AI trigger", async () => {
+  const css = await readMobileContract();
+  assert.match(css, /\.mobile-brand-row\s*>\s*\.brand\s*\{[^}]*flex:1 1 auto\s*!important/);
+  assert.match(css, /\.mobile-brand-row\s*>\s*\.brand b\s*\{[^}]*font-size:20px\s*!important/);
+  assert.match(css, /\.mobile-brand-row\s*>\s*\.brand small\s*\{[^}]*font-size:9px\s*!important/);
 });
 
-test("mobile actions retain breathing room above the header boundary", async () => {
-  const css = await readContract();
-  assert.match(css, /header\.html-header\.html-header\s*\{[^}]*min-height:\s*111px\s*!important/);
-  assert.match(css, /html-header\s*>\s*\.html-actions\s*\{[^}]*margin:\s*8px\s+0\s+0\s*!important/);
-  assert.match(css, /mobile-brand-row\s*\{[^}]*min-height:\s*44px\s*!important/);
+test("bottom navigation stacks each icon above its label", async () => {
+  const css = await readMobileContract();
+  assert.match(css, /\.mobile-bottom-nav\s*>\s*button\s*\{[^}]*flex-direction:column\s*!important/);
+  assert.match(css, /\.mobile-bottom-nav\s*>\s*button\s*>\s*\.mobile-bottom-nav-icon\s*\{[^}]*display:grid\s*!important/);
 });
 
 test("closed menu gives the main content the full viewport width", async () => {

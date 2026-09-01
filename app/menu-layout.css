@@ -128,7 +128,10 @@ body .app.app > header.html-header.html-header .device-popover {
   max-width: calc(100vw - 28px) !important;
 }
 
-@media (min-width: 761px) {
+/* Desktop starts above the shared tablet/mobile breakpoint.  Keeping this in
+ * sync with the mobile contract prevents this late-loaded stylesheet from
+ * splitting an iPad header back into the former two-row layout. */
+@media (min-width: 1101px) {
   /* Desktop uses the compact open-drawer brand rhythm in both states. */
   body .app.app > header.html-header.html-header .brand {
     gap: 10px !important;
@@ -314,339 +317,6 @@ body .app.app > header.html-header.html-header .device-popover {
   }
 }
 
-@media (max-width: 760px) {
-  /* The mobile header keeps one geometry in both drawer states. */
-  body .app.app > header.html-header.html-header {
-    display: flex !important;
-    flex-direction: column !important;
-    align-items: flex-start !important;
-    width: 100% !important;
-    height: auto !important;
-    min-height: 111px !important;
-    padding: calc(10px + env(safe-area-inset-top)) 14px 8px !important;
-    gap: 0 !important;
-  }
-
-  body .app.app > header.html-header.html-header > .mobile-brand-row {
-    display: flex !important;
-    align-items: center !important;
-    justify-content: flex-start !important;
-    width: 100% !important;
-    height: 44px !important;
-    min-height: 44px !important;
-    padding: 0 !important;
-    gap: 11px !important;
-  }
-
-  body .app.app > header.html-header.html-header > .mobile-brand-row .brand {
-    flex: 0 0 auto !important;
-    gap: 8px !important;
-  }
-
-  body .app.app > header.html-header.html-header > .mobile-brand-row .brand-mark {
-    width: 32px !important;
-    height: 32px !important;
-    flex-basis: 32px !important;
-    border-radius: 10px !important;
-  }
-
-  body .app.app > header.html-header.html-header > .mobile-brand-row .brand b {
-    font-size: 18px !important;
-    line-height: 1.5 !important;
-    letter-spacing: -.045em !important;
-    white-space: nowrap !important;
-  }
-
-  body .app.app > header.html-header.html-header > .mobile-brand-row .brand small {
-    display: block !important;
-    margin-top: 1px !important;
-    font-size: 9px !important;
-    line-height: 1.2 !important;
-    letter-spacing: 0 !important;
-    white-space: nowrap !important;
-  }
-
-  body .app.app > header.html-header.html-header > .mobile-brand-row .device-wrap {
-    margin-left: auto !important;
-  }
-
-  body .app.app > header.html-header.html-header .device-popover {
-    top: calc(100% + 58px) !important;
-  }
-
-  body .app.app > .html-header > .html-actions {
-    position: static !important;
-    display: grid !important;
-    grid-template-columns: minmax(0, 1fr) 40px 40px !important;
-    grid-template-rows: 40px !important;
-    align-items: center !important;
-    width: 100% !important;
-    min-width: 0 !important;
-    height: 40px !important;
-    min-height: 40px !important;
-    margin: 8px 0 0 !important;
-    padding: 0 !important;
-    gap: 8px !important;
-  }
-
-  body .app.app > .html-header > .html-actions > .search {
-    position: static !important;
-    display: flex !important;
-    grid-column: 1 !important;
-    width: 100% !important;
-    inline-size: calc(100vw - 124px) !important;
-    min-width: 0 !important;
-    max-width: none !important;
-    height: 40px !important;
-    margin: 0 !important;
-    justify-self: stretch !important;
-    align-self: stretch !important;
-    box-sizing: border-box !important;
-  }
-
-  body .app.app > .html-header > .html-actions > .ai-header-button,
-  body .app.app > .html-header > .html-actions > .theme-toggle {
-    position: static !important;
-    display: grid !important;
-    place-items: center !important;
-    width: 40px !important;
-    height: 40px !important;
-    min-width: 40px !important;
-    min-height: 40px !important;
-    margin: 0 !important;
-  }
-
-  body .app.menu-open.menu-open > .html-header {
-    position: sticky !important;
-    top: 0 !important;
-    z-index: 120 !important;
-    display: flex !important;
-    flex-direction: column !important;
-    align-items: flex-start !important;
-    width: 100% !important;
-    height: auto !important;
-    min-height: 111px !important;
-    margin: 0 !important;
-    padding: calc(10px + env(safe-area-inset-top)) 14px 8px !important;
-    gap: 0 !important;
-    background: var(--panel) !important;
-    border-bottom: 1px solid var(--line) !important;
-  }
-
-  body .app.menu-open.menu-open > .html-header > .mobile-brand-row {
-    position: static !important;
-    display: flex !important;
-    align-items: center !important;
-    justify-content: flex-start !important;
-    width: 100% !important;
-    height: auto !important;
-    min-height: 44px !important;
-    padding: 0 !important;
-    background: transparent !important;
-    gap: 11px !important;
-    visibility: visible !important;
-  }
-
-  body .app.menu-open.menu-open > .html-header > .mobile-brand-row .brand {
-    flex: 0 0 auto !important;
-    min-width: 0 !important;
-  }
-
-  body .app.menu-open.menu-open > .html-header > .html-actions {
-    position: static !important;
-    display: grid !important;
-    grid-template-columns: minmax(0, 1fr) 40px 40px !important;
-    grid-template-rows: 40px !important;
-    align-items: center !important;
-    width: 100% !important;
-    height: 40px !important;
-    min-height: 40px !important;
-    margin: 8px 0 0 !important;
-    padding: 0 !important;
-    gap: 8px !important;
-    background: transparent !important;
-    visibility: visible !important;
-  }
-
-  body .app.menu-open.menu-open > .html-header > .html-actions > * {
-    display: none !important;
-  }
-
-  body .app.app.menu-open.menu-open > .html-header > .html-actions > button:not(.ai-header-button):not(.theme-toggle) {
-    position: static !important;
-    display: none !important;
-    width: 0 !important;
-    height: 0 !important;
-    min-width: 0 !important;
-    min-height: 0 !important;
-    margin: 0 !important;
-    padding: 0 !important;
-    overflow: hidden !important;
-    visibility: hidden !important;
-    opacity: 0 !important;
-    pointer-events: none !important;
-  }
-
-  body .app.app.menu-open.menu-open > .html-header > .html-actions > button:not(.ai-header-button):not(.theme-toggle)::before,
-  body .app.app.menu-open.menu-open > .html-header > .html-actions > button:not(.ai-header-button):not(.theme-toggle)::after {
-    display: none !important;
-    content: none !important;
-  }
-
-  body .app.menu-open.menu-open > .html-header > .html-actions > .search {
-    display: flex !important;
-    grid-column: 1 !important;
-    width: auto !important;
-    min-width: 0 !important;
-    max-width: none !important;
-    height: 40px !important;
-    margin: 0 !important;
-  }
-
-  body .app.menu-open.menu-open > .html-header > .html-actions > .search input {
-    min-width: 0 !important;
-    overflow: hidden !important;
-    font-size: 14px !important;
-    text-overflow: ellipsis !important;
-    white-space: nowrap !important;
-  }
-
-  body .app.menu-open.menu-open > .html-header > .html-actions > .ai-header-button,
-  body .app.menu-open.menu-open > .html-header > .html-actions > .theme-toggle {
-    display: grid !important;
-    width: 40px !important;
-    height: 40px !important;
-    min-width: 40px !important;
-    min-height: 40px !important;
-  }
-
-  body .app.menu-open.menu-open .app-body {
-    display: block !important;
-    width: 100% !important;
-    margin: 0 !important;
-  }
-
-  body .app.menu-open.menu-open .html-sidebar {
-    position: fixed !important;
-    top: var(--careflow-header-height, 106px) !important;
-    bottom: 0 !important;
-    left: 0 !important;
-    z-index: 110 !important;
-    display: flex !important;
-    flex-direction: column !important;
-    width: var(--menu-mobile-width) !important;
-    min-width: var(--menu-mobile-width) !important;
-    max-width: var(--menu-mobile-width) !important;
-    height: auto !important;
-    min-height: 0 !important;
-    padding: 12px 14px 10px !important;
-    overflow-x: hidden !important;
-    overflow-y: auto !important;
-    visibility: visible !important;
-    pointer-events: auto !important;
-  }
-
-  body .app.menu-open.menu-open .html-sidebar > .sidebar-brand-row {
-    display: none !important;
-  }
-
-  body .app.menu-open.menu-open .html-sidebar > .sidebar-top-nav {
-    order: 1 !important;
-    display: flex !important;
-    justify-content: space-between !important;
-    align-self: center !important;
-    width: 154px !important;
-    min-width: 154px !important;
-    max-width: 154px !important;
-    min-height: 30px !important;
-    margin: 0 0 10px !important;
-    gap: 0 !important;
-  }
-
-  body .app.menu-open.menu-open .sidebar-top-nav button {
-    min-height: 30px !important;
-    padding: 0 !important;
-    font-size: 13px !important;
-    white-space: nowrap !important;
-  }
-
-  body .app.menu-open.menu-open .html-sidebar > .sidebar-control-actions {
-    order: 2 !important;
-    display: grid !important;
-    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
-    grid-template-rows: 42px 42px 24px !important;
-    justify-content: center !important;
-    align-content: start !important;
-    width: 100% !important;
-    height: 154px !important;
-    margin: 0 0 8px !important;
-    padding: 0 !important;
-    gap: 9px 14px !important;
-  }
-
-  body .app.menu-open.menu-open .sidebar-control-actions .circle-btn {
-    display: grid !important;
-    place-items: center !important;
-    width: 42px !important;
-    height: 42px !important;
-    min-width: 42px !important;
-    min-height: 42px !important;
-    margin: 0 !important;
-    padding: 0 !important;
-    line-height: 1 !important;
-    justify-self: center !important;
-  }
-
-  body .app.menu-open.menu-open .sidebar-control-actions > :nth-child(1) { grid-column: 1 !important; grid-row: 1 !important; }
-  body .app.menu-open.menu-open .sidebar-control-actions > :nth-child(2) { grid-column: 2 !important; grid-row: 1 !important; }
-  body .app.menu-open.menu-open .sidebar-control-actions > :nth-child(3) { grid-column: 3 !important; grid-row: 1 !important; }
-  body .app.menu-open.menu-open .sidebar-control-actions > :nth-child(4) {
-    grid-column: 1 / -1 !important;
-    grid-row: 3 !important;
-    justify-self: center !important;
-    width: calc(100% - 20px) !important;
-    min-height: 24px !important;
-    margin: 0 !important;
-    padding: 0 !important;
-    font-size: 13px !important;
-    line-height: 24px !important;
-    letter-spacing: -.45px !important;
-    white-space: nowrap !important;
-  }
-  body .app.menu-open.menu-open .sidebar-control-actions > :nth-child(5) { grid-column: 1 !important; grid-row: 2 !important; }
-  body .app.menu-open.menu-open .sidebar-control-actions > :nth-child(6) { grid-column: 2 !important; grid-row: 2 !important; }
-
-  body .app.menu-open.menu-open .html-sidebar > .sidebar-menu {
-    order: 3 !important;
-    width: 100% !important;
-    margin-top: 4px !important;
-  }
-
-  body .app.menu-open.menu-open .sidebar-menu button {
-    min-height: 42px !important;
-    padding: 7px 12px !important;
-    font-size: 15px !important;
-    white-space: nowrap !important;
-  }
-
-  body .app.menu-open.menu-open .html-sidebar > .sidebar-footer {
-    order: 4 !important;
-    width: calc(100% - 20px) !important;
-    margin: auto auto 0 !important;
-    padding: 12px 0 0 !important;
-    text-align: center !important;
-  }
-
-  body .app.menu-open.menu-open .sidebar-footer .sample-mode,
-  body .app.menu-open.menu-open .sidebar-footer p {
-    overflow: visible !important;
-    white-space: nowrap !important;
-  }
-
-  body .app.menu-open.menu-open .sidebar-footer .sample-mode { justify-content: center !important; font-size: 10px !important; }
-  body .app.menu-open.menu-open .sidebar-footer p { text-align: center !important; font-size: 7.5px !important; }
-}
-
 /* Patient summaries use wide information cards, with the longest handoff note
  * reserved for the final full-width row. */
 .patient-focus-grid {
@@ -781,4 +451,38 @@ body .app.app > header.html-header.html-header .device-popover .popover-close {
   font-weight: 700 !important;
   line-height: 1 !important;
   aspect-ratio: 1 / 1 !important;
+}
+
+/* Mobile/tablet drawer containment.  This file is loaded after globals.css,
+ * so these are the final guards against historic fixed or viewport-wide
+ * sidebar children reappearing beside the 230px drawer. */
+@media (max-width: 1100px) {
+  body .app.app.menu-open .html-sidebar.mobile-open {
+    top: 58px !important;
+    left: 0 !important;
+    right: auto !important;
+    width: 230px !important;
+    min-width: 230px !important;
+    max-width: 230px !important;
+    height: calc(100dvh - 58px) !important;
+    overflow-x: hidden !important;
+    overflow-y: auto !important;
+    isolation: isolate !important;
+  }
+
+  body .app.app.menu-open .html-sidebar.mobile-open > .sidebar-top-nav,
+  body .app.app.menu-open .html-sidebar.mobile-open > .sidebar-control-actions,
+  body .app.app.menu-open .html-sidebar.mobile-open > .sidebar-menu,
+  body .app.app.menu-open .html-sidebar.mobile-open > .sidebar-footer {
+    position: static !important;
+    inset: auto !important;
+    transform: none !important;
+    box-sizing: border-box !important;
+    width: 100% !important;
+    max-width: 100% !important;
+  }
+
+  body .app.app.menu-open .html-sidebar.mobile-open > .sidebar-top-nav {
+    background: transparent !important;
+  }
 }
