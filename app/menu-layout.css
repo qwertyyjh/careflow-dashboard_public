@@ -674,3 +674,8 @@ body .app.app > header.html-header.html-header .device-popover {
   overflow-wrap: anywhere !important;
   word-break: keep-all !important;
 }
+
+/* Keep the signed-in account legible after legacy responsive rules load. */
+body .app.app.menu-open.menu-open .html-sidebar .sidebar-control-actions .sidebar-account-button {
+  font-size: 13px !important;
+}
