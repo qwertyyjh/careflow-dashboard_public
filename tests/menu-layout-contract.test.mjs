@@ -60,13 +60,17 @@ test("desktop drawer contract keeps the whole header above a compact 190px drawe
 
 test("desktop drawer keeps account and footer copy inside the narrower rail", async () => {
   const css = await readContract();
+  assert.match(css, /sidebar-control-actions\s*\{[^}]*grid-template-columns:\s*repeat\(3,\s*minmax\(0,\s*1fr\)\)\s*!important/);
   assert.match(css, /sidebar-control-actions\s*>\s*:nth-child\(4\)[\s\S]*width:\s*calc\(100%\s*-\s*20px\)\s*!important/);
   assert.match(css, /sidebar-control-actions\s*>\s*:nth-child\(4\)[\s\S]*font-size:\s*13px\s*!important/);
   assert.match(css, /sidebar-control-actions\s+\.sidebar-account-button\s*\{[^}]*width:\s*100%\s*!important/);
-  assert.match(css, /sidebar-control-actions\s+\.sidebar-account-button\s*\{[^}]*font-size:\s*11px\s*!important/);
+  assert.match(css, /sidebar-control-actions\s+\.sidebar-account-button\s*\{[^}]*font-size:\s*10px\s*!important/);
   assert.match(css, /html-sidebar\s*>\s*\.sidebar-footer\s*\{[^}]*width:\s*calc\(100%\s*-\s*20px\)\s*!important/);
+  assert.match(css, /html-sidebar\s*>\s*\.sidebar-footer\s*\{[^}]*text-align:\s*center\s*!important/);
   assert.match(css, /sidebar-footer\s+\.sample-mode\s*\{[^}]*font-size:\s*9px\s*!important/);
+  assert.match(css, /sidebar-footer\s+\.sample-mode\s*\{[^}]*justify-content:\s*center\s*!important/);
   assert.match(css, /sidebar-footer\s+p\s*\{[^}]*font-size:\s*7px\s*!important/);
+  assert.match(css, /sidebar-footer\s+p\s*\{[^}]*text-align:\s*center\s*!important/);
 });
 
 test("patient focus data uses two wide rows and reserves the final full row for handoff", async () => {
@@ -93,7 +97,7 @@ test("mobile drawer contract preserves the header and bounds every control", asy
   assert.match(css, /\.app\.menu-open\.menu-open\s*>\s*\.html-header\s*\{[^}]*background:\s*var\(--panel\)\s*!important/);
   assert.match(css, /\.app\.menu-open[\s\S]+\.html-sidebar[\s\S]*top:\s*var\(--careflow-header-height,\s*106px\)\s*!important/);
   assert.match(css, /\.app\.menu-open[\s\S]+\.html-sidebar[\s\S]*width:\s*var\(--menu-mobile-width\)\s*!important/);
-  assert.match(css, /grid-template-columns:\s*repeat\(3,\s*42px\)\s*!important/);
+  assert.match(css, /grid-template-columns:\s*repeat\(3,\s*minmax\(0,\s*1fr\)\)\s*!important/);
   assert.match(css, /grid-template-rows:\s*42px\s+42px\s+24px\s*!important/);
   assert.match(css, /html-sidebar\s*>\s*\.sidebar-top-nav\s*\{[^}]*justify-content:\s*space-between\s*!important/);
   assert.match(css, /html-sidebar\s*>\s*\.sidebar-top-nav\s*\{[^}]*align-self:\s*center\s*!important/);

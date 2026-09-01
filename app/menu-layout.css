@@ -573,7 +573,7 @@ body .app.app > header.html-header.html-header .device-popover {
   body .app.menu-open.menu-open .html-sidebar > .sidebar-control-actions {
     order: 2 !important;
     display: grid !important;
-    grid-template-columns: repeat(3, 42px) !important;
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
     grid-template-rows: 42px 42px 24px !important;
     justify-content: center !important;
     align-content: start !important;
@@ -594,6 +594,7 @@ body .app.app > header.html-header.html-header .device-popover {
     margin: 0 !important;
     padding: 0 !important;
     line-height: 1 !important;
+    justify-self: center !important;
   }
 
   body .app.menu-open.menu-open .sidebar-control-actions > :nth-child(1) { grid-column: 1 !important; grid-row: 1 !important; }
@@ -633,6 +634,7 @@ body .app.app > header.html-header.html-header .device-popover {
     width: calc(100% - 20px) !important;
     margin: auto 0 0 !important;
     padding: 12px 0 0 !important;
+    text-align: center !important;
   }
 
   body .app.menu-open.menu-open .sidebar-footer .sample-mode,
@@ -641,8 +643,8 @@ body .app.app > header.html-header.html-header .device-popover {
     white-space: nowrap !important;
   }
 
-  body .app.menu-open.menu-open .sidebar-footer .sample-mode { font-size: 10px !important; }
-  body .app.menu-open.menu-open .sidebar-footer p { font-size: 7.5px !important; }
+  body .app.menu-open.menu-open .sidebar-footer .sample-mode { justify-content: center !important; font-size: 10px !important; }
+  body .app.menu-open.menu-open .sidebar-footer p { text-align: center !important; font-size: 7.5px !important; }
 }
 
 /* Patient summaries use wide information cards, with the longest handoff note
@@ -681,18 +683,20 @@ body .app.app.menu-open.menu-open .html-sidebar .sidebar-control-actions .sideba
   width: 100% !important;
   max-width: none !important;
   justify-self: stretch !important;
-  font-size: 11px !important;
+  font-size: 10px !important;
   letter-spacing: -.35px !important;
   text-overflow: clip !important;
 }
 
 body .app.app.menu-open.menu-open .html-sidebar > .sidebar-footer .sample-mode {
+  justify-content: center !important;
   font-size: 9px !important;
   letter-spacing: -.35px !important;
   white-space: nowrap !important;
 }
 
 body .app.app.menu-open.menu-open .html-sidebar > .sidebar-footer p {
+  text-align: center !important;
   font-size: 7px !important;
   letter-spacing: -.45px !important;
   white-space: nowrap !important;
