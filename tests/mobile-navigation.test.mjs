@@ -76,13 +76,21 @@ test("mobile bottom navigation enlarges icons while reducing labels to roughly 7
 test("mobile iOS control treatment is isolated from the desktop dashboard", async () => {
   const page = await readFile(pagePath, "utf8");
   const menuCss = await readFile(menuCssPath, "utf8");
-  assert.match(page, /patient:\s*"infusion"/);
+  assert.match(page, /if \(n === "patient"\)/);
+  assert.doesNotMatch(page, /patient:\s*"infusion"/);
   assert.match(page, /className="icon icon-patient"[\s\S]*?<svg viewBox="0 0 24 24"/);
   assert.match(menuCss, /iOS-inspired mobile control system/);
   assert.match(menuCss, /@media \(max-width: 1100px\)[\s\S]*backdrop-filter:\s*blur\(18px\) saturate\(135%\)/);
   assert.match(menuCss, /mobile-bottom-nav > button > \.mobile-bottom-nav-icon \{[\s\S]*width:\s*42px\s*!important/);
   assert.match(menuCss, /icon-patient svg \{[\s\S]*stroke-width:\s*1\.8/);
   assert.match(menuCss, /auth-logout-button \{[\s\S]*background:\s*rgba\(196, 71, 64, \.24\)/);
+});
+
+test("mobile header actions match Edge AI size and keep deliberate gaps", async () => {
+  const menuCss = await readFile(menuCssPath, "utf8");
+  assert.match(menuCss, /Mobile control regression contract/);
+  assert.match(menuCss, /mobile-device-button,[\s\S]*mobile-search-toggle,[\s\S]*ai-header-button,[\s\S]*theme-toggle[\s\S]*width:\s*38px\s*!important/);
+  assert.match(menuCss, /mobile-search-toggle,[\s\S]*ai-header-button\s*\{[\s\S]*margin-right:\s*6px\s*!important/);
 });
 
 test("late-loaded menu stylesheet cannot restore the retired two-row mobile header", async () => {

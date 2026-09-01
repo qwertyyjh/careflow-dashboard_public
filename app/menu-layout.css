@@ -724,3 +724,43 @@ body .app.app > header.html-header.html-header .device-popover .popover-close {
     color: #ffd5d0 !important;
   }
 }
+
+/* Mobile control regression contract: every header action shares Edge AI's
+ * compact 38px footprint.  This late rule intentionally wins over earlier
+ * iOS visual treatments without changing the desktop header. */
+@media (max-width: 1100px) {
+  body .app.app > header.html-header > .mobile-brand-row > .mobile-menu-button,
+  body .app.app > header.html-header > .mobile-brand-row > .device-wrap > .mobile-device-button,
+  body .app.app > header.html-header > .html-actions > .mobile-search-toggle,
+  body .app.app > header.html-header > .html-actions > .ai-header-button,
+  body .app.app > header.html-header > .html-actions > .theme-toggle {
+    box-sizing: border-box !important;
+    flex: 0 0 38px !important;
+    width: 38px !important;
+    height: 38px !important;
+    min-width: 38px !important;
+    min-height: 38px !important;
+  }
+
+  body .app.app > header.html-header > .mobile-brand-row > .device-wrap,
+  body .app.app > header.html-header > .html-actions > .mobile-search-toggle,
+  body .app.app > header.html-header > .html-actions > .ai-header-button {
+    margin-right: 6px !important;
+  }
+
+  body .app.app > header.html-header > .html-actions > .theme-toggle {
+    margin-right: 0 !important;
+  }
+
+  body .app.app > header.html-header > .html-actions > .mobile-search-toggle > .icon,
+  body .app.app > header.html-header > .html-actions > .theme-toggle > .icon,
+  body .app.app > header.html-header > .mobile-brand-row > .device-wrap > .mobile-device-button > .icon {
+    font-size: 18px !important;
+    line-height: 1 !important;
+  }
+
+  body .app.app > header.html-header > .html-actions > .ai-header-button {
+    font-size: 15px !important;
+    line-height: 1 !important;
+  }
+}

@@ -245,7 +245,6 @@ const sampleContacts = [
 ] as const;
 const icons: Record<string, string> = {
   alert: "!",
-  patient: "infusion",
   settings: "⚙",
   search: "⌕",
   moon: "☾",
@@ -259,7 +258,9 @@ const icons: Record<string, string> = {
 };
 
 function I({ n }: { n: string }) {
-  if (n === "infusion") {
+  // The patient symbol is a visual-only SVG.  Keeping it out of the text
+  // fallback prevents the internal icon name from leaking into the UI.
+  if (n === "patient") {
     return (
       <span className="icon icon-patient" aria-hidden="true">
         <svg viewBox="0 0 24 24" focusable="false">
