@@ -1838,7 +1838,9 @@ function DashboardPage({
       ),
     [store.patients, query],
   );
-  const go = (next: Tab, preserveDesktopDrawer = false) => {
+  // A desktop drawer is user-controlled: only its hamburger button can close it.
+  // On narrow screens navigation still closes the overlay so the destination is usable.
+  const go = (next: Tab, preserveDesktopDrawer = true) => {
     setTab(next);
     setDevice(false);
     const shouldCloseDrawer =

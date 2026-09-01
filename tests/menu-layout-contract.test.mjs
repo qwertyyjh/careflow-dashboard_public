@@ -17,18 +17,21 @@ test("uses an explicit root class for the open-menu state", async () => {
   assert.match(page, /className=\{`html-header\$\{mobileMenuOpen\s*\?\s*" menu-open"/);
 });
 
-test("sidebar top navigation preserves only the desktop drawer", async () => {
+test("every sidebar navigation item preserves the desktop drawer", async () => {
   const page = await readFile(pagePath, "utf8");
   const goBlock = page.match(/const go = \(next: Tab,[\s\S]*?const toggleSidebar/);
   const topNavigation = page.match(/<nav className="sidebar-top-nav"[\s\S]*?<\/nav>/);
+  const sidebarNavigation = page.match(/<nav className="sidebar-menu"[\s\S]*?<\/nav>/);
   assert.ok(goBlock, "expected the shared navigation handler");
   assert.ok(topNavigation, "expected the drawer top navigation");
-  assert.match(goBlock[0], /preserveDesktopDrawer = false/);
+  assert.ok(sidebarNavigation, "expected the drawer sidebar navigation");
+  assert.match(goBlock[0], /preserveDesktopDrawer = true/);
   assert.match(goBlock[0], /window\.matchMedia\("\(max-width: 760px\)"\)\.matches/);
   assert.match(goBlock[0], /if \(shouldCloseDrawer\)[\s\S]*setMobileMenuOpen\(false\)[\s\S]*setSidebarCollapsed\(true\)/);
   assert.match(topNavigation[0], /go\("main", true\)/);
   assert.match(topNavigation[0], /go\("settings", true\)/);
-  assert.match(page, /sidebarItems\.map[\s\S]*onClick=\{\(\) => go\(item\.tab\)\}/);
+  assert.match(sidebarNavigation[0], /sidebarItems\.map[\s\S]*onClick=\{\(\) => go\(item\.tab\)\}/);
+  assert.match(sidebarNavigation[0], /onClick=\{\(\) => go\("admin"\)\}/);
 });
 
 test("root container cannot collapse the body into a legacy grid column", async () => {
