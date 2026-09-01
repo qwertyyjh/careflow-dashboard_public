@@ -2828,8 +2828,9 @@ function Dashboard({
           </span>
           <div>
             <b>{room.label}</b>
-            <small>
-              SAMPLE 환자 {room.count}/{room.beds}명 · MOCKUP 센서
+            <small className="zone-card-detail">
+              <span>SAMPLE 환자 {room.count}/{room.beds}명</span>
+              <span>MOCKUP 센서</span>
             </small>
           </div>
           <span className={`state ${room.risk}`}>

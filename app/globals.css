@@ -5135,6 +5135,13 @@ button, input { font:inherit; } button { cursor:pointer; }
 }
 
 /* Responsive drawer harness: do not add menu layout rules after this block. */
+.zone-card .zone-card-detail {
+  white-space:normal;
+  line-height:1.35;
+  overflow-wrap:normal;
+  word-break:keep-all;
+}
+.zone-card .zone-card-detail > span { display:block; }
 :root { --careflow-drawer-width:200px; --careflow-mobile-drawer-width:240px; --careflow-desktop-header-height:67px; --careflow-mobile-header-height:106px; }
 .auth-logout-button { padding:0 !important; line-height:0 !important; }
 .auth-logout-button .logout-glyph { position:absolute !important; inset:0 !important; display:grid !important; place-items:center !important; margin:0 !important; padding:0 !important; line-height:1 !important; transform:translate(-.03em,-.05em) !important; }
