@@ -73,6 +73,18 @@ test("mobile bottom navigation enlarges icons while reducing labels to roughly 7
   assert.match(menuCss, /span:not\(\.mobile-bottom-nav-icon\) \{[\s\S]*font-size:\s*11px\s*!important/);
 });
 
+test("mobile iOS control treatment is isolated from the desktop dashboard", async () => {
+  const page = await readFile(pagePath, "utf8");
+  const menuCss = await readFile(menuCssPath, "utf8");
+  assert.match(page, /patient:\s*"infusion"/);
+  assert.match(page, /className="icon icon-patient"[\s\S]*?<svg viewBox="0 0 24 24"/);
+  assert.match(menuCss, /iOS-inspired mobile control system/);
+  assert.match(menuCss, /@media \(max-width: 1100px\)[\s\S]*backdrop-filter:\s*blur\(18px\) saturate\(135%\)/);
+  assert.match(menuCss, /mobile-bottom-nav > button > \.mobile-bottom-nav-icon \{[\s\S]*width:\s*42px\s*!important/);
+  assert.match(menuCss, /icon-patient svg \{[\s\S]*stroke-width:\s*1\.8/);
+  assert.match(menuCss, /auth-logout-button \{[\s\S]*background:\s*rgba\(196, 71, 64, \.24\)/);
+});
+
 test("late-loaded menu stylesheet cannot restore the retired two-row mobile header", async () => {
   const menuCss = await readFile(menuCssPath, "utf8");
   assert.doesNotMatch(menuCss, /\.html-header\.html-header \{[\s\S]*flex-direction: column !important/);

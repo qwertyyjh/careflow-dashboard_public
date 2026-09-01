@@ -245,7 +245,7 @@ const sampleContacts = [
 ] as const;
 const icons: Record<string, string> = {
   alert: "!",
-  patient: "♡",
+  patient: "infusion",
   settings: "⚙",
   search: "⌕",
   moon: "☾",
@@ -259,6 +259,16 @@ const icons: Record<string, string> = {
 };
 
 function I({ n }: { n: string }) {
+  if (n === "infusion") {
+    return (
+      <span className="icon icon-patient" aria-hidden="true">
+        <svg viewBox="0 0 24 24" focusable="false">
+          <path d="M9 3h6v4l2 2v7a4 4 0 0 1-4 4h-2a4 4 0 0 1-4-4V9l2-2V3Z" />
+          <path d="M10 3v2h4V3M9 11h6M12 11v4m0 5v2" />
+        </svg>
+      </span>
+    );
+  }
   return (
     <span className={`icon icon-${n}`} aria-hidden="true">
       {icons[n] ?? "•"}
