@@ -2240,27 +2240,25 @@ function DashboardPage({
         AI <i>●</i>
       </button>
       <nav className="mobile-bottom-nav" aria-label="모바일 CareFlow 메뉴">
-        {sidebarItems.map((item) => (
+        {[
+          { label: "대시보드", tab: "main" as Tab, icon: "home" },
+          { label: "환자", tab: "patients" as Tab, icon: "patient" },
+          { label: "입력", tab: "input" as Tab, icon: "plus" },
+          { label: "알림", tab: "alarms" as Tab, icon: "alert" },
+          ...(isAdmin ? [{ label: "관리자", tab: "admin" as Tab, icon: "settings" }] : []),
+          { label: "설정", tab: "settings" as Tab, icon: "settings" },
+        ].map((item) => (
           <button
             key={item.label}
             className={tab === item.tab ? "active" : ""}
             onClick={() => go(item.tab, false)}
           >
             <span className="mobile-bottom-nav-icon" aria-hidden="true">
-              <I n={item.tab === "main" ? "home" : item.tab === "patients" ? "patient" : item.tab === "settings" ? "settings" : "table"} />
+              <I n={item.icon} />
             </span>
-            <span>{item.tab === "main" ? "병동현황판" : item.label.replace("SAMPLE ", "")}</span>
+            <span>{item.label}</span>
           </button>
         ))}
-        {isAdmin && (
-          <button
-            className={tab === "admin" ? "active" : ""}
-            onClick={() => go("admin", false)}
-          >
-            <span className="mobile-bottom-nav-icon" aria-hidden="true"><I n="settings" /></span>
-            <span>설정</span>
-          </button>
-        )}
       </nav>
     </main>
   );

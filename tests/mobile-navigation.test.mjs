@@ -8,9 +8,13 @@ const cssPath = new URL("../app/globals.css", import.meta.url);
 test("mobile navigation exposes the four workspaces and admin-only settings", async () => {
   const page = await readFile(pagePath, "utf8");
   assert.match(page, /className="mobile-bottom-nav"/);
-  assert.match(page, /sidebarItems\.map/);
-  assert.match(page, /onClick=\{\(\) => go\(isAdmin \? "admin" : "settings", false\)\}/);
-  assert.match(page, /<span>설정<\/span>/);
+  assert.match(page, /label: "대시보드"/);
+  assert.match(page, /label: "환자"/);
+  assert.match(page, /label: "입력"/);
+  assert.match(page, /label: "알림"/);
+  assert.match(page, /label: "관리자", tab: "admin"/);
+  assert.match(page, /label: "설정", tab: "settings"/);
+  assert.match(page, /\.\.\.\(isAdmin \?/);
 });
 
 test("mobile navigation is fixed to the bottom and reserves safe-area space", async () => {
@@ -19,6 +23,7 @@ test("mobile navigation is fixed to the bottom and reserves safe-area space", as
   assert.match(css, /padding:7px 8px calc\(7px \+ env\(safe-area-inset-bottom\)\)/);
   assert.match(css, /\.app \{ padding-bottom:calc\(76px \+ env\(safe-area-inset-bottom\)\)/);
   assert.ok(css.includes(".mobile-bottom-nav { grid-template-columns:repeat(5,minmax(0,1fr)); }"));
+  assert.match(css, /\.mobile-bottom-nav:has\(> button:nth-child\(6\)\)/);
 });
 
 test("mobile top actions put search before AI and keep theme on the right", async () => {

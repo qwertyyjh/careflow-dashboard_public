@@ -2390,17 +2390,42 @@ button, input { font:inherit; } button { cursor:pointer; }
 /* Final responsive pass: compact, stable mobile header and readable narrow layouts. */
 .mobile-bottom-nav { display:none; }
 @media (max-width:760px) {
+  .html-header {
+    display:flex !important;
+    flex-wrap:wrap !important;
+    align-items:center !important;
+    min-height:0 !important;
+    padding:12px 14px 0 !important;
+    gap:0 !important;
+  }
+  .mobile-brand-row {
+    width:auto !important;
+    min-width:0 !important;
+    flex:1 1 auto !important;
+    align-items:center !important;
+  }
+  .mobile-brand-row .brand b { font-size:20px !important; }
+  .mobile-brand-row .brand small { font-size:9px !important; }
   .html-actions {
     display:grid !important;
     grid-template-columns:repeat(3,42px) !important;
     justify-content:end !important;
     width:auto !important;
+    flex:0 0 auto !important;
     gap:8px !important;
   }
   .html-actions .search { display:none !important; }
   .html-actions .mobile-search-toggle { display:grid !important; grid-column:1; grid-row:1; }
   .html-actions .ai-header-button { display:grid !important; grid-column:2; grid-row:1; }
   .html-actions .theme-toggle { display:grid !important; grid-column:3; grid-row:1; }
+  .html-nav {
+    order:3 !important;
+    flex:0 0 100% !important;
+    width:calc(100% + 28px) !important;
+    margin:10px -14px 0 !important;
+    padding:2px 14px 5px !important;
+    border-top:1px solid var(--line);
+  }
   .mobile-bottom-nav {
     position:fixed;
     z-index:70;
@@ -2416,7 +2441,8 @@ button, input { font:inherit; } button { cursor:pointer; }
     box-shadow:0 -8px 22px rgba(16,50,42,.08);
     backdrop-filter:blur(14px);
   }
-  .mobile-bottom-nav:has(> button:nth-child(5)) { grid-template-columns:repeat(5,minmax(0,1fr)); }
+  .mobile-bottom-nav { grid-template-columns:repeat(5,minmax(0,1fr)); }
+  .mobile-bottom-nav:has(> button:nth-child(6)) { grid-template-columns:repeat(6,minmax(0,1fr)); }
   .mobile-bottom-nav button {
     display:flex;
     min-width:0;
