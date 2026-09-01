@@ -2462,6 +2462,47 @@ button, input { font:inherit; } button { cursor:pointer; }
   .mobile-bottom-nav-icon { display:grid; place-items:center; min-height:20px; font-size:17px; }
   .app { padding-bottom:calc(76px + env(safe-area-inset-bottom)); }
 }
+
+/* Mobile reference header: one compact row for brand/status/search/AI/theme, then tabs. */
+@media (max-width:760px) {
+  .html-header {
+    display:flex !important;
+    flex-wrap:wrap !important;
+    align-items:center !important;
+    min-height:0 !important;
+    padding:12px 14px 0 !important;
+    gap:0 !important;
+  }
+  .mobile-brand-row {
+    width:auto !important;
+    min-width:0 !important;
+    flex:1 1 auto !important;
+    align-items:center !important;
+  }
+  .mobile-brand-row .brand { min-width:0 !important; }
+  .mobile-brand-row .brand b { font-size:20px !important; }
+  .mobile-brand-row .brand small { font-size:9px !important; }
+  .html-actions {
+    display:grid !important;
+    grid-template-columns:repeat(3,42px) !important;
+    flex:0 0 auto !important;
+    width:auto !important;
+    gap:8px !important;
+  }
+  .html-actions .search { display:none !important; }
+  .html-actions > .circle-btn:not(.mobile-search-toggle):not(.ai-header-button):not(.theme-toggle) { display:none !important; }
+  .html-actions .mobile-search-toggle { display:grid !important; grid-column:1; grid-row:1; }
+  .html-actions .ai-header-button { display:grid !important; grid-column:2; grid-row:1; background:var(--accent) !important; border-color:var(--accent) !important; color:#fff !important; }
+  .html-actions .theme-toggle { display:grid !important; grid-column:3; grid-row:1; }
+  .html-nav {
+    order:3 !important;
+    flex:0 0 100% !important;
+    width:calc(100% + 28px) !important;
+    margin:10px -14px 0 !important;
+    padding:2px 14px 5px !important;
+    border-top:1px solid var(--line) !important;
+  }
+}
 .overview-cards + .panel .zone-card {
   position:relative;
   height:auto;

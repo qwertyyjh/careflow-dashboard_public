@@ -28,7 +28,9 @@ test("mobile navigation is fixed to the bottom and reserves safe-area space", as
 
 test("mobile top actions put search before AI and keep theme on the right", async () => {
   const css = await readFile(cssPath, "utf8");
+  assert.match(css, /\.html-actions \.search \{ display:none !important; \}/);
   assert.match(css, /\.html-actions \.mobile-search-toggle \{ display:grid !important; grid-column:1; grid-row:1; \}/);
   assert.match(css, /\.html-actions \.ai-header-button \{ display:grid !important; grid-column:2; grid-row:1; \}/);
   assert.match(css, /\.html-actions \.theme-toggle \{ display:grid !important; grid-column:3; grid-row:1; \}/);
+  assert.match(css, /\.html-header \{[\s\S]*flex-wrap:wrap !important/);
 });
