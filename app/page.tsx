@@ -2531,7 +2531,11 @@ function AdminWorkspace({ userId }: { userId: string }) {
       message?: string;
     }>("admin-account-management", { body: { action: "list" } });
     if (error || !data?.ok) {
-      setAccountMessage(`계정 현황 조회 실패: ${data?.message ?? error?.message ?? "권한을 확인해 주세요."}`);
+      const rawMessage = data?.message ?? error?.message ?? "";
+      const message = /edge function returned a non-2xx status code/i.test(rawMessage)
+        ? "관리자 인증 세션이 만료되었거나 관리자 권한이 확인되지 않았습니다. 다시 로그인해 주세요."
+        : rawMessage || "관리자 권한을 확인해 주세요.";
+      setAccountMessage(`계정 현황 조회 실패: ${message}`);
       return;
     }
     setAccounts(data.accounts ?? []);
