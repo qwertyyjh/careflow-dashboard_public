@@ -283,6 +283,206 @@ button, input { font:inherit; } button { cursor:pointer; }
   }
 }
 
+/* Final mobile reference lock: grid prevents the actions from wrapping. */
+@media (max-width:760px) {
+  body .app.app > header.html-header.html-header {
+    display:grid !important;
+    grid-template-columns:minmax(0,1fr) 126px !important;
+    grid-template-rows:42px auto !important;
+    align-items:center !important;
+    width:100% !important;
+    min-width:0 !important;
+    height:auto !important;
+    padding:8px 8px 0 !important;
+    gap:0 !important;
+  }
+  body .app.app > header.html-header.html-header > .mobile-brand-row {
+    grid-column:1 !important;
+    grid-row:1 !important;
+    width:100% !important;
+    min-width:0 !important;
+    gap:6px !important;
+  }
+  body .app.app > header.html-header.html-header > .mobile-brand-row .mobile-menu-button,
+  body .app.app > header.html-header.html-header > .mobile-brand-row .mobile-device-button {
+    width:38px !important; height:38px !important; min-width:38px !important; min-height:38px !important; flex:0 0 38px !important;
+  }
+  body .app.app > header.html-header.html-header > .mobile-brand-row > .brand {
+    width:112px !important; min-width:112px !important; flex:0 1 112px !important; gap:6px !important;
+  }
+  body .app.app > header.html-header.html-header > .mobile-brand-row > .brand .brand-mark { width:36px !important; height:36px !important; flex-basis:36px !important; }
+  body .app.app > header.html-header.html-header > .mobile-brand-row > .brand b { font-size:18px !important; }
+  body .app.app > header.html-header.html-header > .mobile-brand-row > .brand small { font-size:8px !important; white-space:nowrap !important; }
+  body .app.app > header.html-header.html-header > .mobile-brand-row .mobile-menu-button,
+  body .app.app > header.html-header.html-header > .mobile-brand-row .mobile-device-button {
+    width:38px !important;
+    height:38px !important;
+    min-width:38px !important;
+    min-height:38px !important;
+    flex:0 0 38px !important;
+  }
+  body .app.app > header.html-header.html-header > .mobile-brand-row > .brand {
+    width:112px !important;
+    min-width:112px !important;
+    flex:0 1 112px !important;
+    gap:6px !important;
+  }
+  body .app.app > header.html-header.html-header > .mobile-brand-row > .brand .brand-mark {
+    width:36px !important;
+    height:36px !important;
+    flex-basis:36px !important;
+  }
+  body .app.app > header.html-header.html-header > .mobile-brand-row > .brand b { font-size:18px !important; }
+  body .app.app > header.html-header.html-header > .mobile-brand-row > .brand small { font-size:8px !important; white-space:nowrap !important; }
+  body .app.app > header.html-header.html-header > .html-actions {
+    grid-column:2 !important;
+    grid-row:1 !important;
+    display:grid !important;
+    grid-template-columns:repeat(3,38px) !important;
+    grid-template-rows:38px !important;
+    width:126px !important;
+    min-width:126px !important;
+    min-height:38px !important;
+    gap:6px !important;
+    margin:0 !important;
+    padding:0 !important;
+  }
+  body .app.app > header.html-header.html-header > .html-actions .mobile-search-toggle,
+  body .app.app > header.html-header.html-header > .html-actions .ai-header-button,
+  body .app.app > header.html-header.html-header > .html-actions .theme-toggle {
+    display:grid !important;
+    width:38px !important;
+    height:38px !important;
+    min-width:38px !important;
+    min-height:38px !important;
+    margin:0 !important;
+  }
+  body .app.app > header.html-header.html-header > .html-actions .mobile-search-toggle { grid-column:1 !important; }
+  body .app.app > header.html-header.html-header > .html-actions .ai-header-button { grid-column:2 !important; }
+  body .app.app > header.html-header.html-header > .html-actions .theme-toggle { grid-column:3 !important; }
+  body .app.app > header.html-header.html-header > .html-nav {
+    grid-column:1 / -1 !important;
+    grid-row:2 !important;
+    display:flex !important;
+    width:calc(100% + 16px) !important;
+    margin:8px -8px 0 !important;
+    padding:7px 8px 6px !important;
+    gap:0 !important;
+    justify-content:space-between !important;
+    overflow:hidden !important;
+  }
+  body .app.app > header.html-header.html-header > .html-nav button {
+    flex:1 1 0 !important;
+    min-width:0 !important;
+    padding:0 2px 5px !important;
+    text-align:center !important;
+    font-size:11px !important;
+    white-space:nowrap !important;
+  }
+}
+
+/* Mobile reference lock: the six controls must share one header row. */
+@media (max-width:760px) {
+  body .app.app > header.html-header.html-header {
+    display:grid !important;
+    grid-template-columns:minmax(0,1fr) auto !important;
+    grid-template-rows:42px auto !important;
+    align-items:center !important;
+    width:100% !important;
+    min-width:0 !important;
+    min-height:0 !important;
+    height:auto !important;
+    padding:8px 8px 0 !important;
+    gap:0 !important;
+    overflow:visible !important;
+  }
+  body .app.app > header.html-header.html-header > .mobile-brand-row {
+    grid-column:1 !important;
+    grid-row:1 !important;
+    display:flex !important;
+    align-items:center !important;
+    justify-content:flex-start !important;
+    width:100% !important;
+    min-width:0 !important;
+    gap:6px !important;
+  }
+  body .app.app > header.html-header.html-header > .mobile-brand-row .mobile-menu-button,
+  body .app.app > header.html-header.html-header > .mobile-brand-row .mobile-device-button {
+    width:38px !important;
+    height:38px !important;
+    min-width:38px !important;
+    min-height:38px !important;
+    flex:0 0 38px !important;
+  }
+  body .app.app > header.html-header.html-header > .mobile-brand-row > .brand {
+    width:112px !important;
+    min-width:112px !important;
+    flex:0 1 112px !important;
+    gap:6px !important;
+  }
+  body .app.app > header.html-header.html-header > .mobile-brand-row > .brand .brand-mark {
+    width:36px !important;
+    height:36px !important;
+    flex-basis:36px !important;
+  }
+  body .app.app > header.html-header.html-header > .mobile-brand-row > .brand b {
+    font-size:18px !important;
+    letter-spacing:-.07em !important;
+  }
+  body .app.app > header.html-header.html-header > .mobile-brand-row > .brand small {
+    font-size:8px !important;
+    white-space:nowrap !important;
+  }
+  body .app.app > header.html-header.html-header > .html-actions {
+    grid-column:2 !important;
+    grid-row:1 !important;
+    display:grid !important;
+    grid-template-columns:repeat(3,38px) !important;
+    grid-template-rows:38px !important;
+    align-items:center !important;
+    width:126px !important;
+    min-width:126px !important;
+    min-height:38px !important;
+    gap:6px !important;
+    margin:0 !important;
+    padding:0 !important;
+  }
+  body .app.app > header.html-header.html-header > .html-actions .mobile-search-toggle,
+  body .app.app > header.html-header.html-header > .html-actions .ai-header-button,
+  body .app.app > header.html-header.html-header > .html-actions .theme-toggle {
+    display:grid !important;
+    width:38px !important;
+    height:38px !important;
+    min-width:38px !important;
+    min-height:38px !important;
+    margin:0 !important;
+  }
+  body .app.app > header.html-header.html-header > .html-actions .mobile-search-toggle { grid-column:1 !important; }
+  body .app.app > header.html-header.html-header > .html-actions .ai-header-button { grid-column:2 !important; }
+  body .app.app > header.html-header.html-header > .html-actions .theme-toggle { grid-column:3 !important; }
+  body .app.app > header.html-header.html-header > .html-nav {
+    grid-column:1 / -1 !important;
+    grid-row:2 !important;
+    display:flex !important;
+    width:calc(100% + 16px) !important;
+    min-width:0 !important;
+    margin:8px -8px 0 !important;
+    padding:7px 8px 6px !important;
+    gap:0 !important;
+    justify-content:space-between !important;
+    overflow:hidden !important;
+    border-top:1px solid var(--line) !important;
+  }
+  body .app.app > header.html-header.html-header > .html-nav button {
+    flex:1 1 0 !important;
+    min-width:0 !important;
+    padding:0 2px 5px !important;
+    text-align:center !important;
+    font-size:11px !important;
+    white-space:nowrap !important;
+  }
+}
+
 /* Keep the mobile header compact even when the menu state has stale focus/state classes. */
 /* Desktop drawer: retain the full-width page header and open only below it. */
 @media (min-width:761px) {
@@ -5352,45 +5552,70 @@ button, input { font:inherit; } button { cursor:pointer; }
 @media (max-width:760px) {
   /* Keep this selector stronger than the legacy `.menu-open` rules above. */
   body .app.app > header.html-header.html-header {
-    display:flex !important;
-    flex-direction:row !important;
-    flex-wrap:wrap !important;
+    display:grid !important;
+    grid-template-columns:minmax(0,1fr) 126px !important;
+    grid-template-rows:42px auto !important;
     align-items:center !important;
+    width:100% !important;
+    min-width:0 !important;
     min-height:0 !important;
-    padding:12px 14px 0 !important;
+    height:auto !important;
+    padding:8px 8px 0 !important;
     gap:0 !important;
   }
+  body .app.app > header.html-header.html-header > .mobile-brand-row .mobile-menu-button,
+  body .app.app > header.html-header.html-header > .mobile-brand-row .mobile-device-button {
+    width:38px !important; height:38px !important; min-width:38px !important; min-height:38px !important; flex:0 0 38px !important;
+  }
+  body .app.app > header.html-header.html-header > .mobile-brand-row > .brand {
+    width:112px !important; min-width:112px !important; flex:0 1 112px !important; gap:6px !important;
+  }
+  body .app.app > header.html-header.html-header > .mobile-brand-row > .brand .brand-mark { width:36px !important; height:36px !important; flex-basis:36px !important; }
+  body .app.app > header.html-header.html-header > .mobile-brand-row > .brand b { font-size:18px !important; }
+  body .app.app > header.html-header.html-header > .mobile-brand-row > .brand small { font-size:8px !important; white-space:nowrap !important; }
   body .app.app > header.html-header.html-header > .mobile-brand-row {
+    grid-column:1 !important;
+    grid-row:1 !important;
     display:flex !important;
     align-items:center !important;
-    width:auto !important;
+    width:100% !important;
     min-width:0 !important;
-    flex:1 1 auto !important;
+    gap:6px !important;
   }
   body .app.app > header.html-header.html-header > .mobile-brand-row .brand { min-width:0 !important; }
   body .app.app > header.html-header.html-header > .mobile-brand-row .brand b { font-size:20px !important; }
   body .app.app > header.html-header.html-header > .mobile-brand-row .brand small { font-size:9px !important; }
   body .app.app > header.html-header.html-header > .html-actions {
+    grid-column:2 !important;
+    grid-row:1 !important;
     display:grid !important;
-    grid-template-columns:repeat(3,42px) !important;
-    flex:0 0 auto !important;
-    width:auto !important;
-    min-height:42px !important;
-    gap:8px !important;
+    grid-template-columns:repeat(3,38px) !important;
+    grid-template-rows:38px !important;
+    width:126px !important;
+    min-width:126px !important;
+    min-height:38px !important;
+    gap:6px !important;
+    margin:0 !important;
+    padding:0 !important;
   }
   body .app.app > header.html-header.html-header > .html-actions .search { display:none !important; }
   body .app.app > header.html-header.html-header > .html-actions > .circle-btn:not(.mobile-search-toggle):not(.ai-header-button):not(.theme-toggle) { display:none !important; }
   body .app.app > header.html-header.html-header > .html-actions > .auth-user-chip,
   body .app.app > header.html-header.html-header > .html-actions > .auth-logout-button { display:none !important; }
-  body .app.app > header.html-header.html-header > .html-actions .mobile-search-toggle { display:grid !important; grid-column:1; grid-row:1; }
-  body .app.app > header.html-header.html-header > .html-actions .ai-header-button { display:grid !important; grid-column:2; grid-row:1; background:var(--accent) !important; border-color:var(--accent) !important; color:#fff !important; }
-  body .app.app > header.html-header.html-header > .html-actions .theme-toggle { display:grid !important; grid-column:3; grid-row:1; }
+  body .app.app > header.html-header.html-header > .html-actions .mobile-search-toggle { display:grid !important; grid-column:1 !important; grid-row:1 !important; width:38px !important; height:38px !important; }
+  body .app.app > header.html-header.html-header > .html-actions .ai-header-button { display:grid !important; grid-column:2 !important; grid-row:1 !important; width:38px !important; height:38px !important; background:var(--accent) !important; border-color:var(--accent) !important; color:#fff !important; }
+  body .app.app > header.html-header.html-header > .html-actions .theme-toggle { display:grid !important; grid-column:3 !important; grid-row:1 !important; width:38px !important; height:38px !important; }
   body .app.app > header.html-header.html-header > .html-nav {
-    order:3 !important;
-    flex:0 0 100% !important;
-    width:calc(100% + 28px) !important;
-    margin:10px -14px 0 !important;
-    padding:2px 14px 5px !important;
+    grid-column:1 / -1 !important;
+    grid-row:2 !important;
+    display:flex !important;
+    width:calc(100% + 16px) !important;
+    margin:8px -8px 0 !important;
+    padding:7px 8px 6px !important;
+    gap:0 !important;
+    justify-content:space-between !important;
+    overflow:hidden !important;
     border-top:1px solid var(--line) !important;
   }
+  body .app.app > header.html-header.html-header > .html-nav button { flex:1 1 0 !important; min-width:0 !important; padding:0 2px 5px !important; text-align:center !important; font-size:11px !important; white-space:nowrap !important; }
 }

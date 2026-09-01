@@ -34,4 +34,7 @@ test("mobile top actions put search before AI and keep theme on the right", asyn
   assert.match(css, /\.html-actions \.theme-toggle \{ display:grid !important; grid-column:3; grid-row:1; \}/);
   assert.match(css, /\.html-header \{[\s\S]*flex-wrap:wrap !important/);
   assert.match(css, /body \.app\.app > header\.html-header\.html-header > \.html-actions \.search \{ display:none !important; \}/);
+  assert.match(css, /grid-template-columns:minmax\(0,1fr\) auto !important/);
+  assert.match(css, /grid-template-columns:repeat\(3,38px\) !important/);
+  assert.match(css, /grid-column:1 \/ -1 !important/);
 });
