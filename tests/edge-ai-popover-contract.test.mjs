@@ -21,3 +21,14 @@ test("final responsive CSS anchors the Edge AI card to its trigger instead of th
   assert.match(css, /header\.html-header\.html-header\s+\.device-popover\s*\{[^}]*max-width:\s*calc\(100vw\s*-\s*28px\)\s*!important/);
   assert.match(css, /@media\s*\(max-width:\s*760px\)[\s\S]*header\.html-header\.html-header\s+\.device-popover\s*\{[^}]*top:\s*calc\(100%\s*\+\s*58px\)\s*!important/);
 });
+
+test("mobile controls retain circular geometry and centered logout glyph", async () => {
+  const css = await readFile(cssPath, "utf8");
+  assert.match(css, /sidebar-control-actions\s+\.auth-logout-button\s*\{[^}]*position:\s*relative\s*!important/);
+  assert.match(css, /auth-logout-button\s+\.logout-glyph\s*\{[^}]*inset:\s*0\s*!important/);
+  assert.match(css, /auth-logout-button\s+\.logout-glyph\s*\{[^}]*transform:\s*none\s*!important/);
+  assert.match(css, /device-popover\s+\.popover-close\s*\{[^}]*inline-size:\s*28px\s*!important/);
+  assert.match(css, /device-popover\s+\.popover-close\s*\{[^}]*block-size:\s*28px\s*!important/);
+  assert.match(css, /device-popover\s+\.popover-close\s*\{[^}]*border-radius:\s*50%\s*!important/);
+  assert.match(css, /device-popover\s+\.popover-close\s*\{[^}]*aspect-ratio:\s*1\s*\/\s*1\s*!important/);
+});

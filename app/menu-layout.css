@@ -731,3 +731,54 @@ body .app.app.menu-open.menu-open .html-sidebar > .sidebar-footer p {
   word-break: keep-all !important;
   text-wrap: pretty;
 }
+
+/* Mobile control geometry contract.  These selectors are deliberately kept at
+ * the end of the final layout layer so legacy dashboard rules cannot stretch
+ * the close button or offset the logout glyph outside its circular control. */
+body .app.app .sidebar-control-actions .auth-logout-button {
+  position: relative !important;
+  display: grid !important;
+  place-items: center !important;
+  padding: 0 !important;
+  line-height: 1 !important;
+}
+
+body .app.app .sidebar-control-actions .auth-logout-button .logout-glyph {
+  position: absolute !important;
+  inset: 0 !important;
+  display: grid !important;
+  place-items: center !important;
+  width: auto !important;
+  height: auto !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  line-height: 1 !important;
+  text-indent: 0 !important;
+  transform: none !important;
+}
+
+body .app.app > header.html-header.html-header .device-popover .popover-close {
+  position: absolute !important;
+  top: 12px !important;
+  left: 12px !important;
+  display: grid !important;
+  place-items: center !important;
+  box-sizing: border-box !important;
+  inline-size: 28px !important;
+  block-size: 28px !important;
+  min-inline-size: 28px !important;
+  min-block-size: 28px !important;
+  max-inline-size: 28px !important;
+  max-block-size: 28px !important;
+  flex: 0 0 28px !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  border: 1px solid var(--line) !important;
+  border-radius: 50% !important;
+  background: var(--soft) !important;
+  color: var(--accent) !important;
+  font-size: 18px !important;
+  font-weight: 700 !important;
+  line-height: 1 !important;
+  aspect-ratio: 1 / 1 !important;
+}
