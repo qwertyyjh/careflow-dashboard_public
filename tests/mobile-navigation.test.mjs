@@ -80,3 +80,10 @@ test("mobile search replaces the tab and mode rows instead of covering the contr
   assert.match(menuCss, /search\.mobile-search-open\s*\{[^}]*top:\s*66px\s*!important/);
   assert.match(menuCss, /search\.mobile-search-open\s*\{[^}]*height:\s*44px\s*!important/);
 });
+
+test("mobile drawer cannot leave the desktop navigation as a viewport-wide green bar", async () => {
+  const menuCss = await readFile(menuCssPath, "utf8");
+  assert.match(menuCss, /header\.html-header\s*>\s*\.html-nav,[\s\S]*display:\s*none\s*!important/);
+  assert.match(menuCss, /header\.html-header\s*>\s*\.html-nav,[\s\S]*width:\s*0\s*!important/);
+  assert.match(menuCss, /header\.html-header\s*>\s*\.html-nav,[\s\S]*border:\s*0\s*!important/);
+});

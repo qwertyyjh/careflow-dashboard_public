@@ -457,6 +457,24 @@ body .app.app > header.html-header.html-header .device-popover .popover-close {
  * so these are the final guards against historic fixed or viewport-wide
  * sidebar children reappearing beside the 230px drawer. */
 @media (max-width: 1100px) {
+  /* The desktop top navigation was still fixed behind the drawer on mobile,
+   * leaving a viewport-wide green strip and a short line beside Edge AI. */
+  body .app.app > header.html-header > .html-nav,
+  body .app.app.menu-open > header.html-header > .html-nav {
+    position: static !important;
+    display: none !important;
+    inset: auto !important;
+    width: 0 !important;
+    height: 0 !important;
+    min-width: 0 !important;
+    min-height: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow: hidden !important;
+    border: 0 !important;
+    pointer-events: none !important;
+  }
+
   body .app.app.menu-open .html-sidebar.mobile-open {
     top: 58px !important;
     left: 0 !important;
