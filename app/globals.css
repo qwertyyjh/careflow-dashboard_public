@@ -2388,6 +2388,39 @@ button, input { font:inherit; } button { cursor:pointer; }
 }
 
 /* Final responsive pass: compact, stable mobile header and readable narrow layouts. */
+.overview-cards + .panel .zone-card {
+  position:relative;
+  height:auto;
+  min-height:0;
+  aspect-ratio:2.8 / 1;
+  padding:12px;
+  align-items:center;
+}
+.overview-cards + .panel .zone-card b {
+  display:block;
+  min-width:0;
+  overflow:hidden;
+  white-space:nowrap;
+  text-overflow:ellipsis;
+  font-size:clamp(10px, .82vw, 12px);
+}
+.overview-cards + .panel .zone-card .zone-card-detail {
+  padding-right:0;
+  font-size:clamp(8px, .62vw, 9px);
+}
+.overview-cards + .panel .zone-card > .state {
+  position:absolute;
+  right:10px;
+  bottom:10px;
+  margin:0;
+}
+@media (max-width:760px) {
+  .overview-cards + .panel .zone-card {
+    aspect-ratio:2.8 / 1;
+    min-height:88px;
+  }
+  .overview-cards + .panel .zone-card > .state { right:10px; bottom:10px; }
+}
 @media (max-width:760px) {
   .html-header { display:grid; grid-template-columns:1fr; gap:10px; padding:calc(10px + env(safe-area-inset-top)) 14px 8px; }
   .mobile-brand-row { min-height:42px; align-items:center; gap:9px; }

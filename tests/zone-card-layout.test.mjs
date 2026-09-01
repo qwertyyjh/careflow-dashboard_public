@@ -16,3 +16,10 @@ test("room status detail lines can wrap inside narrow cards", async () => {
   assert.match(css, /\.zone-card \.zone-card-detail\s*\{[\s\S]*white-space:normal/);
   assert.match(css, /\.zone-card \.zone-card-detail > span \{ display:block; \}/);
 });
+
+test("room cards keep the wide reference proportion and room names on one line", async () => {
+  const css = await readFile(cssPath, "utf8");
+  assert.match(css, /\.overview-cards \+ \.panel \.zone-card\s*\{[\s\S]*aspect-ratio:2\.8 \/ 1/);
+  assert.match(css, /\.overview-cards \+ \.panel \.zone-card b\s*\{[\s\S]*white-space:nowrap/);
+  assert.match(css, /\.overview-cards \+ \.panel \.zone-card > \.state\s*\{[\s\S]*position:absolute/);
+});
