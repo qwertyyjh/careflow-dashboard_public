@@ -1960,8 +1960,8 @@ function DashboardPage({
             aria-expanded={aiOpen}
             aria-controls="sample-cloud-ai"
             aria-label={aiOpen ? "SAMPLE AI 창 닫기" : "SAMPLE AI 열기"}
-            title={aiOpen ? "AI 기능 닫기" : "AI 기능 열기"}
-            data-tooltip={aiOpen ? "AI 기능 닫기" : "AI 기능 열기"}
+            title={aiOpen ? "SAMPLE AI 보조 패널 닫기" : "SAMPLE AI 보조 패널 열기"}
+            data-tooltip={aiOpen ? "SAMPLE AI 보조 패널 닫기" : "SAMPLE AI 보조 패널 열기"}
           >
             <span>AI</span>
           </button>
@@ -1969,8 +1969,8 @@ function DashboardPage({
             className="circle-btn"
             onClick={() => go("input")}
             aria-label="SAMPLE 데이터 입력"
-            title="데이터 입력"
-            data-tooltip="데이터 입력"
+            title="SAMPLE 환자·간호 데이터 입력"
+            data-tooltip="SAMPLE 환자·간호 데이터 입력"
           >
             <I n="plus" />
           </button>
@@ -1978,8 +1978,8 @@ function DashboardPage({
             className="circle-btn bell-button"
             onClick={() => go("alarms")}
             aria-label="SAMPLE 데이터 표"
-            title="데이터 표"
-            data-tooltip="데이터 표"
+            title="SAMPLE 알림·데이터 표 보기"
+            data-tooltip="SAMPLE 알림·데이터 표 보기"
           >
             <I n="table" />
             {activeAlarms.length > 0 && <i className="bell-dot" />}
@@ -2005,8 +2005,8 @@ function DashboardPage({
             className="circle-btn theme-toggle"
             onClick={() => setDark(!dark)}
             aria-label="테마 전환"
-            title={dark ? "라이트 모드 전환" : "다크 모드 전환"}
-            data-tooltip={dark ? "라이트 모드 전환" : "다크 모드 전환"}
+            title={dark ? "라이트 테마로 전환" : "다크 테마로 전환"}
+            data-tooltip={dark ? "라이트 테마로 전환" : "다크 테마로 전환"}
           >
             <I n={dark ? "sun" : "moon"} />
           </button>
@@ -2078,8 +2078,8 @@ function DashboardPage({
               aria-expanded={aiOpen}
               aria-controls="sample-cloud-ai"
               aria-label={aiOpen ? "SAMPLE AI 창 닫기" : "SAMPLE AI 열기"}
-              title={aiOpen ? "AI 기능 닫기" : "AI 기능 열기"}
-              data-tooltip={aiOpen ? "AI 기능 닫기" : "AI 기능 열기"}
+              title={aiOpen ? "SAMPLE AI 보조 패널 닫기" : "SAMPLE AI 보조 패널 열기"}
+              data-tooltip={aiOpen ? "SAMPLE AI 보조 패널 닫기" : "SAMPLE AI 보조 패널 열기"}
             >
               <span>AI</span>
             </button>
@@ -2087,8 +2087,8 @@ function DashboardPage({
               className="circle-btn"
               onClick={() => go("input")}
               aria-label="SAMPLE 데이터 입력"
-              title="데이터 입력"
-              data-tooltip="데이터 입력"
+              title="SAMPLE 환자·간호 데이터 입력"
+              data-tooltip="SAMPLE 환자·간호 데이터 입력"
             >
               <I n="plus" />
             </button>
@@ -2096,8 +2096,8 @@ function DashboardPage({
               className="circle-btn bell-button"
               onClick={() => go("alarms")}
               aria-label="SAMPLE 데이터 표"
-              title="데이터 표"
-              data-tooltip="데이터 표"
+              title="SAMPLE 알림·데이터 표 보기"
+              data-tooltip="SAMPLE 알림·데이터 표 보기"
             >
               <I n="table" />
               {activeAlarms.length > 0 && <i className="bell-dot" />}
@@ -2124,8 +2124,8 @@ function DashboardPage({
               className="circle-btn theme-toggle"
               onClick={() => setDark(!dark)}
               aria-label="테마 전환"
-              title={dark ? "라이트 모드 전환" : "다크 모드 전환"}
-              data-tooltip={dark ? "라이트 모드 전환" : "다크 모드 전환"}
+              title={dark ? "라이트 테마로 전환" : "다크 테마로 전환"}
+              data-tooltip={dark ? "라이트 테마로 전환" : "다크 테마로 전환"}
             >
               <I n={dark ? "sun" : "moon"} />
             </button>
