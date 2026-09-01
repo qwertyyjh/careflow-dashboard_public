@@ -76,7 +76,7 @@ test("late-loaded menu stylesheet cannot restore the retired two-row mobile head
 test("mobile search replaces the tab and mode rows instead of covering the control row", async () => {
   const menuCss = await readFile(menuCssPath, "utf8");
   assert.match(menuCss, /header\.html-header\.mobile-search-open[\s\S]*height:\s*136px\s*!important/);
-  assert.match(menuCss, /mobile-search-open\s*>\s*\.mobile-reference-nav,[\s\S]*display:\s*none\s*!important/);
+  assert.match(menuCss, /mobile-search-open(?:\.mobile-search-open)?\s*>\s*\.mobile-reference-nav,[\s\S]*display:\s*none\s*!important/);
   assert.match(menuCss, /search\.mobile-search-open\s*\{[^}]*top:\s*66px\s*!important/);
   assert.match(menuCss, /search\.mobile-search-open\s*\{[^}]*height:\s*44px\s*!important/);
 });
