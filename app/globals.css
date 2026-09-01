@@ -3687,3 +3687,217 @@ button, input { font:inherit; } button { cursor:pointer; }
   top:50%;
   transform:translateY(-50%);
 }
+
+/* Mobile visual contract v2: one control row, clean drawer, stacked bottom tabs. */
+@media (max-width:1100px) {
+  body .app.app > header.html-header,
+  body .app.app.menu-open > header.html-header {
+    position:sticky !important;
+    top:0 !important;
+    z-index:120 !important;
+    display:flex !important;
+    flex-wrap:wrap !important;
+    align-content:flex-start !important;
+    align-items:center !important;
+    width:100% !important;
+    height:136px !important;
+    min-height:136px !important;
+    padding:8px 8px 0 !important;
+    gap:0 !important;
+    background:var(--panel) !important;
+    border-bottom:1px solid var(--line) !important;
+  }
+  body .app.app > header.html-header > .mobile-brand-row {
+    display:contents !important;
+  }
+  body .app.app > header.html-header > .mobile-brand-row > .mobile-menu-button {
+    display:grid !important;
+    flex:0 0 38px !important;
+    width:38px !important;
+    height:38px !important;
+    min-width:38px !important;
+    min-height:38px !important;
+    margin-right:6px !important;
+  }
+  body .app.app > header.html-header > .mobile-brand-row > .brand {
+    display:flex !important;
+    flex:1 1 auto !important;
+    width:auto !important;
+    min-width:0 !important;
+    max-width:none !important;
+    gap:6px !important;
+    margin-right:6px !important;
+  }
+  body .app.app > header.html-header > .mobile-brand-row > .brand .brand-mark {
+    flex:0 0 36px !important;
+    width:36px !important;
+    height:36px !important;
+  }
+  body .app.app > header.html-header > .mobile-brand-row > .brand b {
+    font-size:20px !important;
+    line-height:1 !important;
+    white-space:nowrap !important;
+  }
+  body .app.app > header.html-header > .mobile-brand-row > .brand small {
+    font-size:9px !important;
+    line-height:1.15 !important;
+    white-space:nowrap !important;
+  }
+  body .app.app > header.html-header > .mobile-brand-row > .device-wrap {
+    display:grid !important;
+    flex:0 0 38px !important;
+    width:38px !important;
+    height:38px !important;
+    margin-right:6px !important;
+  }
+  body .app.app > header.html-header > .mobile-brand-row > .device-wrap > .mobile-device-button {
+    display:grid !important;
+    width:38px !important;
+    height:38px !important;
+    min-width:38px !important;
+    min-height:38px !important;
+  }
+  body .app.app > header.html-header > .html-actions {
+    display:contents !important;
+  }
+  body .app.app > header.html-header > .html-actions > .search,
+  body .app.app > header.html-header > .html-actions > .circle-btn:not(.mobile-search-toggle):not(.ai-header-button):not(.theme-toggle),
+  body .app.app > header.html-header > .html-actions > .auth-user-chip,
+  body .app.app > header.html-header > .html-actions > .auth-logout-button {
+    display:none !important;
+  }
+  body .app.app > header.html-header > .html-actions > .mobile-search-toggle,
+  body .app.app > header.html-header > .html-actions > .ai-header-button,
+  body .app.app > header.html-header > .html-actions > .theme-toggle {
+    display:grid !important;
+    flex:0 0 38px !important;
+    width:38px !important;
+    height:38px !important;
+    min-width:38px !important;
+    min-height:38px !important;
+    margin-right:6px !important;
+  }
+  body .app.app > header.html-header > .html-actions > .theme-toggle { margin-right:0 !important; }
+  body .app.app > header.html-header > .html-actions > .ai-header-button {
+    background:var(--accent) !important;
+    border-color:var(--accent) !important;
+    color:#fff !important;
+  }
+  body .app.app > header.html-header > .html-nav { display:none !important; }
+  body .app.app > header.html-header > .mobile-reference-nav {
+    display:flex !important;
+    flex:0 0 calc(100% + 16px) !important;
+    align-items:center !important;
+    justify-content:space-between !important;
+    width:calc(100% + 16px) !important;
+    height:42px !important;
+    margin:8px -8px 0 !important;
+    padding:0 8px !important;
+    border-top:1px solid var(--line) !important;
+    border-bottom:1px solid var(--line) !important;
+    background:var(--panel) !important;
+  }
+  body .app.app > header.html-header > .mobile-reference-nav button {
+    flex:1 1 0 !important;
+    min-width:0 !important;
+    height:41px !important;
+    padding:0 2px !important;
+    border:0 !important;
+    border-bottom:2px solid transparent !important;
+    background:transparent !important;
+    color:var(--muted) !important;
+    font-size:11px !important;
+    white-space:nowrap !important;
+  }
+  body .app.app > header.html-header > .mobile-reference-nav button.active {
+    color:var(--accent) !important;
+    border-bottom-color:var(--accent) !important;
+    font-weight:800 !important;
+  }
+  body .app.app > header.html-header > .mobile-mode-banner {
+    display:flex !important;
+    flex:0 0 calc(100% + 16px) !important;
+    align-items:center !important;
+    width:calc(100% + 16px) !important;
+    height:36px !important;
+    margin:0 -8px !important;
+    padding:0 22px !important;
+    background:#dff5eb !important;
+    color:var(--accent) !important;
+    font-size:11px !important;
+    font-weight:800 !important;
+  }
+  body .app.app > header.html-header > .mobile-mode-banner span { margin-right:6px !important; }
+
+  body .app.app .mobile-bottom-nav {
+    display:grid !important;
+    align-items:stretch !important;
+  }
+  body .app.app .mobile-bottom-nav > button {
+    display:flex !important;
+    flex-direction:column !important;
+    align-items:center !important;
+    justify-content:center !important;
+    gap:3px !important;
+    min-width:0 !important;
+    min-height:60px !important;
+    padding:2px 1px !important;
+    line-height:1.1 !important;
+    white-space:nowrap !important;
+  }
+  body .app.app .mobile-bottom-nav > button > .mobile-bottom-nav-icon {
+    display:grid !important;
+    place-items:center !important;
+    width:22px !important;
+    height:22px !important;
+    line-height:1 !important;
+  }
+  body .app.app .mobile-bottom-nav > button > .mobile-bottom-nav-icon svg {
+    display:block !important;
+    width:20px !important;
+    height:20px !important;
+  }
+
+  /* The drawer starts under the compact control row; it must never paint a second green masthead. */
+  body .app.app.menu-open .html-sidebar.mobile-open {
+    top:58px !important;
+    width:230px !important;
+    min-width:230px !important;
+    max-width:230px !important;
+    height:calc(100dvh - 58px) !important;
+    background:#123f30 !important;
+  }
+  body .app.app.menu-open > header.html-header > .mobile-reference-nav,
+  body .app.app.menu-open > header.html-header > .mobile-mode-banner { position:relative !important; z-index:1 !important; }
+  body .app.app.menu-open .html-sidebar.mobile-open > .sidebar-brand-row { display:none !important; }
+}
+
+@media (max-width:1100px) {
+  body .app.app > header.html-header:has(.search.mobile-search-open) {
+    height:178px !important;
+    min-height:178px !important;
+  }
+  body .app.app > header.html-header:has(.search.mobile-search-open) > .html-actions > .search.mobile-search-open {
+    position:absolute !important;
+    top:144px !important;
+    left:8px !important;
+    right:8px !important;
+    z-index:125 !important;
+    display:flex !important;
+    width:auto !important;
+    height:36px !important;
+    margin:0 !important;
+    padding:0 10px !important;
+    border:1px solid var(--line) !important;
+    border-radius:11px !important;
+    background:var(--panel) !important;
+    box-shadow:0 6px 18px rgba(16,50,42,.12) !important;
+  }
+  body .app.app > header.html-header:has(.search.mobile-search-open) > .html-actions > .search.mobile-search-open input {
+    display:block !important;
+    width:100% !important;
+    min-width:0 !important;
+    height:34px !important;
+    font-size:12px !important;
+  }
+}

@@ -50,3 +50,17 @@ test("mobile reference header exposes six tabs and the mode banner", async () =>
   assert.match(css, /\.mobile-reference-nav, \.mobile-mode-banner \{ display:none; \}/);
   assert.match(css, /\.mobile-reference-nav \{ grid-column:1 \/ -1 !important; grid-row:2 !important;/);
 });
+
+test("mobile header keeps all controls in one row and uses a clean drawer", async () => {
+  const css = await readFile(cssPath, "utf8");
+  assert.match(css, /\.mobile-brand-row \{\s*display:contents !important;/);
+  assert.match(css, /\.html-actions \{\s*display:contents !important;/);
+  assert.match(css, /\.app\.app\.menu-open > header\.html-header \{[\s\S]*background:var\(--panel\) !important/);
+  assert.match(css, /\.app\.app\.menu-open \.html-sidebar\.mobile-open \{[\s\S]*top:58px !important/);
+});
+
+test("mobile bottom navigation stacks icon above label", async () => {
+  const css = await readFile(cssPath, "utf8");
+  assert.match(css, /\.mobile-bottom-nav > button \{[\s\S]*flex-direction:column !important/);
+  assert.match(css, /\.mobile-bottom-nav-icon \{[\s\S]*place-items:center !important/);
+});
