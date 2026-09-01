@@ -1,6 +1,6 @@
 # CareFlow Dashboard 2 — GitHub 협업용 독립 목업
 
-이 저장소는 [CareFlow Dashboard 2 원본 Sites](https://careflow-dashboard2.abraham0925.chatgpt.site)의 화면과 상호작용을 팀 협업용으로 복제한 **SAMPLE/MOCKUP 개발본**입니다. 현재 복제본에는 최신 사이드바·환자 카드 개선을 반영했습니다. 변경 이력은 [CareFlow_Dashboard2_버전별_수정_개선_이력.md](CareFlow_Dashboard2_버전별_수정_개선_이력.md)에서 확인할 수 있습니다.
+이 저장소는 [CareFlow Dashboard 2 원본 Sites](https://careflow-dashboard2.abraham0925.chatgpt.site)의 화면과 상호작용을 팀 협업용으로 복제한 **SAMPLE/MOCKUP 개발본**입니다. 현재 복제본에는 최신 사이드바·환자 카드 개선을 반영했습니다. 현재 정확한 기준은 [v110.2 · Build 002](VERSION.md)이며, 변경 이력은 [CareFlow_Dashboard2_버전별_수정_개선_이력.md](CareFlow_Dashboard2_버전별_수정_개선_이력.md)와 [릴리스 이력](releases/)에서 확인할 수 있습니다.
 
 ## DB·인증 분리 원칙
 
