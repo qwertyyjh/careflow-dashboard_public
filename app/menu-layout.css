@@ -457,6 +457,30 @@ body .app.app > header.html-header.html-header .device-popover .popover-close {
  * so these are the final guards against historic fixed or viewport-wide
  * sidebar children reappearing beside the 230px drawer. */
 @media (max-width: 1100px) {
+  /* Compact mobile header contract: the brand keeps its 7px breathing room
+   * above and below, while tabs and the SAMPLE/MOCKUP banner no longer carry
+   * the two grey divider lines from the retired layout. */
+  body .app.app > header.html-header,
+  body .app.app.menu-open > header.html-header {
+    height: 126px !important;
+    min-height: 126px !important;
+  }
+
+  body .app.app > header.html-header > .mobile-reference-nav {
+    height: 36px !important;
+    margin-top: 7px !important;
+    border-top: 0 !important;
+    border-bottom: 0 !important;
+  }
+
+  body .app.app > header.html-header > .mobile-reference-nav button {
+    height: 36px !important;
+  }
+
+  body .app.app > header.html-header > .mobile-mode-banner {
+    height: 32px !important;
+  }
+
   /* The desktop top navigation was still fixed behind the drawer on mobile,
    * leaving a viewport-wide green strip and a short line beside Edge AI. */
   body .app.app > header.html-header > .html-nav,
@@ -508,8 +532,8 @@ body .app.app > header.html-header.html-header .device-popover .popover-close {
    * control row.  Opening it temporarily replaces those two rows and closing
    * it restores them without shifting the dashboard content. */
   body .app.app > header.html-header.mobile-search-open.mobile-search-open {
-    height: 136px !important;
-    min-height: 136px !important;
+    height: 126px !important;
+    min-height: 126px !important;
   }
 
   body .app.app > header.html-header.mobile-search-open.mobile-search-open > .mobile-reference-nav,
@@ -519,7 +543,7 @@ body .app.app > header.html-header.html-header .device-popover .popover-close {
 
   body .app.app > header.html-header.mobile-search-open.mobile-search-open > .html-actions > .search.mobile-search-open {
     position: absolute !important;
-    top: 66px !important;
+    top: 58px !important;
     right: 8px !important;
     left: 8px !important;
     z-index: 125 !important;

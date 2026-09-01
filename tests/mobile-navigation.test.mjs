@@ -75,10 +75,20 @@ test("late-loaded menu stylesheet cannot restore the retired two-row mobile head
 
 test("mobile search replaces the tab and mode rows instead of covering the control row", async () => {
   const menuCss = await readFile(menuCssPath, "utf8");
-  assert.match(menuCss, /header\.html-header\.mobile-search-open[\s\S]*height:\s*136px\s*!important/);
+  assert.match(menuCss, /header\.html-header\.mobile-search-open[\s\S]*height:\s*126px\s*!important/);
   assert.match(menuCss, /mobile-search-open(?:\.mobile-search-open)?\s*>\s*\.mobile-reference-nav,[\s\S]*display:\s*none\s*!important/);
-  assert.match(menuCss, /search\.mobile-search-open\s*\{[^}]*top:\s*66px\s*!important/);
+  assert.match(menuCss, /search\.mobile-search-open\s*\{[^}]*top:\s*58px\s*!important/);
   assert.match(menuCss, /search\.mobile-search-open\s*\{[^}]*height:\s*44px\s*!important/);
+});
+
+test("compact mobile header keeps equal brand breathing room without grey tab dividers", async () => {
+  const menuCss = await readFile(menuCssPath, "utf8");
+  assert.match(menuCss, /header\.html-header[\s\S]*height:\s*126px\s*!important/);
+  assert.match(menuCss, /mobile-reference-nav\s*\{[\s\S]*height:\s*36px\s*!important/);
+  assert.match(menuCss, /mobile-reference-nav\s*\{[\s\S]*margin-top:\s*7px\s*!important/);
+  assert.match(menuCss, /mobile-reference-nav\s*\{[\s\S]*border-top:\s*0\s*!important/);
+  assert.match(menuCss, /mobile-reference-nav\s*\{[\s\S]*border-bottom:\s*0\s*!important/);
+  assert.match(menuCss, /mobile-mode-banner\s*\{[\s\S]*height:\s*32px\s*!important/);
 });
 
 test("mobile drawer cannot leave the desktop navigation as a viewport-wide green bar", async () => {
