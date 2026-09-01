@@ -93,7 +93,7 @@ test("compact mobile header keeps equal brand breathing room without grey tab di
 
 test("mobile drawer cannot leave the desktop navigation as a viewport-wide green bar", async () => {
   const menuCss = await readFile(menuCssPath, "utf8");
-  assert.match(menuCss, /header\.html-header\s*>\s*\.html-nav,[\s\S]*display:\s*none\s*!important/);
-  assert.match(menuCss, /header\.html-header\s*>\s*\.html-nav,[\s\S]*width:\s*0\s*!important/);
-  assert.match(menuCss, /header\.html-header\s*>\s*\.html-nav,[\s\S]*border:\s*0\s*!important/);
+  assert.match(menuCss, /header\.html-header\.html-header\s*>\s*\.html-nav\.html-nav,[\s\S]*display:\s*none\s*!important/);
+  assert.match(menuCss, /header\.html-header\.html-header\s*>\s*\.html-nav\.html-nav,[\s\S]*width:\s*0\s*!important/);
+  assert.match(menuCss, /header\.html-header\.html-header\s*>\s*\.html-nav\.html-nav,[\s\S]*border:\s*0\s*!important/);
 });

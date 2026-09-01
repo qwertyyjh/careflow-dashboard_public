@@ -483,8 +483,10 @@ body .app.app > header.html-header.html-header .device-popover .popover-close {
 
   /* The desktop top navigation was still fixed behind the drawer on mobile,
    * leaving a viewport-wide green strip and a short line beside Edge AI. */
-  body .app.app > header.html-header > .html-nav,
-  body .app.app.menu-open > header.html-header > .html-nav {
+  /* Match the legacy selector's duplicated header class so its mobile
+   * display:flex and border-top declarations cannot win the cascade. */
+  body .app.app > header.html-header.html-header > .html-nav.html-nav,
+  body .app.app.menu-open > header.html-header.html-header > .html-nav.html-nav {
     position: static !important;
     display: none !important;
     inset: auto !important;
