@@ -37,4 +37,5 @@ test("mobile top actions put search before AI and keep theme on the right", asyn
   assert.match(css, /grid-template-columns:minmax\(0,1fr\) auto !important/);
   assert.match(css, /grid-template-columns:repeat\(3,38px\) !important/);
   assert.match(css, /grid-column:1 \/ -1 !important/);
+  assert.match(css, /:has\(\.search\.mobile-search-open\)/);
 });

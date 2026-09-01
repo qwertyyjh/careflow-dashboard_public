@@ -1950,7 +1950,7 @@ function DashboardPage({
             className="circle-btn mobile-search-toggle"
             onClick={() => setMobileSearchOpen((open) => !open)}
             aria-expanded={mobileSearchOpen}
-            aria-label="SAMPLE 검색 열기"
+            aria-label={mobileSearchOpen ? "SAMPLE 검색 닫기" : "SAMPLE 검색 열기"}
           >
             <I n="search" />
           </button>

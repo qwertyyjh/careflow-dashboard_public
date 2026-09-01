@@ -5619,3 +5619,34 @@ button, input { font:inherit; } button { cursor:pointer; }
   }
   body .app.app > header.html-header.html-header > .html-nav button { flex:1 1 0 !important; min-width:0 !important; padding:0 2px 5px !important; text-align:center !important; font-size:11px !important; white-space:nowrap !important; }
 }
+
+/* Mobile search interaction: reveal the real input without changing the six-button row. */
+@media (max-width:760px) {
+  body .app.app > header.html-header.html-header:has(.search.mobile-search-open) {
+    padding-bottom:42px !important;
+  }
+  body .app.app > header.html-header.html-header:has(.search.mobile-search-open) > .html-actions > .search.mobile-search-open {
+    position:absolute !important;
+    top:50px !important;
+    left:8px !important;
+    right:8px !important;
+    z-index:125 !important;
+    display:flex !important;
+    width:auto !important;
+    min-width:0 !important;
+    height:36px !important;
+    margin:0 !important;
+    padding:0 10px !important;
+    border:1px solid var(--line) !important;
+    border-radius:11px !important;
+    background:var(--panel) !important;
+    box-shadow:0 6px 18px rgba(16,50,42,.12) !important;
+  }
+  body .app.app > header.html-header.html-header:has(.search.mobile-search-open) > .html-actions > .search.mobile-search-open input {
+    display:block !important;
+    width:100% !important;
+    min-width:0 !important;
+    height:34px !important;
+    font-size:12px !important;
+  }
+}
