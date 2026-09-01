@@ -45,10 +45,15 @@ Deno.serve(async (request) => {
     const admin = createClient(supabaseUrl, serviceRoleKey, {
       auth: { persistSession: false, autoRefreshToken: false },
     });
-    const { data: adminCheck, error: adminCheckError } = await admin.rpc("is_admin", {
-      user_id: userData.user.id,
-    });
-    if (adminCheckError || adminCheck !== true) return unauthorized(request);
+    // The database helper is private.is_admin() with no arguments. Querying the
+    // caller's profile here keeps the Edge Function aligned with the deployed
+    // schema and still performs the authorization check server-side.
+    const { data: adminProfile, error: adminCheckError } = await admin
+      .from("profiles")
+      .select("role")
+      .eq("id", userData.user.id)
+      .maybeSingle();
+    if (adminCheckError || adminProfile?.role !== "admin") return unauthorized(request);
 
     const body = await request.json() as {
       action?: "list" | "set_ban" | "delete";
