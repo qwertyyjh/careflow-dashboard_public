@@ -9,8 +9,8 @@ test("mobile navigation exposes the four workspaces and admin-only settings", as
   const page = await readFile(pagePath, "utf8");
   assert.match(page, /className="mobile-bottom-nav"/);
   assert.match(page, /sidebarItems\.map/);
-  assert.match(page, /\{isAdmin && \([\s\S]*<span>설정<\/span>/);
-  assert.match(page, /onClick=\{\(\) => go\("admin", false\)\}/);
+  assert.match(page, /onClick=\{\(\) => go\(isAdmin \? "admin" : "settings", false\)\}/);
+  assert.match(page, /<span>설정<\/span>/);
 });
 
 test("mobile navigation is fixed to the bottom and reserves safe-area space", async () => {
@@ -18,6 +18,7 @@ test("mobile navigation is fixed to the bottom and reserves safe-area space", as
   assert.match(css, /\.mobile-bottom-nav\s*\{\s*position:fixed/);
   assert.match(css, /padding:7px 8px calc\(7px \+ env\(safe-area-inset-bottom\)\)/);
   assert.match(css, /\.app \{ padding-bottom:calc\(76px \+ env\(safe-area-inset-bottom\)\)/);
+  assert.ok(css.includes(".mobile-bottom-nav { grid-template-columns:repeat(5,minmax(0,1fr)); }"));
 });
 
 test("mobile top actions put search before AI and keep theme on the right", async () => {
