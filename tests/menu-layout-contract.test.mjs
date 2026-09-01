@@ -72,6 +72,7 @@ test("desktop drawer keeps account and footer copy inside the narrower rail", as
   assert.match(css, /sidebar-footer\s+\.sample-mode\s*\{[^}]*justify-content:\s*center\s*!important/);
   assert.match(css, /sidebar-footer\s+\.sample-mode\s*\{[^}]*text-align:\s*center\s*!important/);
   assert.match(css, /sidebar-footer\s+\.sample-mode\s*>\s*span\s*\{[^}]*position:\s*absolute\s*!important/);
+  assert.match(css, /sidebar-footer\s+\.sample-mode\s*>\s*span\s*\{[^}]*left:\s*calc\(50%\s*-\s*60px\)\s*!important/);
   assert.match(css, /sidebar-footer\s+p\s*\{[^}]*font-size:\s*7px\s*!important/);
   assert.match(css, /sidebar-footer\s+p\s*\{[^}]*text-align:\s*center\s*!important/);
 });

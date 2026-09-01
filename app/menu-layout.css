@@ -701,7 +701,8 @@ body .app.app.menu-open.menu-open .html-sidebar > .sidebar-footer .sample-mode {
 body .app.app.menu-open.menu-open .html-sidebar > .sidebar-footer .sample-mode > span {
   position: absolute !important;
   top: 50% !important;
-  left: 0 !important;
+  /* The label text remains centered; the dot sits immediately before it. */
+  left: calc(50% - 60px) !important;
   margin: 0 !important;
   transform: translateY(-50%) !important;
 }
