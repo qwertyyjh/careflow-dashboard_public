@@ -679,3 +679,21 @@ body .app.app > header.html-header.html-header .device-popover {
 body .app.app.menu-open.menu-open .html-sidebar .sidebar-control-actions .sidebar-account-button {
   font-size: 13px !important;
 }
+
+/* Keep compact patient metric phrases together: a status can wrap at a space,
+ * but never leaves a single Korean character on its own line. */
+.patient-values {
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+}
+
+.patient-values > div {
+  min-width: 0 !important;
+}
+
+.patient-values b {
+  font-size: 14px !important;
+  line-height: 1.35 !important;
+  overflow-wrap: normal !important;
+  word-break: keep-all !important;
+  text-wrap: pretty;
+}

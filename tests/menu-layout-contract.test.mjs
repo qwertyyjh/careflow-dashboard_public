@@ -79,6 +79,13 @@ test("patient focus data uses two wide rows and reserves the final full row for 
   assert.match(patientFocus[0], /알림·조치 이력[\s\S]*인수인계/);
 });
 
+test("patient metric values keep Korean status phrases from splitting by character", async () => {
+  const css = await readContract();
+  assert.match(css, /\.patient-values b\s*\{[^}]*font-size:\s*14px\s*!important/);
+  assert.match(css, /\.patient-values b\s*\{[^}]*overflow-wrap:\s*normal\s*!important/);
+  assert.match(css, /\.patient-values b\s*\{[^}]*word-break:\s*keep-all\s*!important/);
+});
+
 test("mobile drawer contract preserves the header and bounds every control", async () => {
   const css = await readContract();
   assert.match(css, /--menu-mobile-width:\s*240px/);
