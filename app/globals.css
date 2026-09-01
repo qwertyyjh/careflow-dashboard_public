@@ -5350,7 +5350,8 @@ button, input { font:inherit; } button { cursor:pointer; }
 
 /* Final mobile header override: match the approved single-row reference. */
 @media (max-width:760px) {
-  body .app > .html-header {
+  /* Keep this selector stronger than the legacy `.menu-open` rules above. */
+  body .app.app > header.html-header.html-header {
     display:flex !important;
     flex-direction:row !important;
     flex-wrap:wrap !important;
@@ -5359,17 +5360,17 @@ button, input { font:inherit; } button { cursor:pointer; }
     padding:12px 14px 0 !important;
     gap:0 !important;
   }
-  body .app > .html-header > .mobile-brand-row {
+  body .app.app > header.html-header.html-header > .mobile-brand-row {
     display:flex !important;
     align-items:center !important;
     width:auto !important;
     min-width:0 !important;
     flex:1 1 auto !important;
   }
-  body .app > .html-header > .mobile-brand-row .brand { min-width:0 !important; }
-  body .app > .html-header > .mobile-brand-row .brand b { font-size:20px !important; }
-  body .app > .html-header > .mobile-brand-row .brand small { font-size:9px !important; }
-  body .app > .html-header > .html-actions {
+  body .app.app > header.html-header.html-header > .mobile-brand-row .brand { min-width:0 !important; }
+  body .app.app > header.html-header.html-header > .mobile-brand-row .brand b { font-size:20px !important; }
+  body .app.app > header.html-header.html-header > .mobile-brand-row .brand small { font-size:9px !important; }
+  body .app.app > header.html-header.html-header > .html-actions {
     display:grid !important;
     grid-template-columns:repeat(3,42px) !important;
     flex:0 0 auto !important;
@@ -5377,12 +5378,14 @@ button, input { font:inherit; } button { cursor:pointer; }
     min-height:42px !important;
     gap:8px !important;
   }
-  body .app > .html-header > .html-actions .search { display:none !important; }
-  body .app > .html-header > .html-actions > .circle-btn:not(.mobile-search-toggle):not(.ai-header-button):not(.theme-toggle) { display:none !important; }
-  body .app > .html-header > .html-actions .mobile-search-toggle { display:grid !important; grid-column:1; grid-row:1; }
-  body .app > .html-header > .html-actions .ai-header-button { display:grid !important; grid-column:2; grid-row:1; background:var(--accent) !important; border-color:var(--accent) !important; color:#fff !important; }
-  body .app > .html-header > .html-actions .theme-toggle { display:grid !important; grid-column:3; grid-row:1; }
-  body .app > .html-header > .html-nav {
+  body .app.app > header.html-header.html-header > .html-actions .search { display:none !important; }
+  body .app.app > header.html-header.html-header > .html-actions > .circle-btn:not(.mobile-search-toggle):not(.ai-header-button):not(.theme-toggle) { display:none !important; }
+  body .app.app > header.html-header.html-header > .html-actions > .auth-user-chip,
+  body .app.app > header.html-header.html-header > .html-actions > .auth-logout-button { display:none !important; }
+  body .app.app > header.html-header.html-header > .html-actions .mobile-search-toggle { display:grid !important; grid-column:1; grid-row:1; }
+  body .app.app > header.html-header.html-header > .html-actions .ai-header-button { display:grid !important; grid-column:2; grid-row:1; background:var(--accent) !important; border-color:var(--accent) !important; color:#fff !important; }
+  body .app.app > header.html-header.html-header > .html-actions .theme-toggle { display:grid !important; grid-column:3; grid-row:1; }
+  body .app.app > header.html-header.html-header > .html-nav {
     order:3 !important;
     flex:0 0 100% !important;
     width:calc(100% + 28px) !important;
