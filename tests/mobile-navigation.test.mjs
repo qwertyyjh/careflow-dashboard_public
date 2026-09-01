@@ -33,4 +33,5 @@ test("mobile top actions put search before AI and keep theme on the right", asyn
   assert.match(css, /\.html-actions \.ai-header-button \{ display:grid !important; grid-column:2; grid-row:1; \}/);
   assert.match(css, /\.html-actions \.theme-toggle \{ display:grid !important; grid-column:3; grid-row:1; \}/);
   assert.match(css, /\.html-header \{[\s\S]*flex-wrap:wrap !important/);
+  assert.match(css, /\.app:not\(\.menu-open\) > \.html-header > \.html-actions \.search \{ display:none !important; \}/);
 });
