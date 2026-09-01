@@ -2239,6 +2239,29 @@ function DashboardPage({
       >
         AI <i>●</i>
       </button>
+      <nav className="mobile-bottom-nav" aria-label="모바일 CareFlow 메뉴">
+        {sidebarItems.map((item) => (
+          <button
+            key={item.label}
+            className={tab === item.tab ? "active" : ""}
+            onClick={() => go(item.tab, false)}
+          >
+            <span className="mobile-bottom-nav-icon" aria-hidden="true">
+              <I n={item.tab === "main" ? "home" : item.tab === "patients" ? "patient" : item.tab === "settings" ? "settings" : "table"} />
+            </span>
+            <span>{item.tab === "main" ? "병동현황판" : item.label.replace("SAMPLE ", "")}</span>
+          </button>
+        ))}
+        {isAdmin && (
+          <button
+            className={tab === "admin" ? "active" : ""}
+            onClick={() => go("admin", false)}
+          >
+            <span className="mobile-bottom-nav-icon" aria-hidden="true"><I n="settings" /></span>
+            <span>설정</span>
+          </button>
+        )}
+      </nav>
     </main>
   );
 }

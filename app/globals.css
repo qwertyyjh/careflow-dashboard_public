@@ -2388,6 +2388,54 @@ button, input { font:inherit; } button { cursor:pointer; }
 }
 
 /* Final responsive pass: compact, stable mobile header and readable narrow layouts. */
+.mobile-bottom-nav { display:none; }
+@media (max-width:760px) {
+  .html-actions {
+    display:grid !important;
+    grid-template-columns:repeat(3,42px) !important;
+    justify-content:end !important;
+    width:auto !important;
+    gap:8px !important;
+  }
+  .html-actions .search { display:none !important; }
+  .html-actions .mobile-search-toggle { display:grid !important; grid-column:1; grid-row:1; }
+  .html-actions .ai-header-button { display:grid !important; grid-column:2; grid-row:1; }
+  .html-actions .theme-toggle { display:grid !important; grid-column:3; grid-row:1; }
+  .mobile-bottom-nav {
+    position:fixed;
+    z-index:70;
+    right:0;
+    bottom:0;
+    left:0;
+    display:grid;
+    grid-template-columns:repeat(4,minmax(0,1fr));
+    min-height:64px;
+    padding:7px 8px calc(7px + env(safe-area-inset-bottom));
+    border-top:1px solid var(--line);
+    background:color-mix(in srgb,var(--panel) 96%,transparent);
+    box-shadow:0 -8px 22px rgba(16,50,42,.08);
+    backdrop-filter:blur(14px);
+  }
+  .mobile-bottom-nav:has(> button:nth-child(5)) { grid-template-columns:repeat(5,minmax(0,1fr)); }
+  .mobile-bottom-nav button {
+    display:flex;
+    min-width:0;
+    align-items:center;
+    justify-content:center;
+    flex-direction:column;
+    gap:3px;
+    border:0;
+    background:transparent;
+    color:var(--muted);
+    font:inherit;
+    font-size:9px;
+    font-weight:800;
+    white-space:nowrap;
+  }
+  .mobile-bottom-nav button.active { color:var(--accent); }
+  .mobile-bottom-nav-icon { display:grid; place-items:center; min-height:20px; font-size:17px; }
+  .app { padding-bottom:calc(76px + env(safe-area-inset-bottom)); }
+}
 .overview-cards + .panel .zone-card {
   position:relative;
   height:auto;
