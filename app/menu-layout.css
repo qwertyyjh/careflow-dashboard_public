@@ -5,7 +5,7 @@
  */
 
 :root {
-  --menu-desktop-width: 200px;
+  --menu-desktop-width: 190px;
   --menu-mobile-width: 240px;
   --menu-desktop-header-height: 67px;
   --careflow-logo-light: #e7f5ef;
@@ -603,11 +603,11 @@ body .app.app > header.html-header.html-header .device-popover {
     grid-column: 1 / -1 !important;
     grid-row: 3 !important;
     justify-self: center !important;
-    width: 212px !important;
+    width: calc(100% - 20px) !important;
     min-height: 24px !important;
     margin: 0 !important;
     padding: 0 !important;
-    font-size: 11px !important;
+    font-size: 13px !important;
     line-height: 24px !important;
     letter-spacing: -.45px !important;
     white-space: nowrap !important;
@@ -630,7 +630,7 @@ body .app.app > header.html-header.html-header .device-popover {
 
   body .app.menu-open.menu-open .html-sidebar > .sidebar-footer {
     order: 4 !important;
-    width: 212px !important;
+    width: calc(100% - 20px) !important;
     margin: auto 0 0 !important;
     padding: 12px 0 0 !important;
   }
@@ -641,6 +641,36 @@ body .app.app > header.html-header.html-header .device-popover {
     white-space: nowrap !important;
   }
 
-  body .app.menu-open.menu-open .sidebar-footer .sample-mode { font-size: 12px !important; }
-  body .app.menu-open.menu-open .sidebar-footer p { font-size: 9px !important; }
+  body .app.menu-open.menu-open .sidebar-footer .sample-mode { font-size: 10px !important; }
+  body .app.menu-open.menu-open .sidebar-footer p { font-size: 7.5px !important; }
+}
+
+/* Patient summaries use wide information cards, with the longest handoff note
+ * reserved for the final full-width row. */
+.patient-focus-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+  gap: 8px !important;
+}
+
+.patient-focus-grid div {
+  min-height: 72px !important;
+  padding: 10px 11px !important;
+}
+
+.patient-focus-grid div:last-child {
+  grid-column: 1 / -1 !important;
+}
+
+.patient-focus-grid span {
+  font-size: 9px !important;
+  line-height: 1.3 !important;
+  word-break: keep-all !important;
+}
+
+.patient-focus-grid b {
+  margin-top: 7px !important;
+  font-size: 10px !important;
+  line-height: 1.45 !important;
+  overflow-wrap: anywhere !important;
+  word-break: keep-all !important;
 }

@@ -41,9 +41,9 @@ test("root container cannot collapse the body into a legacy grid column", async 
   assert.match(css, /\.app\.app\.menu-open\.menu-open[\s\S]*grid-template-columns:\s*none\s*!important/);
 });
 
-test("desktop drawer contract keeps the whole header above a 200px drawer", async () => {
+test("desktop drawer contract keeps the whole header above a compact 190px drawer", async () => {
   const css = await readContract();
-  assert.match(css, /--menu-desktop-width:\s*200px/);
+  assert.match(css, /--menu-desktop-width:\s*190px/);
   assert.match(css, /--menu-desktop-header-height:\s*67px/);
   assert.match(css, /\.app\.menu-open\.menu-open\s*>\s*\.html-header\s*\{[^}]*position:\s*fixed\s*!important/);
   assert.match(css, /\.app\.menu-open\.menu-open\s*>\s*\.html-header\s*\{[^}]*z-index:\s*120\s*!important/);
@@ -56,6 +56,26 @@ test("desktop drawer contract keeps the whole header above a 200px drawer", asyn
   assert.match(css, /header\.html-header\.html-header\s+\.mobile-menu-button\s*\{[^}]*font-size:\s*20px\s*!important/);
   assert.match(css, /header\.html-header\.html-header\s+\.mobile-device-button\s*\{[^}]*width:\s*40px\s*!important/);
   assert.match(css, /header\.html-header\.html-header\s+\.mobile-device-button\s*\{[^}]*font-size:\s*16px\s*!important/);
+});
+
+test("desktop drawer keeps account and footer copy inside the narrower rail", async () => {
+  const css = await readContract();
+  assert.match(css, /sidebar-control-actions\s*>\s*:nth-child\(4\)[\s\S]*width:\s*calc\(100%\s*-\s*20px\)\s*!important/);
+  assert.match(css, /sidebar-control-actions\s*>\s*:nth-child\(4\)[\s\S]*font-size:\s*13px\s*!important/);
+  assert.match(css, /html-sidebar\s*>\s*\.sidebar-footer\s*\{[^}]*width:\s*calc\(100%\s*-\s*20px\)\s*!important/);
+  assert.match(css, /sidebar-footer\s+\.sample-mode\s*\{\s*font-size:\s*10px\s*!important/);
+  assert.match(css, /sidebar-footer\s+p\s*\{\s*font-size:\s*7\.5px\s*!important/);
+});
+
+test("patient focus data uses two wide rows and reserves the final full row for handoff", async () => {
+  const css = await readContract();
+  const page = await readFile(pagePath, "utf8");
+  assert.match(css, /\.patient-focus-grid\s*\{[^}]*grid-template-columns:\s*repeat\(2,\s*minmax\(0,\s*1fr\)\)\s*!important/);
+  assert.match(css, /\.patient-focus-grid div:last-child\s*\{\s*grid-column:\s*1\s*\/\s*-1\s*!important/);
+  assert.match(css, /\.patient-focus-grid b\s*\{[^}]*overflow-wrap:\s*anywhere\s*!important/);
+  const patientFocus = page.match(/<div className="patient-focus-grid">[\s\S]*?<\/div>\n\s{6}\{qrToken/);
+  assert.ok(patientFocus, "expected the patient focus grid");
+  assert.match(patientFocus[0], /알림·조치 이력[\s\S]*인수인계/);
 });
 
 test("mobile drawer contract preserves the header and bounds every control", async () => {

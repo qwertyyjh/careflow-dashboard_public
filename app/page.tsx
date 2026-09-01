@@ -525,16 +525,16 @@ function PatientCard({
           </b>
         </div>
         <div>
-          <span>인수인계</span>
-          <b>{handoff?.content ?? "SAMPLE 미확인 인수인계 없음"}</b>
-        </div>
-        <div>
           <span>알림·조치 이력</span>
           <b>
             {alarms.length
               ? `${alarms.length}건 · ${alarms.some((alarm) => !alarm.acknowledged_at) ? "미처리" : "처리 완료"}`
               : "SAMPLE 이력 없음"}
           </b>
+        </div>
+        <div>
+          <span>인수인계</span>
+          <b>{handoff?.content ?? "SAMPLE 미확인 인수인계 없음"}</b>
         </div>
       </div>
       {qrToken ? (
