@@ -2025,6 +2025,27 @@ function DashboardPage({
             환경설정
           </button>
         </nav>
+        <nav className="mobile-reference-nav" aria-label="모바일 CareFlow 작업공간">
+          {[
+            { label: "Main", tab: "main" as Tab },
+            { label: "Overview", tab: "main" as Tab },
+            { label: "Floor Map", tab: "floor-map" as Tab },
+            { label: "Patients", tab: "patients" as Tab },
+            { label: "Nurses", tab: "nurses" as Tab },
+            { label: "Input", tab: "input" as Tab },
+          ].map((item, index) => (
+            <button
+              key={item.label}
+              className={(index === 1 ? tab === "main" : tab === item.tab) ? "active" : ""}
+              onClick={() => go(item.tab)}
+            >
+              {item.label}
+            </button>
+          ))}
+        </nav>
+        <div className="mobile-mode-banner" role="status">
+          <span aria-hidden="true">●</span> SAMPLE / MOCKUP 모드 실행 중
+        </div>
       </header>
       <div className="app-body">
         <aside

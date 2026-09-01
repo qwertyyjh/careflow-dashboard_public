@@ -21,21 +21,32 @@ test("mobile navigation is fixed to the bottom and reserves safe-area space", as
   const css = await readFile(cssPath, "utf8");
   assert.match(css, /\.mobile-bottom-nav\s*\{\s*position:fixed/);
   assert.match(css, /padding:7px 8px calc\(7px \+ env\(safe-area-inset-bottom\)\)/);
-  assert.match(css, /\.app \{ padding-bottom:calc\(76px \+ env\(safe-area-inset-bottom\)\)/);
-  assert.ok(css.includes(".mobile-bottom-nav { grid-template-columns:repeat(5,minmax(0,1fr)); }"));
+  assert.match(css, /\.app\.app \{ display:block !important;[\s\S]*padding-bottom:calc\(74px \+ env\(safe-area-inset-bottom\)/);
+  assert.match(css, /grid-template-columns:repeat\(5,minmax\(0,1fr\)\) !important/);
   assert.match(css, /\.mobile-bottom-nav:has\(> button:nth-child\(6\)\)/);
 });
 
 test("mobile top actions put search before AI and keep theme on the right", async () => {
   const css = await readFile(cssPath, "utf8");
-  assert.match(css, /\.html-actions \.search \{ display:none !important; \}/);
-  assert.match(css, /\.html-actions \.mobile-search-toggle \{ display:grid !important; grid-column:1; grid-row:1; \}/);
-  assert.match(css, /\.html-actions \.ai-header-button \{ display:grid !important; grid-column:2; grid-row:1; \}/);
-  assert.match(css, /\.html-actions \.theme-toggle \{ display:grid !important; grid-column:3; grid-row:1; \}/);
-  assert.match(css, /\.html-header \{[\s\S]*flex-wrap:wrap !important/);
-  assert.match(css, /body \.app\.app > header\.html-header\.html-header > \.html-actions \.search \{ display:none !important; \}/);
-  assert.match(css, /grid-template-columns:minmax\(0,1fr\) auto !important/);
+  assert.match(css, /body \.app\.app > header\.html-header > \.html-actions > \.search,[\s\S]*display:none !important/);
+  assert.match(css, /body \.app\.app > header\.html-header > \.html-actions \.mobile-search-toggle[\s\S]*display:grid !important/);
+  assert.match(css, /body \.app\.app > header\.html-header > \.html-actions \.ai-header-button[\s\S]*display:grid !important/);
+  assert.match(css, /body \.app\.app > header\.html-header > \.html-actions \.theme-toggle[\s\S]*display:grid !important/);
+  assert.match(css, /grid-template-columns:minmax\(0,1fr\) 126px !important/);
+  assert.match(css, /grid-template-rows:58px 42px 36px !important/);
   assert.match(css, /grid-template-columns:repeat\(3,38px\) !important/);
   assert.match(css, /grid-column:1 \/ -1 !important/);
   assert.match(css, /:has\(\.search\.mobile-search-open\)/);
+});
+
+test("mobile reference header exposes six tabs and the mode banner", async () => {
+  const page = await readFile(pagePath, "utf8");
+  const css = await readFile(cssPath, "utf8");
+  assert.match(page, /className="mobile-reference-nav"/);
+  for (const label of ["Main", "Overview", "Floor Map", "Patients", "Nurses", "Input"]) {
+    assert.match(page, new RegExp(`label: "${label}"`));
+  }
+  assert.match(page, /className="mobile-mode-banner"/);
+  assert.match(css, /\.mobile-reference-nav, \.mobile-mode-banner \{ display:none; \}/);
+  assert.match(css, /\.mobile-reference-nav \{ grid-column:1 \/ -1 !important; grid-row:2 !important;/);
 });
