@@ -763,4 +763,19 @@ body .app.app > header.html-header.html-header .device-popover .popover-close {
     font-size: 15px !important;
     line-height: 1 !important;
   }
+
+  /* The status sheet belongs in the first content band below the compact
+   * control row.  Pinning it to the viewport keeps the 260px card inside the
+   * mobile canvas even when the Edge AI trigger sits in the middle of the
+   * header's flex sequence. */
+  body .app.app > header.html-header.html-header .device-popover {
+    position: fixed !important;
+    top: 58px !important;
+    right: auto !important;
+    left: 8px !important;
+    width: min(300px, calc(100vw - 16px)) !important;
+    max-width: calc(100vw - 16px) !important;
+    max-height: calc(100dvh - 74px) !important;
+    overflow-y: auto !important;
+  }
 }

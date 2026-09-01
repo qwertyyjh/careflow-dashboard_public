@@ -22,6 +22,16 @@ test("final responsive CSS anchors the Edge AI card to its trigger instead of th
   assert.match(css, /header\.html-header\.html-header\s+\.device-popover\s*\{[^}]*top:\s*calc\(100%\s*\+\s*10px\)\s*!important/);
 });
 
+test("mobile Edge AI status sheet stays inside the viewport below the control row", async () => {
+  const css = await readFile(cssPath, "utf8");
+  assert.match(css, /The status sheet belongs in the first content band/);
+  assert.match(css, /@media \(max-width: 1100px\)[\s\S]*device-popover\s*\{[^}]*position:\s*fixed\s*!important/);
+  assert.match(css, /device-popover\s*\{[^}]*top:\s*58px\s*!important/);
+  assert.match(css, /device-popover\s*\{[^}]*left:\s*8px\s*!important/);
+  assert.match(css, /device-popover\s*\{[^}]*width:\s*min\(300px, calc\(100vw - 16px\)\)\s*!important/);
+  assert.match(css, /device-popover\s*\{[^}]*max-height:\s*calc\(100dvh - 74px\)\s*!important/);
+});
+
 test("mobile controls retain circular geometry and centered logout glyph", async () => {
   const css = await readFile(cssPath, "utf8");
   assert.match(css, /sidebar-control-actions\s+\.auth-logout-button\s*\{[^}]*position:\s*relative\s*!important/);
