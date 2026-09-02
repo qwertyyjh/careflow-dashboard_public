@@ -139,6 +139,18 @@ test("mobile brand stays compact beside the header actions", async () => {
   assert.match(css, /\.mobile-brand-row\s*>\s*\.brand small\s*\{[^}]*font-size:9px\s*!important/);
 });
 
+test("AI removal keeps the mobile drawer controls mapped by role", async () => {
+  const page = await readFile(pagePath, "utf8");
+  const css = await readMobileContract();
+  assert.match(page, /className="circle-btn sidebar-input-button"/);
+  assert.match(css, /AI removal drawer repair/);
+  assert.match(css, /sidebar-input-button\s*\{[^}]*grid-column:1\s*!important;[^}]*grid-row:1\s*!important/);
+  assert.match(css, /bell-button\s*\{[^}]*grid-column:2\s*!important;[^}]*grid-row:1\s*!important/);
+  assert.match(css, /auth-logout-button\s*\{[^}]*grid-column:1\s*!important;[^}]*grid-row:2\s*!important;[^}]*width:42px\s*!important/);
+  assert.match(css, /sidebar-account-button\s*\{[^}]*grid-column:1\s*\/\s*-1\s*!important;[^}]*grid-row:3\s*!important/);
+  assert.match(css, /height:calc\(100dvh - 58px - 85px - env\(safe-area-inset-bottom\)\)\s*!important/);
+});
+
 test("bottom navigation stacks each icon above its label", async () => {
   const css = await readMobileContract();
   assert.match(css, /\.mobile-bottom-nav\s*>\s*button\s*\{[^}]*flex-direction:column\s*!important/);

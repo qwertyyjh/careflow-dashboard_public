@@ -4136,3 +4136,97 @@ body .app.app.menu-open .html-sidebar.mobile-open .sidebar-control-actions .auth
     grid-column:2 !important;
   }
 }
+
+/* AI removal drawer repair: use semantic controls instead of the old six-item
+ * nth-child layout, and keep the open mobile header identical to the closed one. */
+@media (max-width:1100px) {
+  body .app.app > header.html-header,
+  body .app.app.menu-open.menu-open > header.html-header {
+    display:grid !important;
+    grid-template-columns:38px minmax(0,1fr) 38px 38px !important;
+    grid-template-rows:58px 42px !important;
+    column-gap:6px !important;
+    align-items:center !important;
+    height:100px !important;
+    min-height:100px !important;
+    max-height:100px !important;
+  }
+  body .app.app > header.html-header > .mobile-brand-row,
+  body .app.app.menu-open.menu-open > header.html-header > .mobile-brand-row,
+  body .app.app > header.html-header > .html-actions,
+  body .app.app.menu-open.menu-open > header.html-header > .html-actions {
+    display:contents !important;
+  }
+  body .app.app > header.html-header > .mobile-brand-row > .mobile-menu-button {
+    grid-column:1 !important;
+    grid-row:1 !important;
+    margin:0 !important;
+  }
+  body .app.app > header.html-header > .mobile-brand-row > .brand {
+    grid-column:2 !important;
+    grid-row:1 !important;
+    justify-self:start !important;
+    width:auto !important;
+    min-width:0 !important;
+    margin:0 !important;
+  }
+  body .app.app > header.html-header > .html-actions > .mobile-search-toggle {
+    grid-column:3 !important;
+    grid-row:1 !important;
+    margin:0 !important;
+  }
+  body .app.app > header.html-header > .html-actions > .theme-toggle {
+    grid-column:4 !important;
+    grid-row:1 !important;
+    margin:0 !important;
+  }
+  body .app.app > header.html-header > .mobile-reference-nav {
+    grid-column:1 / -1 !important;
+    grid-row:2 !important;
+  }
+  body .app.app.menu-open .html-sidebar.mobile-open {
+    height:calc(100dvh - 58px - 85px - env(safe-area-inset-bottom)) !important;
+    min-height:0 !important;
+  }
+  body .app.app.menu-open .html-sidebar.mobile-open > .sidebar-control-actions {
+    grid-template-columns:repeat(2,42px) !important;
+    grid-template-rows:42px 42px 22px !important;
+    gap:9px 16px !important;
+    height:152px !important;
+  }
+  body .app.app.menu-open .html-sidebar.mobile-open .sidebar-control-actions > .sidebar-input-button {
+    grid-column:1 !important;
+    grid-row:1 !important;
+  }
+  body .app.app.menu-open .html-sidebar.mobile-open .sidebar-control-actions > .bell-button {
+    grid-column:2 !important;
+    grid-row:1 !important;
+  }
+  body .app.app.menu-open .html-sidebar.mobile-open .sidebar-control-actions > .auth-logout-button {
+    grid-column:1 !important;
+    grid-row:2 !important;
+    justify-self:center !important;
+    width:42px !important;
+    min-width:42px !important;
+    height:42px !important;
+    min-height:42px !important;
+  }
+  body .app.app.menu-open .html-sidebar.mobile-open .sidebar-control-actions > .theme-toggle {
+    grid-column:2 !important;
+    grid-row:2 !important;
+    justify-self:center !important;
+  }
+  body .app.app.menu-open .html-sidebar.mobile-open .sidebar-control-actions > .sidebar-account-button {
+    grid-column:1 / -1 !important;
+    grid-row:3 !important;
+    justify-self:center !important;
+    width:202px !important;
+    max-width:202px !important;
+    min-height:22px !important;
+    height:22px !important;
+    padding:0 8px !important;
+    overflow:hidden !important;
+    text-overflow:ellipsis !important;
+    white-space:nowrap !important;
+  }
+}

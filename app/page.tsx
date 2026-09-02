@@ -2141,7 +2141,7 @@ function DashboardPage({
             aria-label="CareFlow 빠른 작업"
           >
             <button
-              className="circle-btn"
+              className="circle-btn sidebar-input-button"
               onClick={() => go("input")}
               aria-label="SAMPLE 데이터 입력"
               title="SAMPLE 환자·간호 데이터 입력"
