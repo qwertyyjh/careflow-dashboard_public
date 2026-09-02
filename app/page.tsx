@@ -251,6 +251,10 @@ const roomDefinitions = [
   { room: "SAMPLE 201", beds: 6, label: "SAMPLE 201호 · 6인실" },
   { room: "SAMPLE 202", beds: 6, label: "SAMPLE 202호 · 6인실" },
 ] as const;
+const wardMapDefinitions = [
+  { id: "1병동", label: "SAMPLE 1병동", rooms: ["101호", "102호", "103호"], nurseStation: "1병동 간호사실" },
+  { id: "2병동", label: "SAMPLE 2병동", rooms: ["201호", "202호"], nurseStation: "2병동 간호사실" },
+] as const;
 const sampleContacts = [
   ["SAMPLE 당직 의사", "SAMPLE 발표용 주치의", "SAMPLE 010-2001-0004"],
   ["SAMPLE 원무과", "SAMPLE 행정 데스크", "SAMPLE 02-1234-1000"],
@@ -2983,6 +2987,7 @@ function Dashboard({
 }) {
   const [inputKind, setInputKind] = useState<InputKind>("patient");
   const [, setDataKind] = useState<DataKind>("patients");
+  const [selectedWardMap, setSelectedWardMap] = useState("1병동");
   const latest = <T extends { patient_id: string }>(
     rows: T[],
     patientId: string,
@@ -3000,6 +3005,7 @@ function Dashboard({
       ? "danger"
       : "good",
   }));
+  const activeWardMap = wardMapDefinitions.find((ward) => ward.id === selectedWardMap) ?? wardMapDefinitions[0];
   const roomCards = (
     <div className="zone-grid">
       {rooms.map((room) => (
@@ -3030,8 +3036,23 @@ function Dashboard({
     <section className="panel floor-map">
       <Title ey="SAMPLE FLOOR MAP" title="SAMPLE 2D 병동 지도" />
       <p className="muted">
-        SAMPLE 병실을 클릭하면 해당 병실의 SAMPLE DB 표 화면으로 이동합니다.
+        SAMPLE 병동을 선택하면 해당 병동의 2D 배치와 병실 상태를 확인할 수 있습니다.
       </p>
+      <p className="ward-map-summary">4인실 3개 · 6인실 2개 · 총 24병상</p>
+      <div className="ward-map-tabs" role="tablist" aria-label="SAMPLE 병동 지도 선택">
+        {wardMapDefinitions.map((ward) => (
+          <button
+            key={ward.id}
+            type="button"
+            role="tab"
+            aria-selected={activeWardMap.id === ward.id}
+            className={activeWardMap.id === ward.id ? "active" : ""}
+            onClick={() => setSelectedWardMap(ward.id)}
+          >
+            {ward.label}
+          </button>
+        ))}
+      </div>
       <div className="map-legend">
         <span>
           <i className="legend-dot good" />
@@ -3046,33 +3067,30 @@ function Dashboard({
           SAMPLE 낙상위험
         </span>
       </div>
-      <div className="map-placeholder">
-        <I n="home" />
-        <b>SAMPLE 병동 2D 지도</b>
-        <span>4인실 3개 · 6인실 2개 · 총 24병상</span>
-        <small>
-          실제 도면 이미지와 위치 기반 인터랙션은 SAMPLE 발표 범위에서
-          제외됩니다.
-        </small>
+      <div className="ward-map-canvas" aria-label={`${activeWardMap.label} SAMPLE 2D 지도`}>
+        <div className="ward-map-corridor" aria-hidden="true" />
+        <div className="ward-map-room-grid">
+          {activeWardMap.rooms.map((room) => {
+            const roomInfo = rooms.find((item) => item.room.endsWith(room.replace("호", "")));
+            return (
+              <button
+                key={room}
+                type="button"
+                className={`ward-map-room ${roomInfo?.risk === "danger" ? "danger" : ""}`}
+                onClick={() => onTab("emr")}
+                aria-label={`${activeWardMap.label} ${room} SAMPLE 병실 보기`}
+              >
+                <b>{room}</b>
+                <small>{roomInfo ? `SAMPLE ${roomInfo.count}/${roomInfo.beds}명` : "SAMPLE 상태 확인"}</small>
+              </button>
+            );
+          })}
+        </div>
+        <div className="ward-map-service nurse-station">{activeWardMap.nurseStation}</div>
+        <div className="ward-map-service">SAMPLE 공용 휴게실</div>
+        <div className="ward-map-entrance">입구 · SAMPLE 엘리베이터</div>
       </div>
-      <div className="map-grid">
-        {rooms.map((room) => (
-          <button
-            type="button"
-            key={room.room}
-            className={`map-room ${room.risk === "danger" ? "danger" : ""}`}
-            onClick={() => onTab("emr")}
-          >
-            <b>{room.label}</b>
-            <span>
-              SAMPLE {room.count}/{room.beds}명
-            </span>
-            <small>
-              {room.risk === "danger" ? "SAMPLE 주의 확인" : "SAMPLE 정상 확인"}
-            </small>
-          </button>
-        ))}
-      </div>
+      <p className="map-footnote">실제 도면·위치 기반 인터랙션은 SAMPLE 발표 범위에서 제외됩니다.</p>
     </section>
   );
   if (tab === "qr")

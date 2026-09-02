@@ -4018,3 +4018,102 @@ body .app.app.menu-open .html-sidebar.mobile-open .sidebar-control-actions .auth
   font-size:20px !important;
   line-height:1 !important;
 }
+
+/* SAMPLE 2D ward map: an interactive, mockup-only floor-plan view per ward. */
+.ward-map-tabs {
+  display:flex;
+  gap:6px;
+  margin:14px 0 10px;
+}
+.ward-map-tabs button {
+  padding:8px 13px;
+  border:1px solid var(--line);
+  border-radius:999px;
+  background:var(--panel);
+  color:var(--muted);
+  font-size:11px;
+  font-weight:800;
+}
+.ward-map-tabs button.active {
+  border-color:var(--accent);
+  background:var(--accent);
+  color:#fff;
+}
+.ward-map-canvas {
+  position:relative;
+  display:grid;
+  grid-template-columns:1fr 1fr 1fr;
+  grid-template-rows:1fr 64px 1fr;
+  gap:8px;
+  min-height:300px;
+  padding:18px;
+  overflow:hidden;
+  border:1px solid var(--line);
+  border-radius:18px;
+  background:var(--soft);
+}
+.ward-map-corridor {
+  position:absolute;
+  inset:50% 10% auto;
+  height:64px;
+  transform:translateY(-50%);
+  border:1px dashed var(--accent);
+  border-radius:12px;
+  background:var(--panel);
+}
+.ward-map-room-grid {
+  z-index:1;
+  grid-column:1 / -1;
+  display:grid;
+  grid-template-columns:repeat(3,minmax(0,1fr));
+  gap:8px;
+}
+.ward-map-room {
+  display:flex;
+  min-height:86px;
+  flex-direction:column;
+  justify-content:center;
+  gap:5px;
+  padding:10px;
+  border:1px solid var(--line);
+  border-radius:10px;
+  background:var(--panel);
+  color:var(--ink);
+  text-align:left;
+}
+.ward-map-room:hover,.ward-map-room:focus-visible { border-color:var(--accent); }
+.ward-map-room.danger { border-color:var(--danger); }
+.ward-map-room b { font-size:13px; }
+.ward-map-room small { color:var(--muted); font-size:10px; }
+.ward-map-service {
+  z-index:1;
+  align-self:end;
+  padding:10px;
+  border:1px solid var(--line);
+  border-radius:10px;
+  background:var(--panel);
+  color:var(--muted);
+  font-size:10px;
+  text-align:center;
+}
+.ward-map-service.nurse-station { color:var(--accent); font-weight:800; }
+.ward-map-entrance {
+  z-index:1;
+  grid-column:1 / -1;
+  align-self:center;
+  justify-self:center;
+  padding:8px 16px;
+  border:1px dashed var(--accent);
+  border-radius:8px;
+  background:var(--panel);
+  color:var(--accent);
+  font-size:10px;
+  font-weight:800;
+}
+.map-footnote { margin:10px 0 0; color:var(--muted); font-size:10px; }
+@media (max-width:760px) {
+  .ward-map-canvas { min-height:360px; padding:12px; }
+  .ward-map-room-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .ward-map-room { min-height:76px; }
+  .ward-map-room b { font-size:12px; }
+}
