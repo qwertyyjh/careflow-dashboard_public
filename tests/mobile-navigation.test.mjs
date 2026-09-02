@@ -27,15 +27,14 @@ test("mobile navigation is fixed to the bottom and reserves safe-area space", as
   assert.match(css, /\.mobile-bottom-nav:has\(> button:nth-child\(6\)\)/);
 });
 
-test("mobile top actions put search before AI and keep theme on the right", async () => {
+test("mobile top actions expose search and theme without AI controls", async () => {
   const css = await readFile(cssPath, "utf8");
   assert.match(css, /body \.app\.app > header\.html-header > \.html-actions > \.search,[\s\S]*display:none !important/);
   assert.match(css, /body \.app\.app > header\.html-header > \.html-actions \.mobile-search-toggle[\s\S]*display:grid !important/);
-  assert.match(css, /body \.app\.app > header\.html-header > \.html-actions \.ai-header-button[\s\S]*display:grid !important/);
   assert.match(css, /body \.app\.app > header\.html-header > \.html-actions \.theme-toggle[\s\S]*display:grid !important/);
-  assert.match(css, /grid-template-columns:minmax\(0,1fr\) 126px !important/);
+  assert.match(css, /grid-template-columns:minmax\(0,1fr\) 82px !important/);
   assert.match(css, /grid-template-rows:58px 42px 36px !important/);
-  assert.match(css, /grid-template-columns:repeat\(3,38px\) !important/);
+  assert.match(css, /grid-template-columns:repeat\(2,38px\) !important/);
   assert.match(css, /grid-column:1 \/ -1 !important/);
   assert.match(css, /:has\(\.search\.mobile-search-open\)/);
 });
@@ -86,11 +85,10 @@ test("mobile iOS control treatment is isolated from the desktop dashboard", asyn
   assert.match(menuCss, /auth-logout-button \{[\s\S]*background:\s*rgba\(196, 71, 64, \.24\)/);
 });
 
-test("mobile header actions match Edge AI size and keep deliberate gaps", async () => {
+test("mobile header keeps equal search and theme controls", async () => {
   const menuCss = await readFile(menuCssPath, "utf8");
   assert.match(menuCss, /Mobile control regression contract/);
-  assert.match(menuCss, /mobile-device-button,[\s\S]*mobile-search-toggle,[\s\S]*ai-header-button,[\s\S]*theme-toggle[\s\S]*width:\s*38px\s*!important/);
-  assert.match(menuCss, /mobile-search-toggle,[\s\S]*ai-header-button\s*\{[\s\S]*margin-right:\s*6px\s*!important/);
+  assert.match(menuCss, /mobile-search-toggle,[\s\S]*theme-toggle[\s\S]*width:\s*38px\s*!important/);
 });
 
 test("late-loaded menu stylesheet cannot restore the retired two-row mobile header", async () => {

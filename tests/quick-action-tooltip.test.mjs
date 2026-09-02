@@ -8,7 +8,6 @@ const cssPath = new URL("../app/globals.css", import.meta.url);
 test("quick action buttons expose a clear hover/focus description", async () => {
   const page = await readFile(pagePath, "utf8");
   for (const label of [
-    "SAMPLE AI 보조 패널 열기",
     "SAMPLE 환자·간호 데이터 입력",
     "SAMPLE 알림·데이터 표 보기",
     "로그아웃",
@@ -16,7 +15,7 @@ test("quick action buttons expose a clear hover/focus description", async () => 
   ]) {
     assert.ok(page.includes(label), `missing tooltip label: ${label}`);
   }
-  assert.match(page, /aria-label=\{aiOpen \? "SAMPLE AI 창 닫기" : "SAMPLE AI 열기"\}/);
+  assert.doesNotMatch(page, /SAMPLE AI 보조 패널|SAMPLE AI 열기/);
   assert.match(page, /data-tooltip=\{dark \? "라이트 테마로 전환" : "다크 테마로 전환"\}/);
 });
 

@@ -4117,3 +4117,22 @@ body .app.app.menu-open .html-sidebar.mobile-open .sidebar-control-actions .auth
   .ward-map-room { min-height:76px; }
   .ward-map-room b { font-size:12px; }
 }
+
+/* AI controls are disabled: keep the compact mobile header balanced with only
+ * search and theme actions. The AI and Edge AI elements are not rendered. */
+@media (max-width:1100px) {
+  body .app.app > header.html-header {
+    grid-template-columns:minmax(0,1fr) 82px !important;
+  }
+  body .app.app > header.html-header > .html-actions {
+    grid-template-columns:repeat(2,38px) !important;
+    width:82px !important;
+    min-width:82px !important;
+  }
+  body .app.app > header.html-header > .html-actions .mobile-search-toggle {
+    grid-column:1 !important;
+  }
+  body .app.app > header.html-header > .html-actions .theme-toggle {
+    grid-column:2 !important;
+  }
+}

@@ -132,7 +132,7 @@ test("logo shell stays front-facing while its three bars lean upward-right", asy
   assert.match(css, /\.brand-mark\s*>\s*i:nth-child\(3\)\s*\{[^}]*height:\s*38%\s*!important/);
 });
 
-test("mobile brand stays compact beside the Edge AI trigger", async () => {
+test("mobile brand stays compact beside the header actions", async () => {
   const css = await readMobileContract();
   assert.match(css, /\.mobile-brand-row\s*>\s*\.brand\s*\{[^}]*flex:1 1 auto\s*!important/);
   assert.match(css, /\.mobile-brand-row\s*>\s*\.brand b\s*\{[^}]*font-size:20px\s*!important/);

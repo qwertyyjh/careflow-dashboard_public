@@ -15,7 +15,6 @@ import {
   sampleExportFileName,
   type SampleWorkbookType,
 } from "./sample-xlsx";
-import SampleAiPanel from "./SampleAiPanel";
 import QrWorkspace, { QrCodePreview, createQrCode, type QrToken } from "./qr";
 import { legacyBirthYear, patientAgeLabel } from "./patient-age";
 
@@ -1566,7 +1565,6 @@ function DashboardPage({
   const [dark, setDark] = useState(false);
   const [tab, setTab] = useState<Tab>(initialQrCode ? "qr" : "main");
   const [query, setQuery] = useState("");
-  const [device, setDevice] = useState(false);
   // 데스크톱에서는 첫 화면부터 왼쪽 메뉴를 펼친다. 좁은 화면만 기존처럼
   // 접힌 상태로 시작해 콘텐츠 영역을 우선한다.
   const [mobileMenuOpen, setMobileMenuOpen] = useState(() =>
@@ -1580,13 +1578,9 @@ function DashboardPage({
   );
   const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
   const [fontScale, setFontScale] = useState(100);
-  const [aiOpen, setAiOpen] = useState(false);
-  const [aiMaximized, setAiMaximized] = useState(false);
   const appRef = useRef<HTMLElement>(null);
   const headerRef = useRef<HTMLElement>(null);
   const navRef = useRef<HTMLElement>(null);
-  const deviceWrapRef = useRef<HTMLDivElement>(null);
-  const sidebarDeviceRef = useRef<HTMLDivElement>(null);
   const [store, setStore] = useState<Store>(emptyStore);
   const [db, setDb] = useState("SAMPLE MOCKUP DB 연결 확인 중");
   const [loading, setLoading] = useState(true);
@@ -1621,26 +1615,6 @@ function DashboardPage({
     const timer = window.setInterval(updateCurrentTime, 1000);
     return () => window.clearInterval(timer);
   }, []);
-  useEffect(() => {
-    if (!device) return;
-    const closeOnOutsidePress = (event: PointerEvent) => {
-      if (
-        !deviceWrapRef.current?.contains(event.target as Node) &&
-        !sidebarDeviceRef.current?.contains(event.target as Node)
-      ) {
-        setDevice(false);
-      }
-    };
-    const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setDevice(false);
-    };
-    document.addEventListener("pointerdown", closeOnOutsidePress);
-    document.addEventListener("keydown", closeOnEscape);
-    return () => {
-      document.removeEventListener("pointerdown", closeOnOutsidePress);
-      document.removeEventListener("keydown", closeOnEscape);
-    };
-  }, [device]);
   useEffect(() => {
     const header = headerRef.current;
     if (!header) return;
@@ -2043,40 +2017,6 @@ function DashboardPage({
             ☰
           </button>
           <Logo onHomeClick={() => go("main")} />
-          <div className="device-wrap" ref={deviceWrapRef}>
-            <button
-              className="circle-btn mobile-device-button"
-              type="button"
-              onClick={() => setDevice((open) => !open)}
-              aria-label="Edge AI 상태 확인"
-              aria-expanded={device}
-              aria-controls="edge-ai-status-popover"
-            >
-              <I n="wifi" />
-              <i className="device-dot" />
-            </button>
-            {device && (
-              <div
-                id="edge-ai-status-popover"
-                className="device-popover"
-                role="dialog"
-                aria-label="SAMPLE Edge AI 상태"
-              >
-                <button
-                  className="popover-close"
-                  onClick={() => setDevice(false)}
-                  aria-label="SAMPLE Edge AI 상태 창 닫기"
-                >
-                  ×
-                </button>
-                <b>SAMPLE MOCKUP Edge AI 상태</b>
-                <span className="device-good">
-                  ● SAMPLE Supabase 실시간 연결
-                </span>
-                <span className="device-warn">● MOCKUP 데이터 전용</span>
-              </div>
-            )}
-          </div>
         </div>
         <div className="html-actions">
           <label
@@ -2097,17 +2037,6 @@ function DashboardPage({
             aria-label={mobileSearchOpen ? "SAMPLE 검색 닫기" : "SAMPLE 검색 열기"}
           >
             <I n="search" />
-          </button>
-          <button
-            className={`circle-btn ai-header-button ${aiOpen ? "active" : ""}`}
-            onClick={() => setAiOpen((open) => !open)}
-            aria-expanded={aiOpen}
-            aria-controls="sample-cloud-ai"
-            aria-label={aiOpen ? "SAMPLE AI 창 닫기" : "SAMPLE AI 열기"}
-            title={aiOpen ? "SAMPLE AI 보조 패널 닫기" : "SAMPLE AI 보조 패널 열기"}
-            data-tooltip={aiOpen ? "SAMPLE AI 보조 패널 닫기" : "SAMPLE AI 보조 패널 열기"}
-          >
-            <span>AI</span>
           </button>
           <button
             className="circle-btn"
@@ -2206,48 +2135,11 @@ function DashboardPage({
               ☰
             </button>
             <Logo onHomeClick={() => go("main")} />
-            <div className="sidebar-device-wrap" ref={sidebarDeviceRef}>
-              <button
-                className="circle-btn sidebar-device-button"
-                type="button"
-                onClick={() => setDevice((open) => !open)}
-                aria-label="Edge AI 상태 확인"
-                aria-expanded={device}
-                aria-controls="sidebar-edge-ai-status-popover"
-                title="Edge AI 상태 확인"
-              >
-                <I n="wifi" />
-                <i className="device-dot" />
-              </button>
-              {device && (
-                <div
-                  id="sidebar-edge-ai-status-popover"
-                  className="sidebar-device-popover"
-                  role="dialog"
-                  aria-label="SAMPLE Edge AI 상태"
-                >
-                  <b>SAMPLE MOCKUP Edge AI 상태</b>
-                  <span className="device-good">● SAMPLE Supabase 실시간 연결</span>
-                  <span className="device-warn">● MOCKUP 데이터 전용</span>
-                </div>
-              )}
-            </div>
           </div>
           <div
             className="sidebar-control-actions"
             aria-label="CareFlow 빠른 작업"
           >
-            <button
-              className={`circle-btn ai-header-button ${aiOpen ? "active" : ""}`}
-              onClick={() => setAiOpen((open) => !open)}
-              aria-expanded={aiOpen}
-              aria-controls="sample-cloud-ai"
-              aria-label={aiOpen ? "SAMPLE AI 창 닫기" : "SAMPLE AI 열기"}
-              title={aiOpen ? "SAMPLE AI 보조 패널 닫기" : "SAMPLE AI 보조 패널 열기"}
-              data-tooltip={aiOpen ? "SAMPLE AI 보조 패널 닫기" : "SAMPLE AI 보조 패널 열기"}
-            >
-              <span>AI</span>
-            </button>
             <button
               className="circle-btn"
               onClick={() => go("input")}
@@ -2380,30 +2272,6 @@ function DashboardPage({
           </div>
         </section>
       </div>
-      {aiOpen && (
-        <div
-          className={`ai-header-panel ${aiMaximized ? "maximized" : ""}`}
-          id="sample-cloud-ai"
-        >
-          <SampleAiPanel
-            maximized={aiMaximized}
-            onClose={() => {
-              setAiOpen(false);
-              setAiMaximized(false);
-            }}
-            onToggleMaximize={() => setAiMaximized((open) => !open)}
-          />
-        </div>
-      )}
-      <button
-        className="mobile-ai-trigger"
-        onClick={() => setAiOpen((open) => !open)}
-        aria-expanded={aiOpen}
-        aria-controls="sample-cloud-ai"
-        aria-label={aiOpen ? "SAMPLE AI 창 닫기" : "SAMPLE AI 열기"}
-      >
-        AI <i>●</i>
-      </button>
       <nav className="mobile-bottom-nav" aria-label="모바일 CareFlow 메뉴">
         {[
           { label: "대시보드", tab: "main" as Tab, icon: "home" },
