@@ -2301,7 +2301,7 @@ button, input { font:inherit; } button { cursor:pointer; }
     color:#e7f2ed !important; font-size:20px !important; visibility:visible !important; opacity:1 !important;
   }
   .app:has(.html-sidebar.mobile-open) .sidebar-control-actions .ai-header-button { grid-column:1 !important; grid-row:1 !important; }
-  .app:has(.html-sidebar.mobile-open) .sidebar-control-actions > .circle-btn:not(.ai-header-button):not(.bell-button):not(.auth-logout-button):not(.theme-toggle) { grid-column:2 !important; grid-row:1 !important; }
+  .app:has(.html-sidebar.mobile-open) .sidebar-control-actions > .circle-btn:not(.ai-header-button):not(.bell-button):not(.auth-logout-button):not(.theme-toggle) { grid-column:1 !important; grid-row:1 !important; }
   .app:has(.html-sidebar.mobile-open) .sidebar-control-actions .bell-button { grid-column:3 !important; grid-row:1 !important; }
   .app:has(.html-sidebar.mobile-open) .sidebar-control-actions .auth-logout-button { grid-column:2 !important; grid-row:2 !important; color:#ffb7b0 !important; }
   .app:has(.html-sidebar.mobile-open) .sidebar-control-actions .theme-toggle { grid-column:3 !important; grid-row:2 !important; }
@@ -2521,7 +2521,7 @@ button, input { font:inherit; } button { cursor:pointer; }
     font-size:25px !important;
   }
   .app:has(.html-sidebar.mobile-open) .sidebar-control-actions .ai-header-button { grid-column:1 !important; grid-row:1 !important; font-size:20px !important; }
-  .app:has(.html-sidebar.mobile-open) .sidebar-control-actions > .circle-btn:not(.ai-header-button):not(.bell-button):not(.auth-logout-button):not(.theme-toggle) { grid-column:2 !important; grid-row:1 !important; }
+  .app:has(.html-sidebar.mobile-open) .sidebar-control-actions > .circle-btn:not(.ai-header-button):not(.bell-button):not(.auth-logout-button):not(.theme-toggle) { grid-column:1 !important; grid-row:1 !important; }
   .app:has(.html-sidebar.mobile-open) .sidebar-control-actions .bell-button { grid-column:3 !important; grid-row:1 !important; }
   .app:has(.html-sidebar.mobile-open) .sidebar-control-actions .auth-logout-button { grid-column:2 !important; grid-row:2 !important; color:#f3aaa2 !important; }
   .app:has(.html-sidebar.mobile-open) .sidebar-control-actions .theme-toggle { grid-column:3 !important; grid-row:2 !important; }
