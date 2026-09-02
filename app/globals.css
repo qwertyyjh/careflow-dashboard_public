@@ -3710,6 +3710,37 @@ button, input { font:inherit; } button { cursor:pointer; }
   transform:translateY(-50%);
 }
 
+/* Desktop room status cards: keep each room's related details on one clean row. */
+@media (min-width:761px) {
+  .overview-cards + .panel .zone-card {
+    display:grid;
+    grid-template-columns:31px minmax(0,1fr) auto;
+    align-items:center;
+    gap:9px;
+  }
+  .overview-cards + .panel .zone-card > div {
+    display:flex;
+    align-items:center;
+    gap:10px;
+    min-width:0;
+  }
+  .overview-cards + .panel .zone-card b,
+  .overview-cards + .panel .zone-card .zone-card-detail,
+  .overview-cards + .panel .zone-card .zone-card-detail span {
+    white-space:nowrap;
+  }
+  .overview-cards + .panel .zone-card .zone-card-detail {
+    display:flex;
+    align-items:center;
+    gap:9px;
+    margin-top:0;
+  }
+  .overview-cards + .panel .zone-card > .state {
+    position:static;
+    transform:none;
+  }
+}
+
 /* Mobile visual contract v2: one control row, clean drawer, stacked bottom tabs. */
 @media (max-width:1100px) {
   body .app.app > header.html-header,
