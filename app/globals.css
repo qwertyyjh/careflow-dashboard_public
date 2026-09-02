@@ -3989,3 +3989,32 @@ button, input { font:inherit; } button { cursor:pointer; }
     top:100px !important;
   }
 }
+
+/* Sidebar menu icon scale: one visual size for quick actions, with a quieter logout glyph. */
+.app .html-sidebar .sidebar-control-actions .circle-btn:not(.auth-logout-button) {
+  font-size:24px !important;
+  line-height:1 !important;
+}
+.app .html-sidebar .sidebar-control-actions .circle-btn:not(.auth-logout-button) > .icon {
+  display:grid !important;
+  place-items:center !important;
+  width:1em !important;
+  height:1em !important;
+  font-size:1em !important;
+  line-height:1 !important;
+}
+.app .html-sidebar .sidebar-control-actions .ai-header-button:not(.auth-logout-button) > span {
+  font-size:1em !important;
+  line-height:1 !important;
+}
+.app .html-sidebar .sidebar-control-actions .circle-btn:not(.auth-logout-button) > .icon-table {
+  transform:scale(1.22) !important;
+}
+.app .html-sidebar .sidebar-control-actions .auth-logout-button {
+  font-size:20px !important;
+  line-height:1 !important;
+}
+.app .html-sidebar .sidebar-control-actions .auth-logout-button .logout-glyph {
+  font-size:20px !important;
+  line-height:1 !important;
+}
