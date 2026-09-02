@@ -37,10 +37,23 @@ type Tab =
   | "admin";
 type ShiftLabel = "SAMPLE Day" | "SAMPLE Evening" | "SAMPLE Night";
 type InputKind =
-  "patient" | "vital" | "infusion" | "medication" | "handoff" | "alarm";
+  | "patient"
+  | "staff"
+  | "vital"
+  | "infusion"
+  | "medication"
+  | "handoff"
+  | "alarm";
 type DataKind =
   "patients" | "vitals" | "infusions" | "medications" | "handoffs" | "alarms";
 type PatientViewMode = "patient" | "room" | "ward";
+type PatientSortOrder =
+  | "name-asc"
+  | "name-desc"
+  | "ward-asc"
+  | "ward-desc"
+  | "room-asc"
+  | "room-desc";
 type Patient = {
   id: string;
   patient_code: string;
@@ -62,6 +75,7 @@ type Staff = {
   role: string;
   active: boolean;
   data_origin: string;
+  display_order: number;
 };
 type Alarm = {
   id: string;
@@ -351,6 +365,82 @@ function patientLabel(id: string, patients: Patient[]) {
     "SAMPLE 미지정 환자"
   );
 }
+
+const patientSortOptions: Record<
+  PatientViewMode,
+  Array<{ value: PatientSortOrder; label: string }>
+> = {
+  patient: [
+    { value: "name-asc", label: "환자 가나다순" },
+    { value: "name-desc", label: "환자 가나다 역순" },
+    { value: "ward-asc", label: "병동순" },
+    { value: "ward-desc", label: "병동 역순" },
+  ],
+  room: [
+    { value: "room-asc", label: "병실순 (1호부터)" },
+    { value: "room-desc", label: "병실 역순 (마지막 호부터)" },
+  ],
+  ward: [
+    { value: "ward-asc", label: "병동순 (1동부터)" },
+    { value: "ward-desc", label: "병동 역순 (마지막 동부터)" },
+  ],
+};
+
+const defaultPatientSort: Record<PatientViewMode, PatientSortOrder> = {
+  patient: "name-asc",
+  room: "room-asc",
+  ward: "ward-asc",
+};
+
+const patientCollator = new Intl.Collator("ko-KR", {
+  numeric: true,
+  sensitivity: "base",
+});
+
+function comparePatientSortValue(
+  first: string,
+  second: string,
+  descending = false,
+) {
+  const result = patientCollator.compare(first, second);
+  return descending ? -result : result;
+}
+
+function comparePatients(
+  first: Patient,
+  second: Patient,
+  order: PatientSortOrder,
+) {
+  const primary =
+    order === "name-asc" || order === "name-desc"
+      ? comparePatientSortValue(
+          first.display_name,
+          second.display_name,
+          order === "name-desc",
+        )
+      : order === "room-asc" || order === "room-desc"
+        ? comparePatientSortValue(
+            first.room,
+            second.room,
+            order === "room-desc",
+          )
+        : comparePatientSortValue(
+            first.ward,
+            second.ward,
+            order === "ward-desc",
+          );
+  if (primary !== 0) return primary;
+
+  const wardTie = comparePatientSortValue(first.ward, second.ward);
+  if (wardTie !== 0) return wardTie;
+  const roomTie = comparePatientSortValue(first.room, second.room);
+  if (roomTie !== 0) return roomTie;
+  const bedTie = comparePatientSortValue(first.bed, second.bed);
+  return bedTie !== 0
+    ? bedTie
+    : comparePatientSortValue(first.display_name, second.display_name);
+}
+
 function sample(text: string) {
   return text.startsWith("SAMPLE") ? text : `SAMPLE ${text}`;
 }
@@ -668,6 +758,7 @@ function PatientWorkspace({
   setShowKoreanAge: (value: boolean) => void;
 }) {
   const [viewMode, setViewMode] = useState<PatientViewMode>("patient");
+  const [sortOrder, setSortOrder] = useState<PatientSortOrder>("name-asc");
   const [editing, setEditing] = useState(false);
   const [reordering, setReordering] = useState(false);
   const [orderedPatients, setOrderedPatients] = useState<Patient[]>(patients);
@@ -695,6 +786,19 @@ function PatientWorkspace({
     )
       ? orderedPatients
       : patients;
+  const activeSortOptions = patientSortOptions[viewMode];
+  const activeSortOrder = activeSortOptions.some(
+    (option) => option.value === sortOrder,
+  )
+    ? sortOrder
+    : defaultPatientSort[viewMode];
+  const sortedPatients = useMemo(
+    () =>
+      [...displayPatients].sort((first, second) =>
+        comparePatients(first, second, activeSortOrder),
+      ),
+    [activeSortOrder, displayPatients],
+  );
   useEffect(() => {
     const patient = patients.find((item) => item.id === editingPatientId);
     // eslint-disable-next-line react-hooks/set-state-in-effect
@@ -723,12 +827,12 @@ function PatientWorkspace({
     viewMode === "room"
       ? Array.from(
           new Set(
-            displayPatients.map(
+            sortedPatients.map(
               (patient) => `${patient.ward} · ${patient.room}호`,
             ),
           ),
         )
-      : Array.from(new Set(displayPatients.map((patient) => patient.ward)));
+      : Array.from(new Set(sortedPatients.map((patient) => patient.ward)));
 
   const saveEdit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -886,6 +990,10 @@ function PatientWorkspace({
     setEditing(false);
     setReordering((current) => !current);
     setMessage("");
+  };
+  const changeViewMode = (nextMode: PatientViewMode) => {
+    setViewMode(nextMode);
+    setSortOrder(defaultPatientSort[nextMode]);
   };
   const actions = (
     <div className="patient-workspace-actions">
@@ -1217,7 +1325,7 @@ function PatientWorkspace({
       <section
         className={`patient-grid patient-mode-grid ${reordering ? "reorder-mode" : ""}`}
       >
-        {displayPatients.map((patient) => (
+        {sortedPatients.map((patient) => (
           <div
             className={`patient-drag-item ${reordering ? "is-draggable" : ""}`}
             key={patient.id}
@@ -1240,7 +1348,7 @@ function PatientWorkspace({
       </section>
     ) : (
       groups.map((group) => {
-        const groupPatients = displayPatients.filter((patient) =>
+        const groupPatients = sortedPatients.filter((patient) =>
           viewMode === "room"
             ? `${patient.ward} · ${patient.room}호` === group
             : patient.ward === group,
@@ -1284,17 +1392,34 @@ function PatientWorkspace({
             <button
               key={value}
               className={viewMode === value ? "active" : ""}
-              onClick={() => setViewMode(value)}
+              onClick={() => changeViewMode(value)}
             >
               {label}
             </button>
           ))}
         </div>
+        <div className="patient-sort-control">
+          <label htmlFor="patient-sort-order">정렬 기준</label>
+          <select
+            id="patient-sort-order"
+            aria-label={`${viewMode === "patient" ? "환자별" : viewMode === "room" ? "병실별" : "병동별"} 정렬 기준`}
+            value={activeSortOrder}
+            onChange={(event) =>
+              setSortOrder(event.target.value as PatientSortOrder)
+            }
+          >
+            {activeSortOptions.map((option) => (
+              <option key={option.value} value={option.value}>
+                {option.label}
+              </option>
+            ))}
+          </select>
+        </div>
         {reordering && (
           <p className="reorder-help">
             환자 카드를 드래그해 표시 순서를 바꾼 뒤 <b>순서 저장</b>을
-            눌러주세요. 병실별·병동별 보기에서는 저장된 환자 순서를 기준으로
-            묶어 표시합니다.
+            눌러주세요. 정렬 기준을 선택하면 저장된 표시 순서보다 선택한
+            기준이 우선 적용됩니다.
           </p>
         )}
       </section>
@@ -1340,7 +1465,7 @@ function ManagementWorkspace({
             </span>
             <div>
               <b>데이터 입력</b>
-              <small>환자, 활력징후, 수액, 복약, 인수인계를 입력합니다.</small>
+              <small>환자, 의사·간호사, 활력징후, 수액, 복약, 인수인계를 입력합니다.</small>
             </div>
           </button>
           <button className="setting-card" onClick={() => onTab("excel")}>
@@ -1609,7 +1734,8 @@ function DashboardPage({
       onlySample(
         supabase
           .from("staff")
-          .select("id,display_name,role,active,data_origin")
+          .select("id,display_name,role,active,data_origin,display_order")
+          .order("display_order", { ascending: true })
           .order("display_name"),
       ),
       onlySample(
@@ -3269,10 +3395,12 @@ function Dashboard({
       <>
         <InputPanel
           patients={allStore.patients}
+          staff={allStore.staff}
           kind={inputKind}
           setKind={setInputKind}
           onSaved={onSaved}
         />
+        <StaffManagement staff={allStore.staff} onSaved={onSaved} />
         <PatientManagement patients={allStore.patients} onSaved={onSaved} />
       </>
     );
@@ -4169,11 +4297,13 @@ function ExcelWorkspace({
 
 function InputPanel({
   patients,
+  staff,
   kind,
   setKind,
   onSaved,
 }: {
   patients: Patient[];
+  staff: Staff[];
   kind: InputKind;
   setKind: (kind: InputKind) => void;
   onSaved: () => Promise<void>;
@@ -4226,6 +4356,15 @@ function InputPanel({
             : null,
           data_origin: "SAMPLE",
         }));
+    if (kind === "staff")
+      ({ error } = await supabase.from("staff").insert({
+        display_name: sample(value("display_name")),
+        role: value("role") || "간호사",
+        active: value("active") !== "false",
+        display_order:
+          Math.max(0, ...staff.map((person) => person.display_order || 0)) + 1,
+        data_origin: "SAMPLE",
+      }));
     if (kind === "vital")
       ({ error } = await supabase
         .from("vital_signs")
@@ -4342,6 +4481,30 @@ function InputPanel({
           SAMPLE 특이사항
           <input name="emergency_note" placeholder="예: SAMPLE 특이사항 없음" />
         </label>
+      </>
+    ) : kind === "staff" ? (
+      <>
+        <label>
+          SAMPLE 의료진 이름
+          <input required name="display_name" placeholder="예: SAMPLE 홍길동" />
+        </label>
+        <label>
+          직무
+          <select required name="role" defaultValue="간호사">
+            <option value="간호사">간호사</option>
+            <option value="의사">의사</option>
+          </select>
+        </label>
+        <label>
+          근무 상태
+          <select required name="active" defaultValue="true">
+            <option value="true">근무중</option>
+            <option value="false">휴무</option>
+          </select>
+        </label>
+        <p className="muted full sample-form-note">
+          의사와 간호사 모두 SAMPLE/MOCKUP 의료진 목록으로 관리됩니다.
+        </p>
       </>
     ) : kind === "vital" ? (
       <>
@@ -4529,15 +4692,16 @@ function InputPanel({
     );
   return (
     <section className="panel">
-      <Title ey="SAMPLE INPUT" title="SAMPLE 환자 관련 정보 입력" />
+      <Title ey="SAMPLE INPUT" title="SAMPLE 데이터 입력" />
       <p className="muted">
-        저장 버튼을 누르면 SAMPLE / MOCKUP 전용 Supabase DB에 즉시 저장되고,
+        환자와 의사·간호사 정보를 포함한 SAMPLE / MOCKUP 전용 데이터가 저장되고,
         모든 화면의 표와 카드에 반영됩니다.
       </p>
       <div className="segmented">
         {(
           [
             "patient",
+            "staff",
             "vital",
             "infusion",
             "medication",
@@ -4554,6 +4718,7 @@ function InputPanel({
               (
                 {
                   patient: "환자",
+                  staff: "의사·간호사",
                   vital: "활력징후",
                   infusion: "수액",
                   medication: "복약",
@@ -4582,6 +4747,175 @@ function InputPanel({
           )}
         </div>
       </form>
+    </section>
+  );
+}
+
+function StaffManagement({
+  staff,
+  onSaved,
+}: {
+  staff: Staff[];
+  onSaved: () => Promise<void>;
+}) {
+  const [orderedStaff, setOrderedStaff] = useState<Staff[]>([]);
+  const [editingId, setEditingId] = useState("");
+  const [draftName, setDraftName] = useState("");
+  const [draftRole, setDraftRole] = useState("간호사");
+  const [draftActive, setDraftActive] = useState(true);
+  const [busyId, setBusyId] = useState("");
+  const [message, setMessage] = useState("");
+  const displayedStaff =
+    orderedStaff.length === staff.length &&
+    orderedStaff.every((person, index) => person.id === staff[index]?.id)
+      ? orderedStaff
+      : staff;
+
+  const startEditing = (person: Staff) => {
+    setEditingId(person.id);
+    setDraftName(person.display_name.replace(/^SAMPLE\s*/, ""));
+    setDraftRole(person.role);
+    setDraftActive(person.active);
+    setMessage("");
+  };
+  const saveStaff = async (event: FormEvent<HTMLFormElement>, person: Staff) => {
+    event.preventDefault();
+    if (!supabase || !draftName.trim()) return;
+    setBusyId(person.id);
+    setMessage("");
+    const { error } = await supabase
+      .from("staff")
+      .update({
+        display_name: sample(draftName.trim()),
+        role: draftRole,
+        active: draftActive,
+        updated_at: new Date().toISOString(),
+      })
+      .eq("id", person.id)
+      .eq("data_origin", "SAMPLE");
+    setBusyId("");
+    if (error) {
+      setMessage(`저장 실패: ${formatDbError(error)}`);
+      return;
+    }
+    setEditingId("");
+    setOrderedStaff([]);
+    setMessage("SAMPLE 의료진 정보가 DB에 저장되었습니다.");
+    await onSaved();
+  };
+  const moveStaff = (index: number, direction: -1 | 1) => {
+    const next = [...displayedStaff];
+    const target = index + direction;
+    if (!next[target]) return;
+    [next[index], next[target]] = [next[target], next[index]];
+    setOrderedStaff(next);
+    setMessage("순서가 변경되었습니다. 아래 저장 버튼을 눌러 반영하세요.");
+  };
+  const saveStaffOrder = async () => {
+    if (!supabase) return;
+    setBusyId("order");
+    setMessage("");
+    const results = await Promise.all(
+      displayedStaff.map((person, index) =>
+        supabase
+          .from("staff")
+          .update({
+            display_order: index + 1,
+            updated_at: new Date().toISOString(),
+          })
+          .eq("id", person.id)
+          .eq("data_origin", "SAMPLE"),
+      ),
+    );
+    setBusyId("");
+    const error = results.find((result) => result.error)?.error;
+    if (error) {
+      setMessage(`순서 저장 실패: ${formatDbError(error)}`);
+      return;
+    }
+    setOrderedStaff([]);
+    setMessage("SAMPLE 의료진 표시 순서가 DB에 저장되었습니다.");
+    await onSaved();
+  };
+  return (
+    <section className="panel staff-manager">
+      <Title ey="SAMPLE STAFF MANAGER" title="SAMPLE 의사·간호사 관리" />
+      <p className="muted">
+        SAMPLE 의료진의 이름·직무·근무 상태를 수정하고, 위·아래 버튼으로 표시 순서를 변경할 수 있습니다.
+      </p>
+      <div className="staff-manager-list">
+        {displayedStaff.map((person, index) => (
+          <article className="staff-manager-row" key={person.id}>
+            <div className="staff-manager-summary">
+              <span className="staff-manager-index">{index + 1}</span>
+              <div>
+                <b>{person.display_name}</b>
+                <small>
+                  {person.role} · {person.active ? "근무중" : "휴무"}
+                </small>
+              </div>
+            </div>
+            <div className="row-actions staff-manager-actions">
+              <button
+                className="outline-button"
+                aria-label={`${person.display_name} 수정`}
+                onClick={() => startEditing(person)}
+              >
+                수정
+              </button>
+              <button
+                className="outline-button"
+                aria-label={`${person.display_name} 위로`}
+                disabled={index === 0 || busyId !== ""}
+                onClick={() => moveStaff(index, -1)}
+              >
+                ↑
+              </button>
+              <button
+                className="outline-button"
+                aria-label={`${person.display_name} 아래로`}
+                disabled={index === displayedStaff.length - 1 || busyId !== ""}
+                onClick={() => moveStaff(index, 1)}
+              >
+                ↓
+              </button>
+            </div>
+            {editingId === person.id && (
+              <form className="staff-edit-form" onSubmit={(event) => void saveStaff(event, person)}>
+                <label>
+                  이름
+                  <input value={draftName} onChange={(event) => setDraftName(event.target.value)} required />
+                </label>
+                <label>
+                  직무
+                  <select value={draftRole} onChange={(event) => setDraftRole(event.target.value)}>
+                    <option value="간호사">간호사</option>
+                    <option value="의사">의사</option>
+                  </select>
+                </label>
+                <label>
+                  상태
+                  <select value={draftActive ? "true" : "false"} onChange={(event) => setDraftActive(event.target.value === "true")}>
+                    <option value="true">근무중</option>
+                    <option value="false">휴무</option>
+                  </select>
+                </label>
+                <button className="primary-button" disabled={busyId === person.id}>
+                  {busyId === person.id ? "저장 중…" : "수정 저장"}
+                </button>
+              </form>
+            )}
+          </article>
+        ))}
+      </div>
+      <div className="form-actions staff-order-actions">
+        <button className="primary-button" disabled={busyId !== "" || displayedStaff.length < 2} onClick={() => void saveStaffOrder()}>
+          SAMPLE 의료진 순서 저장
+        </button>
+        {message && (
+          <span className={message.includes("실패") ? "form-error" : "form-success"}>{message}</span>
+        )}
+      </div>
     </section>
   );
 }

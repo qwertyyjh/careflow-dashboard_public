@@ -398,6 +398,19 @@ button, input { font:inherit; } button { cursor:pointer; }
 /* SAMPLE 환자 관리: 데스크탑·모바일 모두 같은 간격과 조작 순서를 유지한다. */
 .patient-manager { margin-top:var(--careflow-shape-gap); }
 .patient-add-form { margin-bottom:var(--careflow-shape-gap); padding:14px; border:1px solid var(--line); border-radius:14px; background:var(--soft); }
+.sample-form-note { margin:0; align-self:end; }
+.staff-manager { margin-top:var(--careflow-shape-gap); }
+.staff-manager-list { display:grid; gap:8px; }
+.staff-manager-row { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:10px; align-items:center; padding:12px; border:1px solid var(--line); border-radius:12px; background:var(--soft); }
+.staff-manager-summary { display:flex; align-items:center; gap:10px; min-width:0; }
+.staff-manager-summary > div { display:grid; gap:3px; min-width:0; }
+.staff-manager-summary b,.staff-manager-summary small { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.staff-manager-index { display:grid; place-items:center; width:28px; height:28px; flex:0 0 28px; border-radius:50%; background:var(--accent-soft); color:var(--accent); font-weight:900; }
+.staff-manager-actions { justify-content:flex-end; }
+.staff-edit-form { grid-column:1 / -1; display:grid; grid-template-columns:repeat(3,minmax(0,1fr)) auto; gap:10px; align-items:end; padding-top:10px; border-top:1px solid var(--line); }
+.staff-edit-form label { display:flex; flex-direction:column; gap:6px; color:var(--muted); font-size:11px; font-weight:800; }
+.staff-edit-form input,.staff-edit-form select { min-height:38px; box-sizing:border-box; padding:8px 9px; border:1px solid var(--line); border-radius:9px; background:var(--page); color:var(--ink); font:inherit; }
+.staff-order-actions { margin-top:12px; }
 .patient-manager-table { margin-top:0; }
 .patient-manager-table table { min-width:1080px; }
 .patient-manager-table td { vertical-align:middle; }
@@ -453,6 +466,10 @@ button, input { font:inherit; } button { cursor:pointer; }
   .overview-cards + .panel .zone-grid { grid-template-columns:1fr; }
   .overview-cards + .panel .zone-card { height:auto; min-height:76px; }
   .patient-add-form { padding:12px; }
+  .staff-manager-row { grid-template-columns:1fr; }
+  .staff-manager-actions { justify-content:flex-start; }
+  .staff-edit-form { grid-template-columns:1fr; }
+  .staff-edit-form .primary-button { width:100%; }
   .ai-provider-row,.ai-form-footer { align-items:stretch; flex-direction:column; }
   .ai-status { flex-basis:auto; text-align:left; }
   .ai-header-panel { top:188px; right:14px; width:calc(100vw - 28px); max-height:calc(100vh - 204px); }
@@ -1785,6 +1802,9 @@ button, input { font:inherit; } button { cursor:pointer; }
 .view-mode-switch > span { margin-right:3px; color:var(--muted); font-size:11px; font-weight:900; }
 .view-mode-switch button { min-height:34px; padding:0 14px; border:1px solid var(--line); border-radius:999px; background:var(--panel); color:var(--muted); font-size:11px; font-weight:900; }
 .view-mode-switch button.active { border-color:var(--accent); background:var(--accent); color:#fff; }
+.patient-sort-control { display:flex; align-items:center; gap:8px; margin-top:10px; }
+.patient-sort-control label { color:var(--muted); font-size:11px; font-weight:900; white-space:nowrap; }
+.patient-sort-control select { min-height:34px; min-width:220px; padding:0 30px 0 12px; border:1px solid var(--line); border-radius:10px; background:var(--panel); color:var(--ink); font-size:11px; font-weight:800; }
 .patient-workspace,.management-workspace { display:flex; flex-direction:column; gap:var(--careflow-shape-gap); }
 .patient-mode-grid { margin-top:0; }
 .patient-group { margin-top:0 !important; }
@@ -1894,6 +1914,8 @@ button, input { font:inherit; } button { cursor:pointer; }
   .view-mode-switch { align-items:stretch; }
   .view-mode-switch > span { width:100%; }
   .view-mode-switch button { flex:1; min-width:0; padding-inline:8px; }
+  .patient-sort-control { align-items:stretch; flex-direction:column; }
+  .patient-sort-control select { width:100%; min-width:0; }
   .qr-paper-select { width:100%; }
   .patient-workspace-actions { width:100%; justify-content:flex-start; }
   .patient-workspace-actions button { flex:1 1 auto; min-width:0; }
