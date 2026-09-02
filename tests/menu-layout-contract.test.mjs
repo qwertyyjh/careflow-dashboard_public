@@ -144,6 +144,7 @@ test("AI removal keeps the mobile drawer controls mapped by role", async () => {
   const css = await readMobileContract();
   assert.match(page, /className="circle-btn sidebar-input-button"/);
   assert.match(css, /AI removal drawer repair/);
+  assert.match(css, /Specificity lock for the open drawer/);
   assert.match(css, /sidebar-input-button\s*\{[^}]*grid-column:1\s*!important;[^}]*grid-row:1\s*!important/);
   assert.match(css, /bell-button\s*\{[^}]*grid-column:2\s*!important;[^}]*grid-row:1\s*!important/);
   assert.match(css, /auth-logout-button\s*\{[^}]*grid-column:1\s*!important;[^}]*grid-row:2\s*!important;[^}]*width:42px\s*!important/);

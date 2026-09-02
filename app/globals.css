@@ -3741,6 +3741,7 @@ button, input { font:inherit; } button { cursor:pointer; }
   }
 }
 
+
 /* Mobile visual contract v2: one control row, clean drawer, stacked bottom tabs. */
 @media (max-width:1100px) {
   body .app.app > header.html-header,
@@ -4228,5 +4229,73 @@ body .app.app.menu-open .html-sidebar.mobile-open .sidebar-control-actions .auth
     overflow:hidden !important;
     text-overflow:ellipsis !important;
     white-space:nowrap !important;
+  }
+}
+
+/* Specificity lock for the open drawer. Historical `.menu-open.menu-open`
+ * selectors otherwise remap the remaining controls into the removed AI slots. */
+@media (max-width:1100px) {
+  body .app.app.menu-open.menu-open > header.html-header.html-header > .mobile-brand-row,
+  body .app.app.menu-open.menu-open > header.html-header.html-header > .html-actions {
+    display:contents !important;
+  }
+  body .app.app.menu-open.menu-open > header.html-header.html-header > .mobile-brand-row > .mobile-menu-button {
+    display:grid !important;
+    grid-column:1 !important;
+    grid-row:1 !important;
+    margin:0 !important;
+  }
+  body .app.app.menu-open.menu-open > header.html-header.html-header > .mobile-brand-row > .brand {
+    grid-column:2 !important;
+    grid-row:1 !important;
+    justify-self:start !important;
+    margin:0 !important;
+  }
+  body .app.app.menu-open.menu-open > header.html-header.html-header > .html-actions > .mobile-search-toggle {
+    grid-column:3 !important;
+    grid-row:1 !important;
+    margin:0 !important;
+  }
+  body .app.app.menu-open.menu-open > header.html-header.html-header > .html-actions > .theme-toggle {
+    grid-column:4 !important;
+    grid-row:1 !important;
+    margin:0 !important;
+  }
+  body .app.app.menu-open.menu-open .html-sidebar.mobile-open {
+    height:calc(100dvh - 58px - 85px - env(safe-area-inset-bottom)) !important;
+    min-height:0 !important;
+  }
+  body .app.app.menu-open.menu-open .html-sidebar.mobile-open > .sidebar-control-actions {
+    grid-template-columns:repeat(2,42px) !important;
+    grid-template-rows:42px 42px 22px !important;
+    justify-content:center !important;
+    gap:9px 16px !important;
+    width:202px !important;
+    max-width:202px !important;
+  }
+  body .app.app.menu-open.menu-open .html-sidebar.mobile-open .sidebar-control-actions > .sidebar-input-button {
+    grid-column:1 !important;
+    grid-row:1 !important;
+  }
+  body .app.app.menu-open.menu-open .html-sidebar.mobile-open .sidebar-control-actions > .bell-button {
+    grid-column:2 !important;
+    grid-row:1 !important;
+  }
+  body .app.app.menu-open.menu-open .html-sidebar.mobile-open .sidebar-control-actions > .auth-logout-button {
+    grid-column:1 !important;
+    grid-row:2 !important;
+    width:42px !important;
+    min-width:42px !important;
+  }
+  body .app.app.menu-open.menu-open .html-sidebar.mobile-open .sidebar-control-actions > .theme-toggle {
+    grid-column:2 !important;
+    grid-row:2 !important;
+  }
+  body .app.app.menu-open.menu-open .html-sidebar.mobile-open .sidebar-control-actions > .sidebar-account-button {
+    grid-column:1 / -1 !important;
+    grid-row:3 !important;
+    justify-self:center !important;
+    width:202px !important;
+    max-width:202px !important;
   }
 }
