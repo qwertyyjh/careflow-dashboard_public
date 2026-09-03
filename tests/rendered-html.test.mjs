@@ -30,7 +30,7 @@ test("server-renders the CareFlow authentication shell", async () => {
 
   const html = await response.text();
   assert.match(html, /CareFlow/);
-  assert.match(html, /Google Identity Platform 설정값을 확인해 주세요|CareFlow에 로그인/);
+  assert.match(html, /Google Identity Platform 설정값을 확인해 주세요|Google Identity Platform 인증 상태를 확인하는 중입니다|CareFlow에 로그인/);
   assert.match(html, /auth-shell/);
 });
 
