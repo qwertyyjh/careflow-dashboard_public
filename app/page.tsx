@@ -249,7 +249,7 @@ const fallAlertSampleStore: Store = {
 };
 const CARE_FLOW_API_URL =
   process.env.NEXT_PUBLIC_CAREFLOW_API_URL ||
-  "https://careflow-backend-f6maldwbfa-du.a.run.app";
+  "https://careflow-backend-test-482750088123.asia-northeast3.run.app";
 
 function postgresStoreFromPayload(payload: {
   patients?: Array<Record<string, unknown>>;
