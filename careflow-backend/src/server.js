@@ -57,8 +57,16 @@ app.get('/health/db', async (_req, res) => {
   }
 
   try {
-    const result = await pool.query('SELECT 1 AS ok');
-    return res.json({ ok: result.rows[0]?.ok === 1 });
+    const result = await pool.query(`
+      SELECT COUNT(*)::int AS table_count
+      FROM information_schema.tables
+      WHERE table_schema = 'public'
+        AND table_name = ANY($1::text[])
+    `, [['patients', 'staff', 'devices', 'fall_detection_events', 'alarm_events']]);
+    return res.json({
+      ok: result.rows[0]?.table_count === 5,
+      required_tables: result.rows[0]?.table_count === 5,
+    });
   } catch {
     return res.status(503).json({ ok: false, error: 'Database connection failed' });
   }
