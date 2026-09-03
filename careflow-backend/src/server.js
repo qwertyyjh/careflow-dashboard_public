@@ -42,17 +42,30 @@ const USERNAME_LOOKUP_WINDOW_MS = 60_000;
 const USERNAME_LOOKUP_LIMIT = 20;
 
 const requireAdminIdentity = async (req, res, next) => {
-  await requireIdentity(req, res, () => {
-    const email = String(req.identity.email || '').trim().toLowerCase();
-    const username = String(req.identity.name || '').trim().toLowerCase();
-    if (
-      req.identity.email_verified !== true ||
-      email !== ADMIN_EMAIL ||
-      username !== ADMIN_USERNAME
-    ) {
+  await requireIdentity(req, res, async () => {
+    if (!pool) return res.status(503).json({ ok: false, error: 'Database configuration is missing' });
+    try {
+      const user = await auth.getUser(req.identity.uid);
+      const email = String(user.email || '').trim().toLowerCase();
+      const username = String(user.displayName || '').trim().toLowerCase();
+      const mapping = await pool.query(
+        `SELECT 1 FROM public.auth_usernames
+         WHERE user_id = $1 AND username_normalized = $2
+         LIMIT 1`,
+        [user.uid, ADMIN_USERNAME],
+      );
+      if (
+        user.emailVerified !== true ||
+        email !== ADMIN_EMAIL ||
+        username !== ADMIN_USERNAME ||
+        mapping.rowCount !== 1
+      ) {
+        return res.status(403).json({ ok: false, error: 'Admin access required' });
+      }
+      return next();
+    } catch {
       return res.status(403).json({ ok: false, error: 'Admin access required' });
     }
-    return next();
   });
 };
 
@@ -134,10 +147,18 @@ app.post('/api/auth/claim-username', requireIdentity, async (req, res) => {
     return res.status(400).json({ ok: false, error: 'Invalid username' });
   }
   try {
+    const email = String(req.identity.email || '').trim().toLowerCase();
+    const allowed = await pool.query(
+      `SELECT 1 FROM public.signup_allowlist
+       WHERE lower(email) = $1 AND active = true
+       LIMIT 1`,
+      [email],
+    );
+    if (!allowed.rowCount) return res.status(403).json({ ok: false, error: 'Signup is not allowed for this email' });
     await pool.query(
       `INSERT INTO public.auth_usernames (username, user_id, email)
        VALUES ($1, $2, $3)`,
-      [username, req.identity.uid, req.identity.email || null],
+      [username, req.identity.uid, email || null],
     );
     return res.status(201).json({ ok: true });
   } catch (error) {
@@ -180,6 +201,131 @@ app.post('/api/alarms/:id/acknowledge', requireIdentity, async (req, res) => {
 
 app.get('/api/admin/access', requireAdminIdentity, (_req, res) => {
   res.json({ ok: true, admin: true });
+});
+
+app.get('/api/admin/signup-allowlist', requireAdminIdentity, async (_req, res) => {
+  try {
+    const result = await pool.query(
+      'SELECT id, email, active, created_at FROM public.signup_allowlist ORDER BY created_at DESC',
+    );
+    return res.json({ ok: true, entries: result.rows });
+  } catch {
+    return res.status(503).json({ ok: false, error: 'Allowlist query failed' });
+  }
+});
+
+app.post('/api/admin/signup-allowlist', requireAdminIdentity, async (req, res) => {
+  const email = String(req.body?.email || '').trim().toLowerCase();
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    return res.status(400).json({ ok: false, error: 'Invalid email' });
+  }
+  try {
+    const result = await pool.query(
+      `INSERT INTO public.signup_allowlist (email, active)
+       VALUES ($1, true)
+       ON CONFLICT ((lower(email))) DO UPDATE SET active = true
+       RETURNING id, email, active, created_at`,
+      [email],
+    );
+    return res.status(201).json({ ok: true, entry: result.rows[0] });
+  } catch {
+    return res.status(503).json({ ok: false, error: 'Allowlist update failed' });
+  }
+});
+
+app.patch('/api/admin/signup-allowlist/:id', requireAdminIdentity, async (req, res) => {
+  if (!/^[0-9a-f-]{36}$/i.test(req.params.id) || typeof req.body?.active !== 'boolean') {
+    return res.status(400).json({ ok: false, error: 'Invalid allowlist request' });
+  }
+  try {
+    const result = await pool.query(
+      `UPDATE public.signup_allowlist SET active = $2 WHERE id = $1
+       RETURNING id, email, active, created_at`,
+      [req.params.id, req.body.active],
+    );
+    if (!result.rowCount) return res.status(404).json({ ok: false, error: 'Allowlist entry not found' });
+    return res.json({ ok: true, entry: result.rows[0] });
+  } catch {
+    return res.status(503).json({ ok: false, error: 'Allowlist update failed' });
+  }
+});
+
+app.delete('/api/admin/signup-allowlist/:id', requireAdminIdentity, async (req, res) => {
+  if (!/^[0-9a-f-]{36}$/i.test(req.params.id)) {
+    return res.status(400).json({ ok: false, error: 'Invalid allowlist request' });
+  }
+  try {
+    const result = await pool.query(
+      `DELETE FROM public.signup_allowlist
+       WHERE id = $1 AND lower(email) <> $2
+       RETURNING id`,
+      [req.params.id, ADMIN_EMAIL],
+    );
+    if (!result.rowCount) return res.status(400).json({ ok: false, error: 'Admin allowlist entry cannot be removed' });
+    return res.json({ ok: true });
+  } catch {
+    return res.status(503).json({ ok: false, error: 'Allowlist delete failed' });
+  }
+});
+
+const adminAccount = (user, mapping) => ({
+  id: user.uid,
+  email: user.email || '',
+  email_confirmed_at: user.emailVerified ? user.metadata?.lastSignInTime || user.metadata?.creationTime || null : null,
+  created_at: user.metadata?.creationTime || null,
+  last_sign_in_at: user.metadata?.lastSignInTime || null,
+  banned_until: null,
+  username: mapping?.username || '',
+  display_name: user.displayName || '',
+  role: user.email?.toLowerCase() === ADMIN_EMAIL && mapping?.username?.toLowerCase() === ADMIN_USERNAME ? 'admin' : 'user',
+  banned: user.disabled === true,
+});
+
+app.get('/api/admin/accounts', requireAdminIdentity, async (_req, res) => {
+  try {
+    const users = [];
+    let pageToken;
+    do {
+      const page = await auth.listUsers(1000, pageToken);
+      users.push(...page.users);
+      pageToken = page.pageToken;
+    } while (pageToken && users.length < 5000);
+    const ids = users.map((user) => user.uid);
+    const mappings = ids.length
+      ? await pool.query('SELECT user_id, username FROM public.auth_usernames WHERE user_id = ANY($1::text[])', [ids])
+      : { rows: [] };
+    const mappingById = new Map(mappings.rows.map((row) => [row.user_id, row]));
+    return res.json({ ok: true, accounts: users.map((user) => adminAccount(user, mappingById.get(user.uid))) });
+  } catch {
+    return res.status(503).json({ ok: false, error: 'Account query failed' });
+  }
+});
+
+app.patch('/api/admin/accounts/:id', requireAdminIdentity, async (req, res) => {
+  if (!/^[A-Za-z0-9_-]{20,128}$/.test(req.params.id) || typeof req.body?.banned !== 'boolean') {
+    return res.status(400).json({ ok: false, error: 'Invalid account request' });
+  }
+  try {
+    const target = await auth.getUser(req.params.id);
+    if (target.email?.toLowerCase() === ADMIN_EMAIL) return res.status(400).json({ ok: false, error: 'Admin account cannot be changed' });
+    await auth.updateUser(target.uid, { disabled: req.body.banned });
+    return res.json({ ok: true, message: req.body.banned ? 'Account suspended' : 'Account suspension removed' });
+  } catch {
+    return res.status(503).json({ ok: false, error: 'Account update failed' });
+  }
+});
+
+app.delete('/api/admin/accounts/:id', requireAdminIdentity, async (req, res) => {
+  if (!/^[A-Za-z0-9_-]{20,128}$/.test(req.params.id)) return res.status(400).json({ ok: false, error: 'Invalid account request' });
+  try {
+    const target = await auth.getUser(req.params.id);
+    if (target.email?.toLowerCase() === ADMIN_EMAIL) return res.status(400).json({ ok: false, error: 'Admin account cannot be deleted' });
+    await auth.deleteUser(target.uid);
+    await pool.query('DELETE FROM public.auth_usernames WHERE user_id = $1', [target.uid]);
+    return res.json({ ok: true, message: 'Account deleted' });
+  } catch {
+    return res.status(503).json({ ok: false, error: 'Account delete failed' });
+  }
 });
 
 const server = app.listen(port, '0.0.0.0', () => {

@@ -2712,6 +2712,19 @@ type ManagedAccount = {
   banned: boolean;
 };
 
+async function careFlowAdminFetch(path: string, init: RequestInit = {}) {
+  const token = await identityAuth?.currentUser?.getIdToken();
+  if (!token) throw new Error("관리자 인증 세션이 없습니다.");
+  return fetch(`${CARE_FLOW_API_URL}${path}`, {
+    ...init,
+    headers: {
+      "Content-Type": "application/json",
+      ...(init.headers ?? {}),
+      Authorization: `Bearer ${token}`,
+    },
+  });
+}
+
 function AdminWorkspace({ userId }: { userId: string }) {
   const [entries, setEntries] = useState<AllowlistEntry[]>([]);
   const [accounts, setAccounts] = useState<ManagedAccount[]>([]);
@@ -2721,33 +2734,24 @@ function AdminWorkspace({ userId }: { userId: string }) {
   const [busy, setBusy] = useState(false);
   const [accountBusy, setAccountBusy] = useState(false);
   const load = useCallback(async () => {
-    if (!supabase) return;
-    const { data, error } = await supabase
-      .from("signup_allowlist")
-      .select("id,email,active,created_at")
-      .order("created_at", { ascending: false });
-    if (error) {
-      setMessage(`허용 목록 조회 실패: ${formatDbError(error)}`);
-      return;
+    try {
+      const response = await careFlowAdminFetch("/api/admin/signup-allowlist");
+      const data = (await response.json()) as { entries?: AllowlistEntry[]; error?: string };
+      if (!response.ok) throw new Error(data.error ?? "허용 목록을 조회하지 못했습니다.");
+      setEntries(data.entries ?? []);
+    } catch (error) {
+      setMessage(`허용 목록 조회 실패: ${error instanceof Error ? error.message : "요청을 처리하지 못했습니다."}`);
     }
-    setEntries((data ?? []) as AllowlistEntry[]);
   }, []);
   const loadAccounts = useCallback(async () => {
-    if (!supabase) return;
-    const { data, error } = await supabase.functions.invoke<{
-      ok?: boolean;
-      accounts?: ManagedAccount[];
-      message?: string;
-    }>("admin-account-management", { body: { action: "list" } });
-    if (error || !data?.ok) {
-      const rawMessage = data?.message ?? error?.message ?? "";
-      const message = /edge function returned a non-2xx status code/i.test(rawMessage)
-        ? "관리자 인증 세션이 만료되었거나 관리자 권한이 확인되지 않았습니다. 다시 로그인해 주세요."
-        : rawMessage || "관리자 권한을 확인해 주세요.";
-      setAccountMessage(`계정 현황 조회 실패: ${message}`);
-      return;
+    try {
+      const response = await careFlowAdminFetch("/api/admin/accounts");
+      const data = (await response.json()) as { accounts?: ManagedAccount[]; error?: string };
+      if (!response.ok) throw new Error(data.error ?? "계정 현황을 조회하지 못했습니다.");
+      setAccounts(data.accounts ?? []);
+    } catch (error) {
+      setAccountMessage(`계정 현황 조회 실패: ${error instanceof Error ? error.message : "요청을 처리하지 못했습니다."}`);
     }
-    setAccounts(data.accounts ?? []);
   }, []);
   useEffect(() => {
     const timer = window.setTimeout(() => void load(), 0);
@@ -2757,19 +2761,6 @@ function AdminWorkspace({ userId }: { userId: string }) {
     const timer = window.setTimeout(() => void loadAccounts(), 0);
     return () => window.clearTimeout(timer);
   }, [loadAccounts]);
-  if (!supabase) {
-    return (
-      <section className="admin-workspace">
-        <section className="panel">
-          <h2>관리자 모드</h2>
-          <p>
-            {ADMIN_EMAIL} 계정으로 관리자 인증이 완료되었습니다. 계정 현황과
-            가입 허용 목록 관리는 PostgreSQL 관리자 API 연결 후 사용할 수 있습니다.
-          </p>
-        </section>
-      </section>
-    );
-  }
   const add = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const normalized = email.trim().toLowerCase();
@@ -2777,77 +2768,82 @@ function AdminWorkspace({ userId }: { userId: string }) {
       setMessage("유효한 이메일 주소를 입력해 주세요.");
       return;
     }
-    if (!supabase) return;
     setBusy(true);
     setMessage("");
-    const { error } = await supabase
-      .from("signup_allowlist")
-      .insert({ email: normalized, active: true });
-    setBusy(false);
-    if (error) {
-      setMessage(`추가 실패: ${formatDbError(error)}`);
+    try {
+      const response = await careFlowAdminFetch("/api/admin/signup-allowlist", {
+        method: "POST",
+        body: JSON.stringify({ email: normalized }),
+      });
+      const data = (await response.json()) as { error?: string };
+      if (!response.ok) throw new Error(data.error ?? "허용 목록을 변경하지 못했습니다.");
+    } catch (error) {
+      setMessage(`추가 실패: ${error instanceof Error ? error.message : "요청을 처리하지 못했습니다."}`);
       return;
+    } finally {
+      setBusy(false);
     }
     setEmail("");
     setMessage("회원가입 허용 이메일을 추가했습니다.");
     await load();
   };
   const toggle = async (entry: AllowlistEntry) => {
-    if (!supabase) return;
     setBusy(true);
     setMessage("");
-    const { error } = await supabase
-      .from("signup_allowlist")
-      .update({ active: !entry.active })
-      .eq("id", entry.id);
-    setBusy(false);
-    if (error) {
-      setMessage(`변경 실패: ${formatDbError(error)}`);
+    try {
+      const response = await careFlowAdminFetch(`/api/admin/signup-allowlist/${entry.id}`, {
+        method: "PATCH",
+        body: JSON.stringify({ active: !entry.active }),
+      });
+      const data = (await response.json()) as { error?: string };
+      if (!response.ok) throw new Error(data.error ?? "허용 목록을 변경하지 못했습니다.");
+    } catch (error) {
+      setMessage(`변경 실패: ${error instanceof Error ? error.message : "요청을 처리하지 못했습니다."}`);
       return;
+    } finally {
+      setBusy(false);
     }
     await load();
   };
   const remove = async (entry: AllowlistEntry) => {
     if (
-      !supabase ||
       !window.confirm(`${entry.email}을(를) 가입 허용 목록에서 삭제할까요?`)
     )
       return;
     setBusy(true);
     setMessage("");
-    const { error } = await supabase
-      .from("signup_allowlist")
-      .delete()
-      .eq("id", entry.id);
-    setBusy(false);
-    if (error) {
-      setMessage(`삭제 실패: ${formatDbError(error)}`);
+    try {
+      const response = await careFlowAdminFetch(`/api/admin/signup-allowlist/${entry.id}`, { method: "DELETE" });
+      const data = (await response.json()) as { error?: string };
+      if (!response.ok) throw new Error(data.error ?? "허용 목록을 삭제하지 못했습니다.");
+    } catch (error) {
+      setMessage(`삭제 실패: ${error instanceof Error ? error.message : "요청을 처리하지 못했습니다."}`);
       return;
+    } finally {
+      setBusy(false);
     }
     setMessage("회원가입 허용 이메일을 삭제했습니다.");
     await load();
   };
   const accountAction = async (account: ManagedAccount, action: "set_ban" | "delete") => {
-    if (!supabase || account.id === userId || account.role === "admin") return;
+    if (account.id === userId || account.role === "admin") return;
     if (action === "delete" && !window.confirm(`${account.email} 계정을 삭제할까요?`)) return;
     setAccountBusy(true);
     setAccountMessage("");
-    const { data, error } = await supabase.functions.invoke<{
-      ok?: boolean;
-      message?: string;
-    }>("admin-account-management", {
-      body: {
-        action,
-        userId: account.id,
-        ...(action === "set_ban" ? { banned: !account.banned } : {}),
-      },
-    });
-    setAccountBusy(false);
-    if (error || !data?.ok) {
-      setAccountMessage(`계정 작업 실패: ${data?.message ?? error?.message ?? "요청을 처리하지 못했습니다."}`);
+    try {
+      const response = await careFlowAdminFetch(`/api/admin/accounts/${account.id}`, {
+        method: action === "delete" ? "DELETE" : "PATCH",
+        ...(action === "set_ban" ? { body: JSON.stringify({ banned: !account.banned }) } : {}),
+      });
+      const data = (await response.json()) as { ok?: boolean; message?: string; error?: string };
+      if (!response.ok || !data.ok) throw new Error(data.message ?? data.error ?? "요청을 처리하지 못했습니다.");
+      setAccountMessage(data.message ?? "계정 정보를 변경했습니다.");
+    } catch (error) {
+      setAccountMessage(`계정 작업 실패: ${error instanceof Error ? error.message : "요청을 처리하지 못했습니다."}`);
       return;
+    } finally {
+      setAccountBusy(false);
     }
-    setAccountMessage(data.message ?? "계정 정보를 변경했습니다.");
     await loadAccounts();
   };
   return (
