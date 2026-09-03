@@ -2260,9 +2260,9 @@ function DashboardPage({
             <button
               className="circle-btn bell-button"
               onClick={() => go("alarms")}
-              aria-label="SAMPLE 데이터 표"
-              title="SAMPLE 알림·데이터 표 보기"
-              data-tooltip="SAMPLE 알림·데이터 표 보기"
+              aria-label="SAMPLE 알람센터"
+              title="SAMPLE 알람센터"
+              data-tooltip="SAMPLE 알람센터"
             >
               <I n="table" />
               {activeAlarms.length > 0 && <i className="bell-dot" />}

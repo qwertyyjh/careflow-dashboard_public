@@ -152,6 +152,22 @@ test("AI removal keeps the mobile drawer controls mapped by role", async () => {
   assert.match(css, /height:calc\(100dvh - 58px - 85px - env\(safe-area-inset-bottom\)\)\s*!important/);
 });
 
+test("quick actions stay centered in the requested two-by-two order", async () => {
+  const css = await readFile(globalsPath, "utf8");
+  const marker = "/* Final quick-action contract: four controls are a centered 2x2 grid.";
+  const start = css.lastIndexOf(marker);
+  assert.notEqual(start, -1, "expected the final quick-action contract");
+  const contract = css.slice(start);
+  assert.match(contract, /grid-template-areas:\"input bell\" \"logout theme\" \"account account\"\s*!important/);
+  assert.match(contract, /sidebar-input-button\s*\{\s*grid-area:input\s*!important/);
+  assert.match(contract, /bell-button\s*\{\s*grid-area:bell\s*!important/);
+  assert.match(contract, /auth-logout-button\s*\{\s*grid-area:logout\s*!important/);
+  assert.match(contract, /theme-toggle\s*\{\s*grid-area:theme\s*!important/);
+  assert.match(contract, /sidebar-account-button\s*\{[\s\S]*grid-area:account\s*!important/);
+  const page = await readFile(pagePath, "utf8");
+  assert.match(page, /aria-label=\"SAMPLE 알람센터\"/);
+});
+
 test("bottom navigation stacks each icon above its label", async () => {
   const css = await readMobileContract();
   assert.match(css, /\.mobile-bottom-nav\s*>\s*button\s*\{[^}]*flex-direction:column\s*!important/);
