@@ -5404,10 +5404,6 @@ function DataPanel({
   const patient = (id: string) => patientLabel(id, store.patients);
   const tabs: [DataKind, string][] = [
     ["patients", "환자"],
-    ["vitals", "활력징후"],
-    ["infusions", "수액"],
-    ["medications", "복약"],
-    ["handoffs", "인수인계"],
     ["alarms", "알림"],
   ];
   const table =
@@ -5562,10 +5558,9 @@ function DataPanel({
     );
   return (
     <section className="panel">
-      <Title ey="SAMPLE DATA TABLE" title="SAMPLE Supabase DB 표" />
+      <Title ey="SAMPLE DATA TABLE" title="SAMPLE 환자·낙상 알림 표" />
       <p className="muted">
-        모바일에서는 표를 좌우로 밀어 모든 열을 확인할 수 있으며, 데스크탑과
-        동일한 데이터가 표시됩니다.
+        환자 정보와 낙상 알림 확인에 필요한 SAMPLE / MOCKUP 데이터만 표시합니다.
       </p>
       <div className="segmented">
         {tabs.map(([value, label]) => (
