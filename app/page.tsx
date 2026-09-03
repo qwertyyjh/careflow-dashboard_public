@@ -248,8 +248,7 @@ const fallAlertSampleStore: Store = {
   alarms: [{ id: "sample-fall-102", alarm_type: "낙상 의심", message: "SAMPLE 카메라 02에서 낙상 의심 상황이 감지되었습니다.", severity: "높음", occurred_at: new Date().toISOString(), acknowledged_at: null, patient_id: "sample-patient-102", data_origin: "SAMPLE" }],
 };
 const CARE_FLOW_API_URL =
-  process.env.NEXT_PUBLIC_CAREFLOW_API_URL ||
-  "https://careflow-backend-test-482750088123.asia-northeast3.run.app";
+  process.env.NEXT_PUBLIC_CAREFLOW_API_URL || "";
 
 function postgresStoreFromPayload(payload: {
   patients?: Array<Record<string, unknown>>;
