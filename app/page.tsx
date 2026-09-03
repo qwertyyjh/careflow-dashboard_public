@@ -24,6 +24,7 @@ import {
   signInWithEmailAndPassword,
   signInWithRedirect,
   signOut as identitySignOut,
+  updateProfile,
 } from "firebase/auth";
 import {
   createSampleWorkbook,
@@ -1656,7 +1657,9 @@ function DashboardPage({
   const [db, setDb] = useState("SAMPLE MOCKUP DB 연결 확인 중");
   const [loading, setLoading] = useState(true);
   const [showKoreanAge, setShowKoreanAge] = useState(false);
-  const [isAdmin, setIsAdmin] = useState(false);
+  const [isAdmin, setIsAdmin] = useState(() =>
+    isCareFlowAdminEmail(userEmail),
+  );
   useEffect(() => {
     const updateCurrentTime = () => {
       const parts = new Intl.DateTimeFormat("ko-KR", {
@@ -2011,6 +2014,9 @@ function DashboardPage({
     };
   }, [load]);
   useEffect(() => {
+    if (isCareFlowAdminEmail(userEmail)) {
+      return;
+    }
     if (!supabase) return;
     let mounted = true;
     void supabase
@@ -2024,7 +2030,7 @@ function DashboardPage({
     return () => {
       mounted = false;
     };
-  }, [userId]);
+  }, [userId, userEmail]);
   useEffect(() => {
     navRef.current
       ?.querySelector("button.active")
@@ -2745,6 +2751,19 @@ function AdminWorkspace({ userId }: { userId: string }) {
     const timer = window.setTimeout(() => void loadAccounts(), 0);
     return () => window.clearTimeout(timer);
   }, [loadAccounts]);
+  if (!supabase) {
+    return (
+      <section className="admin-workspace">
+        <section className="panel">
+          <h2>관리자 모드</h2>
+          <p>
+            {ADMIN_EMAIL} 계정으로 관리자 인증이 완료되었습니다. 계정 현황과
+            가입 허용 목록 관리는 PostgreSQL 관리자 API 연결 후 사용할 수 있습니다.
+          </p>
+        </section>
+      </section>
+    );
+  }
   const add = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     const normalized = email.trim().toLowerCase();
@@ -5537,6 +5556,9 @@ type ResetKind = "password" | "username" | "both";
 
 const usernamePattern = /^[A-Za-z0-9_]{4,20}$/;
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const ADMIN_EMAIL = "yangjeehoo0925@gmail.com";
+const isCareFlowAdminEmail = (email: string) =>
+  email.trim().toLowerCase() === ADMIN_EMAIL;
 const referenceAccountEmailLength = 23;
 
 function accountEmailFontSize(email: string) {
@@ -5713,6 +5735,9 @@ function AuthScreen({
           identityEmail,
           password,
         );
+        await updateProfile(result.user, {
+          displayName: username.trim(),
+        });
         await sendEmailVerification(result.user);
         await identitySignOut(identityAuth);
         setMessage("가입되었습니다. 이메일의 인증 링크를 누른 뒤 로그인해 주세요.");
