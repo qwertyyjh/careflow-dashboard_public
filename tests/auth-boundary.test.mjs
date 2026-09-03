@@ -34,3 +34,13 @@ test("allow-list and username helper functions are not executable by public role
     assert.match(migration, new RegExp(`grant execute on function public\\.${fn.replace(/[()]/g, "\\$&")} to service_role;`));
   }
 });
+
+test("admin visibility is gated by the exact email and username pair", async () => {
+  const page = await readFile(new URL("../app/page.tsx", import.meta.url), "utf8");
+  const backend = await readFile(new URL("../careflow-backend/src/server.js", import.meta.url), "utf8");
+  assert.match(page, /userEmail\.trim\(\)\.toLowerCase\(\) !== ADMIN_EMAIL/);
+  assert.match(page, /data\?\.role === "admin"[\s\S]*isCareFlowAdmin\(userEmail, data\?\.username \?\? ""\)/);
+  assert.match(backend, /SELECT username FROM public\.auth_usernames/);
+  assert.match(backend, /email !== ADMIN_EMAIL/);
+  assert.match(backend, /username !== ADMIN_USERNAME/);
+});

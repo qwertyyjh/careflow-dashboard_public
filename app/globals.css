@@ -65,6 +65,56 @@ button, input { font:inherit; } button { cursor:pointer; }
   line-height:1;
 }
 
+/* Final desktop drawer override: keep navigation bands from overlapping. */
+@media (min-width:1101px) {
+  body .app.app.menu-open .html-sidebar.mobile-open {
+    position:fixed !important;
+    top:var(--careflow-desktop-header-height,67px) !important;
+    left:0 !important;
+    z-index:110 !important;
+    display:flex !important;
+    flex-direction:column !important;
+    width:var(--careflow-drawer-width,200px) !important;
+    min-width:var(--careflow-drawer-width,200px) !important;
+    max-width:var(--careflow-drawer-width,200px) !important;
+    height:calc(100dvh - var(--careflow-desktop-header-height,67px)) !important;
+    min-height:calc(100dvh - var(--careflow-desktop-header-height,67px)) !important;
+    padding:18px 14px 14px !important;
+    overflow-y:auto !important;
+  }
+  body .app.app.menu-open .html-sidebar.mobile-open > .sidebar-brand-row { display:none !important; }
+  body .app.app.menu-open .html-sidebar.mobile-open > .sidebar-top-nav {
+    order:1 !important; display:flex !important; width:100% !important;
+    min-height:30px !important; margin:0 0 12px !important;
+    justify-content:center !important; gap:12px !important; overflow:hidden !important;
+  }
+  body .app.app.menu-open .html-sidebar.mobile-open > .sidebar-top-nav button {
+    min-width:0 !important; min-height:30px !important; padding:0 2px !important;
+    font-size:12px !important; line-height:1.2 !important; white-space:nowrap !important;
+  }
+  body .app.app.menu-open .html-sidebar.mobile-open > .sidebar-control-actions {
+    order:2 !important; display:flex !important; flex-direction:column !important;
+    align-items:center !important; width:100% !important; height:auto !important;
+    min-height:0 !important; margin:0 0 14px !important; padding:0 0 14px !important;
+    border-bottom:1px solid rgba(220,244,235,.28) !important; gap:10px !important;
+  }
+  body .app.app.menu-open .html-sidebar.mobile-open .sidebar-quick-actions-grid {
+    display:grid !important; grid-template-columns:repeat(2,52px) !important;
+    grid-template-rows:52px 52px !important;
+    grid-template-areas:"input bell" "logout theme" !important;
+    justify-content:center !important; gap:10px 18px !important; width:100% !important;
+  }
+  body .app.app.menu-open .html-sidebar.mobile-open .sidebar-quick-actions-grid > .circle-btn {
+    display:grid !important; width:52px !important; min-width:52px !important;
+    height:52px !important; min-height:52px !important; margin:0 !important;
+  }
+  body .app.app.menu-open .html-sidebar.mobile-open > .sidebar-menu {
+    order:3 !important; display:flex !important; width:100% !important;
+    margin:0 !important; padding:0 !important; gap:4px !important;
+  }
+  body .app.app.menu-open .html-sidebar.mobile-open > .sidebar-footer { order:4 !important; margin-top:auto !important; }
+}
+
 /* Edge AI fall-alert workspace: the only new feature surface retained in the reduced dashboard. */
 .fall-alert-workspace { max-width:1450px; margin:0 auto; }
 .fall-alert-banner { display:flex; align-items:center; gap:16px; padding:18px 22px; border:1px solid #efb8b3; border-radius:16px; background:#fff7f6; color:#7f2724; }
@@ -3716,6 +3766,87 @@ button, input { font:inherit; } button { cursor:pointer; }
   body .app.app > header.html-header:has(.search.mobile-search-open) > .html-actions > .search.mobile-search-open input { display:block !important; width:100% !important; min-width:0 !important; height:34px !important; font-size:12px !important; }
 }
 
+/* Final desktop drawer contract: keep the top links, quick actions, and
+ * patient-facing menu in separate vertical bands. */
+@media (min-width:1101px) {
+  body .app.app.menu-open .html-sidebar.mobile-open {
+    position:fixed !important;
+    top:var(--careflow-desktop-header-height,67px) !important;
+    left:0 !important;
+    z-index:110 !important;
+    display:flex !important;
+    flex-direction:column !important;
+    width:var(--careflow-drawer-width,200px) !important;
+    min-width:var(--careflow-drawer-width,200px) !important;
+    max-width:var(--careflow-drawer-width,200px) !important;
+    height:calc(100dvh - var(--careflow-desktop-header-height,67px)) !important;
+    min-height:calc(100dvh - var(--careflow-desktop-header-height,67px)) !important;
+    padding:18px 14px 14px !important;
+    overflow-y:auto !important;
+  }
+  body .app.app.menu-open .html-sidebar.mobile-open > .sidebar-brand-row { display:none !important; }
+  body .app.app.menu-open .html-sidebar.mobile-open > .sidebar-top-nav {
+    order:1 !important;
+    display:flex !important;
+    width:100% !important;
+    min-height:30px !important;
+    margin:0 0 12px !important;
+    justify-content:center !important;
+    gap:12px !important;
+    overflow:hidden !important;
+  }
+  body .app.app.menu-open .html-sidebar.mobile-open > .sidebar-top-nav button {
+    min-width:0 !important;
+    min-height:30px !important;
+    padding:0 2px !important;
+    font-size:12px !important;
+    line-height:1.2 !important;
+    white-space:nowrap !important;
+  }
+  body .app.app.menu-open .html-sidebar.mobile-open > .sidebar-control-actions {
+    order:2 !important;
+    display:flex !important;
+    flex-direction:column !important;
+    align-items:center !important;
+    width:100% !important;
+    height:auto !important;
+    min-height:0 !important;
+    margin:0 0 14px !important;
+    padding:0 0 14px !important;
+    border-bottom:1px solid rgba(220,244,235,.28) !important;
+    gap:10px !important;
+  }
+  body .app.app.menu-open .html-sidebar.mobile-open .sidebar-quick-actions-grid {
+    display:grid !important;
+    grid-template-columns:repeat(2,52px) !important;
+    grid-template-rows:52px 52px !important;
+    grid-template-areas:"input bell" "logout theme" !important;
+    justify-content:center !important;
+    gap:10px 18px !important;
+    width:100% !important;
+  }
+  body .app.app.menu-open .html-sidebar.mobile-open .sidebar-quick-actions-grid > .circle-btn {
+    display:grid !important;
+    width:52px !important;
+    min-width:52px !important;
+    height:52px !important;
+    min-height:52px !important;
+    margin:0 !important;
+  }
+  body .app.app.menu-open .html-sidebar.mobile-open > .sidebar-menu {
+    order:3 !important;
+    display:flex !important;
+    width:100% !important;
+    margin:0 !important;
+    padding:0 !important;
+    gap:4px !important;
+  }
+  body .app.app.menu-open .html-sidebar.mobile-open > .sidebar-footer {
+    order:4 !important;
+    margin-top:auto !important;
+  }
+}
+
 /* Room cards remain wide enough for the reference labels on desktop and tablet. */
 .overview-cards + .panel .zone-card {
   position:relative;
@@ -4470,4 +4601,54 @@ body .app.app.menu-open .html-sidebar.mobile-open .sidebar-control-actions .auth
     min-height:22px !important;
     justify-self:stretch !important;
   }
+}
+
+/* Final desktop drawer override: keep navigation bands from overlapping. */
+@media (min-width:1101px) {
+  body .app.app.menu-open .html-sidebar.mobile-open {
+    position:fixed !important;
+    top:var(--careflow-desktop-header-height,67px) !important;
+    left:0 !important;
+    z-index:110 !important;
+    display:flex !important;
+    flex-direction:column !important;
+    width:var(--careflow-drawer-width,200px) !important;
+    min-width:var(--careflow-drawer-width,200px) !important;
+    max-width:var(--careflow-drawer-width,200px) !important;
+    height:calc(100dvh - var(--careflow-desktop-header-height,67px)) !important;
+    min-height:calc(100dvh - var(--careflow-desktop-header-height,67px)) !important;
+    padding:18px 14px 14px !important;
+    overflow-y:auto !important;
+  }
+  body .app.app.menu-open .html-sidebar.mobile-open > .sidebar-brand-row { display:none !important; }
+  body .app.app.menu-open .html-sidebar.mobile-open > .sidebar-top-nav {
+    order:1 !important; display:flex !important; width:100% !important;
+    min-height:30px !important; margin:0 0 12px !important;
+    justify-content:center !important; gap:12px !important; overflow:hidden !important;
+  }
+  body .app.app.menu-open .html-sidebar.mobile-open > .sidebar-top-nav button {
+    min-width:0 !important; min-height:30px !important; padding:0 2px !important;
+    font-size:12px !important; line-height:1.2 !important; white-space:nowrap !important;
+  }
+  body .app.app.menu-open .html-sidebar.mobile-open > .sidebar-control-actions {
+    order:2 !important; display:flex !important; flex-direction:column !important;
+    align-items:center !important; width:100% !important; height:auto !important;
+    min-height:0 !important; margin:0 0 14px !important; padding:0 0 14px !important;
+    border-bottom:1px solid rgba(220,244,235,.28) !important; gap:10px !important;
+  }
+  body .app.app.menu-open .html-sidebar.mobile-open .sidebar-quick-actions-grid {
+    display:grid !important; grid-template-columns:repeat(2,52px) !important;
+    grid-template-rows:52px 52px !important;
+    grid-template-areas:"input bell" "logout theme" !important;
+    justify-content:center !important; gap:10px 18px !important; width:100% !important;
+  }
+  body .app.app.menu-open .html-sidebar.mobile-open .sidebar-quick-actions-grid > .circle-btn {
+    display:grid !important; width:52px !important; min-width:52px !important;
+    height:52px !important; min-height:52px !important; margin:0 !important;
+  }
+  body .app.app.menu-open .html-sidebar.mobile-open > .sidebar-menu {
+    order:3 !important; display:flex !important; width:100% !important;
+    margin:0 !important; padding:0 !important; gap:4px !important;
+  }
+  body .app.app.menu-open .html-sidebar.mobile-open > .sidebar-footer { order:4 !important; margin-top:auto !important; }
 }

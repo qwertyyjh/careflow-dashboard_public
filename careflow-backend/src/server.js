@@ -47,18 +47,19 @@ const requireAdminIdentity = async (req, res, next) => {
     try {
       const user = await auth.getUser(req.identity.uid);
       const email = String(user.email || '').trim().toLowerCase();
-      const username = String(user.displayName || '').trim().toLowerCase();
       const mapping = await pool.query(
-        `SELECT 1 FROM public.auth_usernames
+        `SELECT username FROM public.auth_usernames
          WHERE user_id = $1 AND username_normalized = $2
          LIMIT 1`,
         [user.uid, ADMIN_USERNAME],
       );
+      const username = String(mapping.rows[0]?.username || '').trim().toLowerCase();
       if (
         user.emailVerified !== true ||
         email !== ADMIN_EMAIL ||
         username !== ADMIN_USERNAME ||
-        mapping.rowCount !== 1
+        mapping.rowCount !== 1 ||
+        username !== ADMIN_USERNAME
       ) {
         return res.status(403).json({ ok: false, error: 'Admin access required' });
       }

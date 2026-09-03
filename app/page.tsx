@@ -2015,13 +2015,27 @@ function DashboardPage({
   useEffect(() => {
     let mounted = true;
     const verifyAdmin = async () => {
-      if (!isCareFlowAdmin(userEmail, userUsername)) {
+      if (userEmail.trim().toLowerCase() !== ADMIN_EMAIL) {
         if (mounted) setIsAdmin(false);
         return;
       }
       try {
         const token = await identityAuth?.currentUser?.getIdToken();
         if (!token) throw new Error("Missing identity token");
+        if (supabase) {
+          const { data, error } = await supabase
+            .from("profiles")
+            .select("username,role")
+            .eq("id", userId)
+            .maybeSingle();
+          if (error) throw error;
+          if (mounted)
+            setIsAdmin(
+              data?.role === "admin" &&
+                isCareFlowAdmin(userEmail, data?.username ?? ""),
+            );
+          return;
+        }
         const response = await fetch(`${CARE_FLOW_API_URL}/api/admin/access`, {
           headers: { Authorization: `Bearer ${token}` },
         });
