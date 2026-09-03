@@ -12,7 +12,8 @@ const privilegeMigrationPath = new URL(
 test("dashboard is rendered only after Identity Platform returns a verified session", async () => {
   const page = await readFile(pagePath, "utf8");
   assert.match(page, /if \(!session\) return <AuthScreen/);
-  assert.match(page, /<DashboardPage[\s\S]*userId=\{session\.user\.id\}/);
+  assert.match(page, /<DashboardPage[\s\S]*userId=\{session\.uid\}/);
+  assert.match(page, /userUsername=\{session\.displayName \?\? ""\}/);
 });
 
 test("browser bundle contains no Identity Platform secret", async () => {

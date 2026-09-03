@@ -6504,9 +6504,9 @@ export default function Home() {
   if (!session) return <AuthScreen invalidQrAttempt={invalidQrAttempt} redirectError={redirectError} />;
   return (
     <DashboardPage
-      userId={session.user.id}
-      userEmail={session.user.email ?? "CareFlow 사용자"}
-      userUsername={session.user.displayName ?? ""}
+      userId={session.uid}
+      userEmail={session.email ?? "CareFlow 사용자"}
+      userUsername={session.displayName ?? ""}
       onSignOut={async () => {
         if (identityAuth) await identitySignOut(identityAuth);
       }}
