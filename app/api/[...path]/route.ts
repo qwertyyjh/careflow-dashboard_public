@@ -2,7 +2,7 @@ import { NextRequest } from "next/server";
 
 const backendOrigin = () =>
   process.env.CARE_FLOW_API_ORIGIN ||
-  "https://careflow-backend-test-f6maldwbfa-du.a.run.app";
+  "https://careflow-backend-test-482750088123.asia-northeast3.run.app";
 
 async function forward(request: NextRequest, path: string[]) {
   const target = `${backendOrigin()}/api/${path.join("/")}${request.nextUrl.search}`;

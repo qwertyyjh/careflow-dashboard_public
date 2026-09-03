@@ -42,6 +42,7 @@ test("admin visibility is gated by the exact email and username pair", async () 
   assert.match(page, /userEmail\.trim\(\)\.toLowerCase\(\) !== ADMIN_EMAIL/);
   assert.match(page, /data\?\.role === "admin"[\s\S]*isCareFlowAdmin\(userEmail, data\?\.username \?\? ""\)/);
   assert.match(backend, /SELECT username FROM public\.auth_usernames/);
+  assert.match(backend, /lower\(email\) = \$3/);
   assert.match(backend, /email !== ADMIN_EMAIL/);
   assert.match(backend, /username !== ADMIN_USERNAME/);
 });
@@ -49,6 +50,6 @@ test("admin visibility is gated by the exact email and username pair", async () 
 test("same-origin admin requests use the current server-side backend proxy", async () => {
   const proxy = await readFile(proxyPath, "utf8");
   assert.match(proxy, /process\.env\.CARE_FLOW_API_ORIGIN/);
-  assert.match(proxy, /careflow-backend-test-f6maldwbfa-du\.a\.run\.app/);
-  assert.doesNotMatch(proxy, /careflow-backend-test-482750088123/);
+  assert.match(proxy, /careflow-backend-test-482750088123\.asia-northeast3\.run\.app/);
+  assert.doesNotMatch(proxy, /careflow-backend-test-f6maldwbfa-du/);
 });
