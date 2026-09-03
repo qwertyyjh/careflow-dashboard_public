@@ -17,11 +17,12 @@ import {
 } from "./identity-client";
 import {
   createUserWithEmailAndPassword,
+  getRedirectResult,
   onAuthStateChanged,
   sendEmailVerification,
   sendPasswordResetEmail,
   signInWithEmailAndPassword,
-  signInWithPopup,
+  signInWithRedirect,
   signOut as identitySignOut,
 } from "firebase/auth";
 import {
@@ -5617,7 +5618,13 @@ function AuthScreen({
   const [resetLinkSent, setResetLinkSent] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState(
-    invalidQrAttempt ? "유효하지 않는 QR코드입니다." : "",
+    () => {
+      if (invalidQrAttempt) return "유효하지 않는 QR코드입니다.";
+      if (typeof window === "undefined") return "";
+      const redirectMessage = sessionStorage.getItem("careflow_google_redirect_error");
+      sessionStorage.removeItem("careflow_google_redirect_error");
+      return redirectMessage ?? "";
+    },
   );
   const [confirmationResendAvailable, setConfirmationResendAvailable] =
     useState(false);
@@ -5995,7 +6002,7 @@ function AuthScreen({
     setBusy(true);
     setMessage("");
     try {
-      await signInWithPopup(identityAuth, googleProvider);
+      await signInWithRedirect(identityAuth, googleProvider);
     } catch (error) {
       setMessage(`Google 로그인 실패: ${formatAuthError(error as DbErrorLike)}`);
       setBusy(false);
@@ -6381,6 +6388,14 @@ export default function Home() {
   useEffect(() => {
     if (!identityAuth) return;
     let mounted = true;
+    void getRedirectResult(identityAuth).catch((error) => {
+      if (typeof window !== "undefined") {
+        sessionStorage.setItem(
+          "careflow_google_redirect_error",
+          `Google 로그인 실패: ${formatAuthError(error as DbErrorLike)}`,
+        );
+      }
+    });
     const unsubscribe = onAuthStateChanged(identityAuth, (nextUser) => {
       if (!mounted) return;
       setSession(nextUser?.emailVerified || nextUser?.providerData.some((provider) => provider.providerId === "google.com") ? nextUser : null);
