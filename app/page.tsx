@@ -5597,10 +5597,12 @@ function AuthScreen({
   recoveryUser,
   recoveryKind,
   invalidQrAttempt = false,
+  redirectError = "",
 }: {
   recoveryUser?: { id: string; email?: string | null };
   recoveryKind?: ResetKind;
   invalidQrAttempt?: boolean;
+  redirectError?: string;
 }) {
   const [mode, setMode] = useState<AuthMode>("login");
   const [email, setEmail] = useState("");
@@ -5628,6 +5630,7 @@ function AuthScreen({
   );
   const [confirmationResendAvailable, setConfirmationResendAvailable] =
     useState(false);
+  const displayedMessage = message || redirectError;
 
   const changeMode = (nextMode: AuthMode) => {
     setMode(nextMode);
@@ -6341,13 +6344,13 @@ function AuthScreen({
             </button>
           </>
         )}
-        {message && (
+        {displayedMessage && (
           <p
-            className={`auth-message ${message.includes("실패") ? "error" : "success"}`}
+            className={`auth-message ${displayedMessage.includes("실패") ? "error" : "success"}`}
             role="status"
             aria-live="polite"
           >
-            {message}
+            {displayedMessage}
           </p>
         )}
         <p className="auth-note">
@@ -6362,6 +6365,7 @@ function AuthScreen({
 
 export default function Home() {
   const [session, setSession] = useState<IdentityUser | null>(null);
+  const [redirectError, setRedirectError] = useState("");
   const [recoveryUser] = useState<{
     id: string;
     email?: string | null;
@@ -6388,14 +6392,18 @@ export default function Home() {
   useEffect(() => {
     if (!identityAuth) return;
     let mounted = true;
-    void getRedirectResult(identityAuth).catch((error) => {
-      if (typeof window !== "undefined") {
-        sessionStorage.setItem(
-          "careflow_google_redirect_error",
-          `Google 로그인 실패: ${formatAuthError(error as DbErrorLike)}`,
-        );
-      }
-    });
+    void getRedirectResult(identityAuth)
+      .then((result) => {
+        if (!mounted || !result?.user) return;
+        setSession(result.user);
+        setRedirectError("");
+        setChecking(false);
+      })
+      .catch((error) => {
+        if (!mounted) return;
+        setRedirectError(`Google 로그인 실패: ${formatAuthError(error as DbErrorLike)}`);
+        setChecking(false);
+      });
     const unsubscribe = onAuthStateChanged(identityAuth, (nextUser) => {
       if (!mounted) return;
       setSession(nextUser?.emailVerified || nextUser?.providerData.some((provider) => provider.providerId === "google.com") ? nextUser : null);
@@ -6431,7 +6439,7 @@ export default function Home() {
     return (
       <AuthScreen recoveryUser={recoveryUser} recoveryKind={recoveryKind} />
     );
-  if (!session) return <AuthScreen invalidQrAttempt={invalidQrAttempt} />;
+  if (!session) return <AuthScreen invalidQrAttempt={invalidQrAttempt} redirectError={redirectError} />;
   return (
     <DashboardPage
       userId={session.user.id}
