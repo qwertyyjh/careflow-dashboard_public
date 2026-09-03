@@ -6,22 +6,15 @@ const pagePath = new URL("../app/page.tsx", import.meta.url);
 const cssPath = new URL("../app/globals.css", import.meta.url);
 const menuCssPath = new URL("../app/menu-layout.css", import.meta.url);
 
-test("mobile navigation exposes the four fall-alert workspaces", async () => {
+test("mobile navigation does not render the retired bottom record bar", async () => {
   const page = await readFile(pagePath, "utf8");
-  assert.match(page, /className="mobile-bottom-nav"/);
-  assert.match(page, /label: "대시보드"/);
-  assert.match(page, /label: "카메라"/);
-  assert.match(page, /label: "낙상 알림"/);
-  assert.match(page, /label: "기록"/);
+  assert.doesNotMatch(page, /className="mobile-bottom-nav"/);
+  assert.doesNotMatch(page, /label: "기록"/);
 });
 
-test("mobile navigation is fixed to the bottom and reserves safe-area space", async () => {
+test("mobile layout does not reserve space for the retired bottom bar", async () => {
   const css = await readFile(cssPath, "utf8");
-  assert.match(css, /\.mobile-bottom-nav\s*\{\s*position:fixed/);
-  assert.match(css, /padding:7px 8px calc\(7px \+ env\(safe-area-inset-bottom\)\)/);
-  assert.match(css, /\.app\.app \{ display:block !important;[\s\S]*padding-bottom:calc\(74px \+ env\(safe-area-inset-bottom\)/);
-  assert.match(css, /grid-template-columns:repeat\(5,minmax\(0,1fr\)\) !important/);
-  assert.match(css, /\.mobile-bottom-nav:has\(> button:nth-child\(6\)\)/);
+  assert.ok(css.lastIndexOf("body .app.app { padding-bottom:0 !important; }") > css.lastIndexOf("padding-bottom:calc(74px + env(safe-area-inset-bottom)"));
 });
 
 test("mobile top actions expose search and theme without AI controls", async () => {
@@ -56,10 +49,9 @@ test("mobile header keeps all controls in one row and uses a clean drawer", asyn
   assert.match(css, /\.app\.app\.menu-open \.html-sidebar\.mobile-open \{[\s\S]*top:58px !important/);
 });
 
-test("mobile bottom navigation stacks icon above label", async () => {
+test("mobile bottom navigation styles are unused after the record bar removal", async () => {
   const css = await readFile(cssPath, "utf8");
-  assert.match(css, /\.mobile-bottom-nav > button \{[\s\S]*flex-direction:column !important/);
-  assert.match(css, /\.mobile-bottom-nav-icon \{[\s\S]*place-items:center !important/);
+  assert.ok(css.lastIndexOf("body .app.app .mobile-bottom-nav { display:none !important; }") > css.lastIndexOf(".mobile-bottom-nav {\n    position:fixed"));
 });
 
 test("mobile bottom navigation enlarges icons while reducing labels to roughly 70 percent", async () => {

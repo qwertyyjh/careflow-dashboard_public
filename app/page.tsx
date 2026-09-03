@@ -295,8 +295,8 @@ function postgresStoreFromPayload(payload: {
   };
 }
 const labels: Record<Tab, string> = {
-  main: "병동현황판",
-  camera: "카메라 화면",
+  main: "병실별 현황",
+  camera: "병실별 현황",
   overview: "종합 현황",
   "floor-map": "구역 배치도",
   patients: "환자카드",
@@ -313,8 +313,7 @@ const labels: Record<Tab, string> = {
   admin: "관리자 모드",
 };
 const sidebarItems: Array<{ label: string; tab: Tab }> = [
-  { label: "병동현황판", tab: "main" },
-  { label: "카메라 화면", tab: "camera" },
+  { label: "병실별 현황", tab: "main" },
   { label: "낙상 알림", tab: "alarms" },
   { label: "알림 기록", tab: "audit" },
 ];
@@ -2203,7 +2202,7 @@ function DashboardPage({
             className={tab === "camera" ? "active" : ""}
             onClick={() => go("camera")}
           >
-            카메라
+            병실별 현황
           </button>
         </nav>
         <nav className="mobile-reference-nav" aria-label="모바일 CareFlow 작업공간">
@@ -2248,25 +2247,45 @@ function DashboardPage({
             className="sidebar-control-actions"
             aria-label="CareFlow 빠른 작업"
           >
-            <button
-              className="circle-btn sidebar-input-button"
-              onClick={() => go("input")}
-              aria-label="SAMPLE 데이터 입력"
-              title="SAMPLE 환자·간호 데이터 입력"
-              data-tooltip="SAMPLE 환자·간호 데이터 입력"
-            >
-              <I n="plus" />
-            </button>
-            <button
-              className="circle-btn bell-button"
-              onClick={() => go("alarms")}
-              aria-label="SAMPLE 알람센터"
-              title="SAMPLE 알람센터"
-              data-tooltip="SAMPLE 알람센터"
-            >
-              <I n="table" />
-              {activeAlarms.length > 0 && <i className="bell-dot" />}
-            </button>
+            <div className="sidebar-quick-actions-grid">
+              <button
+                className="circle-btn sidebar-input-button"
+                onClick={() => go("input")}
+                aria-label="SAMPLE 데이터 입력"
+                title="SAMPLE 환자·간호 데이터 입력"
+                data-tooltip="SAMPLE 환자·간호 데이터 입력"
+              >
+                <I n="plus" />
+              </button>
+              <button
+                className="circle-btn bell-button"
+                onClick={() => go("alarms")}
+                aria-label="SAMPLE 알람센터"
+                title="SAMPLE 알람센터"
+                data-tooltip="SAMPLE 알람센터"
+              >
+                <I n="table" />
+                {activeAlarms.length > 0 && <i className="bell-dot" />}
+              </button>
+              <button
+                className="circle-btn auth-logout-button"
+                onClick={() => void onSignOut()}
+                aria-label="로그아웃"
+                title="로그아웃"
+                data-tooltip="로그아웃"
+              >
+                <span className="logout-glyph" aria-hidden="true">⎋</span>
+              </button>
+              <button
+                className="circle-btn theme-toggle"
+                onClick={() => setDark(!dark)}
+                aria-label="테마 전환"
+                title={dark ? "라이트 테마로 전환" : "다크 테마로 전환"}
+                data-tooltip={dark ? "라이트 테마로 전환" : "다크 테마로 전환"}
+              >
+                <I n={dark ? "sun" : "moon"} />
+              </button>
+            </div>
             <button
               className="auth-user-chip account-user-button sidebar-account-button"
               title="계정 정보 관리"
@@ -2275,24 +2294,6 @@ function DashboardPage({
               style={{ fontSize: `${accountEmailFontSize(userEmail)}px` }}
             >
               {userEmail}
-            </button>
-            <button
-              className="circle-btn auth-logout-button"
-              onClick={() => void onSignOut()}
-              aria-label="로그아웃"
-              title="로그아웃"
-              data-tooltip="로그아웃"
-            >
-              <span className="logout-glyph" aria-hidden="true">⎋</span>
-            </button>
-            <button
-              className="circle-btn theme-toggle"
-              onClick={() => setDark(!dark)}
-              aria-label="테마 전환"
-              title={dark ? "라이트 테마로 전환" : "다크 테마로 전환"}
-              data-tooltip={dark ? "라이트 테마로 전환" : "다크 테마로 전환"}
-            >
-              <I n={dark ? "sun" : "moon"} />
             </button>
           </div>
           <nav className="sidebar-top-nav" aria-label="CareFlow 상단 메뉴">
@@ -2306,7 +2307,7 @@ function DashboardPage({
               className={tab === "camera" ? "active" : ""}
               onClick={() => go("camera", true)}
             >
-              카메라
+              병실별 현황
             </button>
           </nav>
           <nav className="sidebar-menu" aria-label="CareFlow 메뉴">
@@ -2380,25 +2381,6 @@ function DashboardPage({
           </div>
         </section>
       </div>
-      <nav className="mobile-bottom-nav" aria-label="모바일 CareFlow 메뉴">
-        {[
-          { label: "대시보드", tab: "main" as Tab, icon: "home" },
-          { label: "카메라", tab: "camera" as Tab, icon: "video" },
-          { label: "낙상 알림", tab: "alarms" as Tab, icon: "alert" },
-          { label: "기록", tab: "audit" as Tab, icon: "table" },
-        ].map((item) => (
-          <button
-            key={item.label}
-            className={tab === item.tab ? "active" : ""}
-            onClick={() => go(item.tab, false)}
-          >
-            <span className="mobile-bottom-nav-icon" aria-hidden="true">
-              <I n={item.icon} />
-            </span>
-            <span>{item.label}</span>
-          </button>
-        ))}
-      </nav>
     </main>
   );
 }
@@ -2418,9 +2400,15 @@ function FallAlertWorkspace({
   const [aqaraConfig, setAqaraConfig] = useState({ rtspUrl: "", username: "", password: "" });
   const [jetsonConfig, setJetsonConfig] = useState({ host: "", port: "22", username: "", auth: "ssh-key", secret: "" });
   const [connectionMessage, setConnectionMessage] = useState("");
-  const sources = ["SAMPLE 영상", "아이폰 카메라", "Aqara 카메라", "Jetson Nano"];
+  const sources = ["SAMPLE 영상", "웹캠", "아이폰 카메라", "Aqara 카메라", "Jetson Nano"];
 
-  const startLocalCamera = async () => {
+  const stopBrowserCamera = () => {
+    const stream = videoRef.current?.srcObject as MediaStream | null;
+    stream?.getTracks().forEach((track) => track.stop());
+    if (videoRef.current) videoRef.current.srcObject = null;
+  };
+
+  const startBrowserCamera = async (label: "웹캠" | "아이폰 카메라") => {
     if (!navigator.mediaDevices?.getUserMedia) {
       setCameraState("브라우저 카메라를 사용할 수 없음");
       return;
@@ -2431,7 +2419,7 @@ function FallAlertWorkspace({
         videoRef.current.srcObject = stream;
         await videoRef.current.play();
       }
-      setCameraState("브라우저 카메라 연결됨");
+      setCameraState(`${label} 연결됨`);
     } catch {
       setCameraState("카메라 권한 필요");
     }
@@ -2445,8 +2433,9 @@ function FallAlertWorkspace({
   const selectSource = (next: string) => {
     setSource(next);
     setConnectionMessage("");
-    if (next === "아이폰 카메라") void startLocalCamera();
+    if (next === "웹캠" || next === "아이폰 카메라") void startBrowserCamera(next);
     else {
+      stopBrowserCamera();
       setCameraState(next === "SAMPLE 영상" ? "SAMPLE 영상 준비됨" : "연결 대기");
       if (next === "Aqara 카메라" || next === "Jetson Nano") setConnectionPanel(next);
     }
@@ -2482,7 +2471,7 @@ function FallAlertWorkspace({
           <div className="panel-head"><div><span className="section-kicker">LIVE CAMERA</span><h2>카메라 화면</h2></div><span className="camera-status"><i /> {cameraState}</span></div>
           <div className={`camera-stage${cameraVisible ? "" : " camera-stage-hidden"}`}>
             <video ref={videoRef} muted playsInline aria-label="브라우저 카메라 화면" />
-            {source !== "아이폰 카메라" && <div className="camera-placeholder"><span>▣</span><strong>{source}</strong><small>{source === "SAMPLE 영상" ? "SAMPLE / MOCKUP 영상" : "장치 연결 후 영상이 표시됩니다"}</small></div>}
+            {source !== "웹캠" && source !== "아이폰 카메라" && <div className="camera-placeholder"><span>▣</span><strong>{source}</strong><small>{source === "SAMPLE 영상" ? "SAMPLE / MOCKUP 영상" : "장치 연결 후 영상이 표시됩니다"}</small></div>}
             {!cameraVisible && <div className="camera-hidden-overlay"><strong>카메라 화면 꺼짐</strong><small>영상 연결과 낙상 감지 처리는 유지됩니다.</small></div>}
             <span className="camera-label">{source}</span>
           </div>
@@ -3072,7 +3061,7 @@ function Dashboard({
   isAdmin?: boolean;
 }) {
   const [inputKind, setInputKind] = useState<InputKind>("patient");
-  const [, setDataKind] = useState<DataKind>("patients");
+  const [dataKind, setDataKind] = useState<DataKind>("patients");
   const [selectedWardMap, setSelectedWardMap] = useState("1병동");
   const latest = <T extends { patient_id: string }>(
     rows: T[],
@@ -3513,7 +3502,7 @@ function Dashboard({
       </>
     );
   if (tab === "alarms")
-    return <DataPanel store={allStore} kind="alarms" setKind={setDataKind} />;
+    return <DataPanel store={allStore} kind={dataKind} setKind={setDataKind} />;
   if (tab === "emr")
     return <DataPanel store={allStore} kind="patients" setKind={setDataKind} />;
   if (tab === "audit")

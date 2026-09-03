@@ -9,7 +9,7 @@ test("quick action buttons expose a clear hover/focus description", async () => 
   const page = await readFile(pagePath, "utf8");
   for (const label of [
     "SAMPLE 환자·간호 데이터 입력",
-    "SAMPLE 알림·데이터 표 보기",
+    "SAMPLE 알람센터",
     "로그아웃",
     "다크 테마로 전환",
   ]) {
@@ -25,4 +25,11 @@ test("tooltip descriptions appear on hover and keyboard focus", async () => {
   assert.match(css, /\.sidebar-control-actions \.circle-btn\[data-tooltip\]:hover::after/);
   assert.match(css, /\.sidebar-control-actions \.circle-btn\[data-tooltip\]:focus-visible::after/);
   assert.match(css, /@media \(hover:hover\) and \(pointer:fine\)/);
+});
+
+test("camera workspace exposes webcam and keeps patient tab selection interactive", async () => {
+  const page = await readFile(pagePath, "utf8");
+  assert.match(page, /\["SAMPLE 영상", "웹캠", "아이폰 카메라", "Aqara 카메라", "Jetson Nano"\]/);
+  assert.match(page, /navigator\.mediaDevices\?\.getUserMedia/);
+  assert.match(page, /kind=\{dataKind\} setKind=\{setDataKind\}/);
 });
