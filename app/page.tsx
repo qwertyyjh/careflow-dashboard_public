@@ -2413,6 +2413,11 @@ function FallAlertWorkspace({
   const videoRef = useRef<HTMLVideoElement>(null);
   const [source, setSource] = useState("SAMPLE 영상");
   const [cameraState, setCameraState] = useState("연결 대기");
+  const [cameraVisible, setCameraVisible] = useState(true);
+  const [connectionPanel, setConnectionPanel] = useState<"Aqara 카메라" | "Jetson Nano" | null>(null);
+  const [aqaraConfig, setAqaraConfig] = useState({ rtspUrl: "", username: "", password: "" });
+  const [jetsonConfig, setJetsonConfig] = useState({ host: "", port: "22", username: "", auth: "ssh-key", secret: "" });
+  const [connectionMessage, setConnectionMessage] = useState("");
   const sources = ["SAMPLE 영상", "아이폰 카메라", "Aqara 카메라", "Jetson Nano"];
 
   const startLocalCamera = async () => {
@@ -2439,8 +2444,30 @@ function FallAlertWorkspace({
 
   const selectSource = (next: string) => {
     setSource(next);
+    setConnectionMessage("");
     if (next === "아이폰 카메라") void startLocalCamera();
-    else setCameraState(next === "SAMPLE 영상" ? "SAMPLE 영상 준비됨" : "연결 대기");
+    else {
+      setCameraState(next === "SAMPLE 영상" ? "SAMPLE 영상 준비됨" : "연결 대기");
+      if (next === "Aqara 카메라" || next === "Jetson Nano") setConnectionPanel(next);
+    }
+  };
+
+  const testAqaraConnection = () => {
+    if (!/^rtsp:\/\//i.test(aqaraConfig.rtspUrl.trim())) {
+      setConnectionMessage("RTSP 주소는 rtsp:// 형식으로 입력해 주세요.");
+      return;
+    }
+    setCameraState("Aqara 연결 설정 확인됨");
+    setConnectionMessage("설정이 확인되었습니다. 실제 영상 수신은 RTSP 중계 서버 연결 후 시작됩니다.");
+  };
+
+  const testJetsonConnection = () => {
+    if (!jetsonConfig.host.trim() || !/^\d+$/.test(jetsonConfig.port) || Number(jetsonConfig.port) < 1 || Number(jetsonConfig.port) > 65535) {
+      setConnectionMessage("Jetson 호스트와 1~65535 사이의 포트를 입력해 주세요.");
+      return;
+    }
+    setCameraState("Jetson 연결 설정 확인됨");
+    setConnectionMessage("설정이 확인되었습니다. 실제 SSH·낙상 감지 서비스 점검은 Jetson 연결 API 연동 후 시작됩니다.");
   };
 
   return (
@@ -2453,14 +2480,21 @@ function FallAlertWorkspace({
       <div className="fall-alert-grid">
         <section className="panel camera-panel">
           <div className="panel-head"><div><span className="section-kicker">LIVE CAMERA</span><h2>카메라 화면</h2></div><span className="camera-status"><i /> {cameraState}</span></div>
-          <div className="camera-stage">
+          <div className={`camera-stage${cameraVisible ? "" : " camera-stage-hidden"}`}>
             <video ref={videoRef} muted playsInline aria-label="브라우저 카메라 화면" />
             {source !== "아이폰 카메라" && <div className="camera-placeholder"><span>▣</span><strong>{source}</strong><small>{source === "SAMPLE 영상" ? "SAMPLE / MOCKUP 영상" : "장치 연결 후 영상이 표시됩니다"}</small></div>}
+            {!cameraVisible && <div className="camera-hidden-overlay"><strong>카메라 화면 꺼짐</strong><small>영상 연결과 낙상 감지 처리는 유지됩니다.</small></div>}
             <span className="camera-label">{source}</span>
           </div>
+          <div className="camera-controls"><button className="outline-button mini" type="button" onClick={() => setCameraVisible((visible) => !visible)}>{cameraVisible ? "화면 끄기" : "화면 켜기"}</button><span className="camera-privacy-note">{cameraVisible ? "화면 표시 중" : "화면만 숨김 · 연결 유지"}</span></div>
           <div className="camera-source-list" role="group" aria-label="카메라 선택">
             {sources.map((item) => <button key={item} className={source === item ? "active" : ""} onClick={() => selectSource(item)}>{item}</button>)}
           </div>
+          {connectionPanel && <section className="camera-connection-panel" aria-label={`${connectionPanel} 연결 설정`}>
+            <div className="panel-head"><div><span className="section-kicker">DEVICE CONNECTION</span><h3>{connectionPanel} 연결</h3></div><button className="text-button" type="button" onClick={() => setConnectionPanel(null)}>닫기</button></div>
+            {connectionPanel === "Aqara 카메라" ? <div className="connection-form"><label>RTSP 주소<input value={aqaraConfig.rtspUrl} onChange={(event) => setAqaraConfig({ ...aqaraConfig, rtspUrl: event.target.value })} placeholder="rtsp://카메라주소/stream" autoComplete="off" /></label><label>사용자명<input value={aqaraConfig.username} onChange={(event) => setAqaraConfig({ ...aqaraConfig, username: event.target.value })} autoComplete="off" /></label><label>비밀번호<input type="password" value={aqaraConfig.password} onChange={(event) => setAqaraConfig({ ...aqaraConfig, password: event.target.value })} autoComplete="new-password" /></label><p className="camera-note">Aqara Home에서 RTSP를 활성화한 뒤 주소를 입력하세요. 비밀번호는 저장하거나 화면에 다시 표시하지 않습니다.</p><button className="primary-button" type="button" onClick={testAqaraConnection}>연결 테스트</button></div> : <div className="connection-form"><label>Jetson Nano 주소<input value={jetsonConfig.host} onChange={(event) => setJetsonConfig({ ...jetsonConfig, host: event.target.value })} placeholder="192.168.0.10 또는 호스트명" autoComplete="off" /></label><label>SSH 포트<input value={jetsonConfig.port} onChange={(event) => setJetsonConfig({ ...jetsonConfig, port: event.target.value.replace(/\D/g, "").slice(0, 5) })} inputMode="numeric" /></label><label>SSH 사용자명<input value={jetsonConfig.username} onChange={(event) => setJetsonConfig({ ...jetsonConfig, username: event.target.value })} autoComplete="off" /></label><label>인증 방식<select value={jetsonConfig.auth} onChange={(event) => setJetsonConfig({ ...jetsonConfig, auth: event.target.value })}><option value="ssh-key">SSH 개인키</option><option value="password">비밀번호</option></select></label><label>{jetsonConfig.auth === "ssh-key" ? "SSH 개인키" : "SSH 비밀번호"}<textarea className="connection-secret" value={jetsonConfig.secret} onChange={(event) => setJetsonConfig({ ...jetsonConfig, secret: event.target.value })} placeholder={jetsonConfig.auth === "ssh-key" ? "개인키를 붙여 넣으세요" : "비밀번호를 입력하세요"} autoComplete="off" /></label><p className="camera-note">자격증명은 브라우저 저장소에 보관하지 않습니다. Jetson에는 낙상 감지 서비스가 실행 중이어야 합니다.</p><button className="primary-button" type="button" onClick={testJetsonConnection}>연결 테스트</button></div>}
+            {connectionMessage && <p className={connectionMessage.includes("입력") || connectionMessage.includes("형식") ? "form-error" : "form-success"}>{connectionMessage}</p>}
+          </section>}
           <p className="camera-note">실제 카메라는 중계 서버를 거쳐 연결합니다. 장치가 없으면 SAMPLE 화면으로 시연합니다.</p>
         </section>
         <div className="fall-side-stack">
