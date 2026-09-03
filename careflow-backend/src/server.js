@@ -141,6 +141,27 @@ app.post('/api/auth/resolve-username', async (req, res) => {
   return res.status(401).json({ ok: false, error: 'Invalid credentials' });
 });
 
+app.post('/api/auth/lookup-username', async (req, res) => {
+  if (!isUsernameLookupAllowed(req.ip || 'unknown')) {
+    return res.status(429).json({ ok: false, error: 'Too many requests' });
+  }
+  const email = String(req.body?.email || '').trim().toLowerCase();
+  if (!/^\S+@\S+\.\S+$/.test(email)) {
+    return res.status(400).json({ ok: false, error: 'Invalid credentials' });
+  }
+  if (!pool) return res.status(503).json({ ok: false, error: 'Authentication service unavailable' });
+  try {
+    const result = await pool.query(
+      'SELECT username FROM public.auth_usernames WHERE lower(email) = $1 ORDER BY username_normalized LIMIT 1',
+      [email],
+    );
+    if (result.rows[0]?.username) return res.json({ ok: true, username: result.rows[0].username });
+  } catch {
+    return res.status(503).json({ ok: false, error: 'Authentication service unavailable' });
+  }
+  return res.status(401).json({ ok: false, error: 'Invalid credentials' });
+});
+
 app.post('/api/auth/claim-username', requireIdentity, async (req, res) => {
   if (!pool) return res.status(503).json({ ok: false, error: 'Database configuration is missing' });
   const username = String(req.body?.username || '').trim();

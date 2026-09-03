@@ -42,7 +42,11 @@ test("admin visibility is gated by the exact email and username pair", async () 
   assert.match(page, /userEmail\.trim\(\)\.toLowerCase\(\) !== ADMIN_EMAIL/);
   assert.match(page, /fetch\(`\$\{CARE_FLOW_API_URL\}\/api\/admin\/access`/);
   assert.match(page, /if \(mounted\) setIsAdmin\(response\.ok\)/);
+  assert.match(page, /signInWithPopup\(identityAuth, googleProvider\)/);
+  assert.match(page, /api\/auth\/lookup-username/);
+  assert.match(page, /sendPasswordResetEmail\(identityAuth, resetEmail\)/);
   assert.match(backend, /SELECT username FROM public\.auth_usernames/);
+  assert.match(backend, /app\.post\('\/api\/auth\/lookup-username'/);
   assert.match(backend, /lower\(email\) = \$3/);
   assert.match(backend, /email !== ADMIN_EMAIL/);
   assert.match(backend, /username !== ADMIN_USERNAME/);

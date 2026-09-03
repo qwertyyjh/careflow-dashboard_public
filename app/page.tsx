@@ -23,7 +23,7 @@ import {
   sendEmailVerification,
   sendPasswordResetEmail,
   signInWithEmailAndPassword,
-  signInWithRedirect,
+  signInWithPopup,
   signOut as identitySignOut,
   updateProfile,
 } from "firebase/auth";
@@ -5713,14 +5713,54 @@ function AuthScreen({
       return;
     }
     if (mode === "reset") {
-      if (!emailPattern.test(resetIdentifier.trim())) {
-        setMessage("비밀번호 재설정에는 가입 이메일을 입력해 주세요.");
+      const identifier = resetIdentifier.trim();
+      if (resetKind === "username") {
+        if (!emailPattern.test(identifier)) {
+          setMessage("아이디 찾기에는 가입 이메일을 입력해 주세요.");
+          return;
+        }
+        setBusy(true);
+        setMessage("");
+        try {
+          const response = await fetch(`${CARE_FLOW_API_URL}/api/auth/lookup-username`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ email: identifier }),
+          });
+          const result = (await response.json()) as { ok?: boolean; username?: string };
+          if (!response.ok || !result.ok || !result.username) {
+            throw new Error("아이디 또는 이메일이 올바르지 않습니다.");
+          }
+          setMessage(`가입된 아이디는 ${result.username}입니다.`);
+        } catch (error) {
+          setMessage(`아이디 찾기 실패: ${formatAuthError(error as DbErrorLike)}`);
+        } finally {
+          setBusy(false);
+        }
+        return;
+      }
+      let resetEmail = identifier;
+      if (usernamePattern.test(identifier)) {
+        const lookupResponse = await fetch(`${CARE_FLOW_API_URL}/api/auth/resolve-username`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ username: identifier }),
+        });
+        const lookup = (await lookupResponse.json()) as { ok?: boolean; email?: string };
+        if (!lookupResponse.ok || !lookup.ok || !lookup.email) {
+          setMessage("아이디 또는 이메일이 올바르지 않습니다.");
+          return;
+        }
+        resetEmail = lookup.email;
+      }
+      if (!emailPattern.test(resetEmail)) {
+        setMessage("비밀번호 재설정에는 가입 이메일 또는 아이디를 입력해 주세요.");
         return;
       }
       setBusy(true);
       setMessage("");
       try {
-        await sendPasswordResetEmail(identityAuth, resetIdentifier.trim());
+        await sendPasswordResetEmail(identityAuth, resetEmail);
         setResetLinkSent(true);
         setMessage("비밀번호 재설정 링크를 이메일로 보냈습니다.");
       } catch (error) {
@@ -6074,7 +6114,7 @@ function AuthScreen({
     setBusy(true);
     setMessage("");
     try {
-      await signInWithRedirect(identityAuth, googleProvider);
+      await signInWithPopup(identityAuth, googleProvider);
     } catch (error) {
       setMessage(`Google 로그인 실패: ${formatAuthError(error as DbErrorLike)}`);
       setBusy(false);
@@ -6101,7 +6141,7 @@ function AuthScreen({
           {recovery
             ? "이메일 링크로 본인 확인이 완료되었습니다. 변경할 정보를 입력해 주세요."
             : mode === "reset"
-              ? "등록된 이메일 또는 아이디를 입력하면 이메일로 재설정 링크를 보냅니다."
+              ? "아이디 찾기는 가입 이메일로 확인하고, 비밀번호 재설정은 이메일 또는 아이디로 진행합니다."
               : "Google Identity Platform으로 안전하게 로그인하는 낙상 감지 대시보드입니다."}
         </p>
         {recovery ? (
@@ -6151,7 +6191,7 @@ function AuthScreen({
                   }
                 >
                   <option value="password">비밀번호 재설정</option>
-                  <option value="username">아이디 재설정</option>
+                  <option value="username">아이디 찾기</option>
                   <option value="both">아이디와 비밀번호 모두 재설정</option>
                 </select>
               </label>
@@ -6208,12 +6248,12 @@ function AuthScreen({
           ) : mode === "reset" ? (
             <>
               <label>
-                아이디 또는 이메일
+                  {resetKind === "username" ? "가입 이메일" : "아이디 또는 이메일"}
                 <input
                   required
                   value={resetIdentifier}
                   onChange={(event) => setResetIdentifier(event.target.value)}
-                  placeholder="가입 시 사용한 이메일 또는 아이디"
+                  placeholder={resetKind === "username" ? "가입 시 사용한 이메일" : "가입 시 사용한 이메일 또는 아이디"}
                   disabled={resetLinkSent}
                 />
                 <small className="auth-field-help">
@@ -6221,7 +6261,7 @@ function AuthScreen({
                 </small>
               </label>
               <label>
-                재설정 대상
+                  확인할 기능
                 <select
                   value={resetKind}
                   onChange={(event) =>
@@ -6231,7 +6271,6 @@ function AuthScreen({
                 >
                   <option value="password">비밀번호 재설정</option>
                   <option value="username">아이디 재설정</option>
-                  <option value="both">아이디와 비밀번호 모두 재설정</option>
                 </select>
               </label>
               {resetLinkSent && (
