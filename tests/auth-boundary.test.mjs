@@ -40,7 +40,8 @@ test("admin visibility is gated by the exact email and username pair", async () 
   const page = await readFile(new URL("../app/page.tsx", import.meta.url), "utf8");
   const backend = await readFile(new URL("../careflow-backend/src/server.js", import.meta.url), "utf8");
   assert.match(page, /userEmail\.trim\(\)\.toLowerCase\(\) !== ADMIN_EMAIL/);
-  assert.match(page, /data\?\.role === "admin"[\s\S]*isCareFlowAdmin\(userEmail, data\?\.username \?\? ""\)/);
+  assert.match(page, /fetch\(`\$\{CARE_FLOW_API_URL\}\/api\/admin\/access`/);
+  assert.match(page, /if \(mounted\) setIsAdmin\(response\.ok\)/);
   assert.match(backend, /SELECT username FROM public\.auth_usernames/);
   assert.match(backend, /lower\(email\) = \$3/);
   assert.match(backend, /email !== ADMIN_EMAIL/);

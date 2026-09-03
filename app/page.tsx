@@ -2022,20 +2022,6 @@ function DashboardPage({
       try {
         const token = await identityAuth?.currentUser?.getIdToken();
         if (!token) throw new Error("Missing identity token");
-        if (supabase) {
-          const { data, error } = await supabase
-            .from("profiles")
-            .select("username,role")
-            .eq("id", userId)
-            .maybeSingle();
-          if (error) throw error;
-          if (mounted)
-            setIsAdmin(
-              data?.role === "admin" &&
-                isCareFlowAdmin(userEmail, data?.username ?? ""),
-            );
-          return;
-        }
         const response = await fetch(`${CARE_FLOW_API_URL}/api/admin/access`, {
           headers: { Authorization: `Bearer ${token}` },
         });
@@ -5590,10 +5576,6 @@ type ResetKind = "password" | "username" | "both";
 const usernamePattern = /^[A-Za-z0-9_]{4,20}$/;
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const ADMIN_EMAIL = "yangjeehoo0925@gmail.com";
-const ADMIN_USERNAME = "admin";
-const isCareFlowAdmin = (email: string, username: string) =>
-  email.trim().toLowerCase() === ADMIN_EMAIL &&
-  username.trim().toLowerCase() === ADMIN_USERNAME;
 const referenceAccountEmailLength = 23;
 
 function accountEmailFontSize(email: string) {
