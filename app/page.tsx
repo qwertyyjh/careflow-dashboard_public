@@ -17,6 +17,7 @@ import {
 } from "./identity-client";
 import {
   createUserWithEmailAndPassword,
+  deleteUser,
   getRedirectResult,
   onAuthStateChanged,
   sendEmailVerification,
@@ -1621,10 +1622,12 @@ async function ensureQrTokens(patients: Patient[], existing: QrToken[]) {
 function DashboardPage({
   userId,
   userEmail,
+  userUsername,
   onSignOut,
 }: {
   userId: string;
   userEmail: string;
+  userUsername: string;
   onSignOut: () => Promise<void>;
 }) {
   const initialQrCode = useMemo(
@@ -1657,9 +1660,7 @@ function DashboardPage({
   const [db, setDb] = useState("SAMPLE MOCKUP DB 연결 확인 중");
   const [loading, setLoading] = useState(true);
   const [showKoreanAge, setShowKoreanAge] = useState(false);
-  const [isAdmin, setIsAdmin] = useState(() =>
-    isCareFlowAdminEmail(userEmail),
-  );
+  const [isAdmin, setIsAdmin] = useState(false);
   useEffect(() => {
     const updateCurrentTime = () => {
       const parts = new Intl.DateTimeFormat("ko-KR", {
@@ -2014,23 +2015,28 @@ function DashboardPage({
     };
   }, [load]);
   useEffect(() => {
-    if (isCareFlowAdminEmail(userEmail)) {
-      return;
-    }
-    if (!supabase) return;
     let mounted = true;
-    void supabase
-      .from("profiles")
-      .select("role")
-      .eq("id", userId)
-      .maybeSingle()
-      .then(({ data }) => {
-        if (mounted) setIsAdmin(data?.role === "admin");
-      });
+    const verifyAdmin = async () => {
+      if (!isCareFlowAdmin(userEmail, userUsername)) {
+        if (mounted) setIsAdmin(false);
+        return;
+      }
+      try {
+        const token = await identityAuth?.currentUser?.getIdToken();
+        if (!token) throw new Error("Missing identity token");
+        const response = await fetch(`${CARE_FLOW_API_URL}/api/admin/access`, {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        if (mounted) setIsAdmin(response.ok);
+      } catch {
+        if (mounted) setIsAdmin(false);
+      }
+    };
+    void verifyAdmin();
     return () => {
       mounted = false;
     };
-  }, [userId, userEmail]);
+  }, [userId, userEmail, userUsername]);
   useEffect(() => {
     navRef.current
       ?.querySelector("button.active")
@@ -5557,8 +5563,10 @@ type ResetKind = "password" | "username" | "both";
 const usernamePattern = /^[A-Za-z0-9_]{4,20}$/;
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const ADMIN_EMAIL = "yangjeehoo0925@gmail.com";
-const isCareFlowAdminEmail = (email: string) =>
-  email.trim().toLowerCase() === ADMIN_EMAIL;
+const ADMIN_USERNAME = "admin";
+const isCareFlowAdmin = (email: string, username: string) =>
+  email.trim().toLowerCase() === ADMIN_EMAIL &&
+  username.trim().toLowerCase() === ADMIN_USERNAME;
 const referenceAccountEmailLength = 23;
 
 function accountEmailFontSize(email: string) {
@@ -5714,12 +5722,17 @@ function AuthScreen({
       return;
     }
     const identityEmail = email.trim();
-    if (mode === "login" && !emailPattern.test(identityEmail)) {
-      setMessage("로그인 이메일을 입력해 주세요.");
+    const identityUsername = username.trim();
+    if (mode === "login" && !usernamePattern.test(identityUsername)) {
+      setMessage("로그인 아이디는 영문·숫자·밑줄(_) 4~20자로 입력해 주세요.");
       return;
     }
     if (mode === "signup" && !emailPattern.test(identityEmail)) {
       setMessage("유효한 이메일 주소를 입력해 주세요.");
+      return;
+    }
+    if (mode === "signup" && !usernamePattern.test(identityUsername)) {
+      setMessage("아이디는 영문·숫자·밑줄(_) 4~20자로 입력해 주세요.");
       return;
     }
     if (password.length < 8) {
@@ -5738,13 +5751,35 @@ function AuthScreen({
         await updateProfile(result.user, {
           displayName: username.trim(),
         });
+        const token = await result.user.getIdToken();
+        const claimResponse = await fetch(`${CARE_FLOW_API_URL}/api/auth/claim-username`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${token}`,
+          },
+          body: JSON.stringify({ username: identityUsername }),
+        });
+        if (!claimResponse.ok) {
+          await deleteUser(result.user);
+          throw new Error("이미 사용 중인 아이디입니다.");
+        }
         await sendEmailVerification(result.user);
         await identitySignOut(identityAuth);
         setMessage("가입되었습니다. 이메일의 인증 링크를 누른 뒤 로그인해 주세요.");
       } else {
+        const lookupResponse = await fetch(`${CARE_FLOW_API_URL}/api/auth/resolve-username`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ username: identityUsername }),
+        });
+        const lookup = (await lookupResponse.json()) as { ok?: boolean; email?: string };
+        if (!lookupResponse.ok || !lookup.ok || !lookup.email) {
+          throw new Error("아이디 또는 비밀번호가 올바르지 않습니다.");
+        }
         const result = await signInWithEmailAndPassword(
           identityAuth,
-          identityEmail,
+          lookup.email,
           password,
         );
         if (!result.user.emailVerified) {
@@ -6200,14 +6235,16 @@ function AuthScreen({
             <>
               {mode === "login" && !verificationPending ? (
                 <label>
-                  이메일
+                  아이디
                   <input
                     required
-                    type="email"
-                    autoComplete="email"
-                    value={email}
-                    onChange={(event) => setEmail(event.target.value)}
-                    placeholder="name@example.com"
+                    minLength={4}
+                    maxLength={20}
+                    pattern="[A-Za-z0-9_]{4,20}"
+                    autoComplete="username"
+                    value={username}
+                    onChange={(event) => setUsername(event.target.value)}
+                    placeholder="영문·숫자·밑줄 4~20자"
                   />
                 </label>
               ) : (
@@ -6469,6 +6506,7 @@ export default function Home() {
     <DashboardPage
       userId={session.user.id}
       userEmail={session.user.email ?? "CareFlow 사용자"}
+      userUsername={session.user.displayName ?? ""}
       onSignOut={async () => {
         if (identityAuth) await identitySignOut(identityAuth);
       }}

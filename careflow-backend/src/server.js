@@ -35,6 +35,39 @@ const pool = hasDbConfig
 const firebaseApp = getApps().length ? getApps()[0] : initializeApp();
 const auth = getAuth(firebaseApp);
 
+const ADMIN_EMAIL = 'yangjeehoo0925@gmail.com';
+const ADMIN_USERNAME = 'admin';
+const usernameLookupAttempts = new Map();
+const USERNAME_LOOKUP_WINDOW_MS = 60_000;
+const USERNAME_LOOKUP_LIMIT = 20;
+
+const requireAdminIdentity = async (req, res, next) => {
+  await requireIdentity(req, res, () => {
+    const email = String(req.identity.email || '').trim().toLowerCase();
+    const username = String(req.identity.name || '').trim().toLowerCase();
+    if (
+      req.identity.email_verified !== true ||
+      email !== ADMIN_EMAIL ||
+      username !== ADMIN_USERNAME
+    ) {
+      return res.status(403).json({ ok: false, error: 'Admin access required' });
+    }
+    return next();
+  });
+};
+
+const isUsernameLookupAllowed = (ip) => {
+  const now = Date.now();
+  const entry = usernameLookupAttempts.get(ip);
+  if (!entry || now - entry.startedAt >= USERNAME_LOOKUP_WINDOW_MS) {
+    usernameLookupAttempts.set(ip, { startedAt: now, count: 1 });
+    return true;
+  }
+  if (entry.count >= USERNAME_LOOKUP_LIMIT) return false;
+  entry.count += 1;
+  return true;
+};
+
 const requireIdentity = async (req, res, next) => {
   const header = req.get('authorization') || '';
   const token = header.startsWith('Bearer ') ? header.slice(7) : '';
@@ -72,6 +105,49 @@ app.get('/health/db', async (_req, res) => {
   }
 });
 
+app.post('/api/auth/resolve-username', async (req, res) => {
+  if (!isUsernameLookupAllowed(req.ip || 'unknown')) {
+    return res.status(429).json({ ok: false, error: 'Too many requests' });
+  }
+  const username = String(req.body?.username || '').trim();
+  if (!/^[A-Za-z0-9_]{4,20}$/.test(username)) {
+    return res.status(400).json({ ok: false, error: 'Invalid credentials' });
+  }
+  if (!pool) return res.status(503).json({ ok: false, error: 'Authentication service unavailable' });
+
+  try {
+    const result = await pool.query(
+      'SELECT email FROM public.auth_usernames WHERE username_normalized = lower($1) LIMIT 1',
+      [username],
+    );
+    if (result.rows[0]?.email) return res.json({ ok: true, email: result.rows[0].email });
+  } catch {
+    return res.status(503).json({ ok: false, error: 'Authentication service unavailable' });
+  }
+  return res.status(401).json({ ok: false, error: 'Invalid credentials' });
+});
+
+app.post('/api/auth/claim-username', requireIdentity, async (req, res) => {
+  if (!pool) return res.status(503).json({ ok: false, error: 'Database configuration is missing' });
+  const username = String(req.body?.username || '').trim();
+  if (!/^[A-Za-z0-9_]{4,20}$/.test(username)) {
+    return res.status(400).json({ ok: false, error: 'Invalid username' });
+  }
+  try {
+    await pool.query(
+      `INSERT INTO public.auth_usernames (username, user_id, email)
+       VALUES ($1, $2, $3)`,
+      [username, req.identity.uid, req.identity.email || null],
+    );
+    return res.status(201).json({ ok: true });
+  } catch (error) {
+    if (error?.code === '23505') {
+      return res.status(409).json({ ok: false, error: 'Username already taken' });
+    }
+    return res.status(503).json({ ok: false, error: 'Username reservation failed' });
+  }
+});
+
 app.get('/api/dashboard', requireIdentity, async (_req, res) => {
   if (!pool) return res.status(503).json({ ok: false, error: 'Database configuration is missing' });
   try {
@@ -100,6 +176,10 @@ app.post('/api/alarms/:id/acknowledge', requireIdentity, async (req, res) => {
   } catch {
     return res.status(503).json({ ok: false, error: 'Alarm update failed' });
   }
+});
+
+app.get('/api/admin/access', requireAdminIdentity, (_req, res) => {
+  res.json({ ok: true, admin: true });
 });
 
 const server = app.listen(port, '0.0.0.0', () => {
