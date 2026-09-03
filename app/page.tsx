@@ -244,6 +244,54 @@ const fallAlertSampleStore: Store = {
   ],
   alarms: [{ id: "sample-fall-102", alarm_type: "낙상 의심", message: "SAMPLE 카메라 02에서 낙상 의심 상황이 감지되었습니다.", severity: "높음", occurred_at: new Date().toISOString(), acknowledged_at: null, patient_id: "sample-patient-102", data_origin: "SAMPLE" }],
 };
+const CARE_FLOW_API_URL =
+  process.env.NEXT_PUBLIC_CAREFLOW_API_URL ||
+  "https://careflow-backend-f6maldwbfa-du.a.run.app";
+
+function postgresStoreFromPayload(payload: {
+  patients?: Array<Record<string, unknown>>;
+  staff?: Array<Record<string, unknown>>;
+  alarms?: Array<Record<string, unknown>>;
+}): Store {
+  const text = (value: unknown, fallback: string) =>
+    typeof value === "string" && value ? value : fallback;
+  return {
+    ...emptyStore,
+    patients: (payload.patients ?? []).map((row, index) => ({
+      id: text(row.id, `postgres-patient-${index}`),
+      patient_code: text(row.patient_code, `PATIENT-${index + 1}`),
+      display_name: text(row.display_name, "환자 정보 없음"),
+      birth_date: typeof row.birth_date === "string" ? row.birth_date : null,
+      birth_year: typeof row.birth_year === "number" ? row.birth_year : null,
+      ward: text(row.ward, "미지정 병동"),
+      room: text(row.room, "미지정 병실"),
+      bed: text(row.bed, "미지정"),
+      status: text(row.status, "정상"),
+      emergency_note: typeof row.emergency_note === "string" ? row.emergency_note : null,
+      data_origin: text(row.data_origin, "SAMPLE"),
+      display_order: typeof row.display_order === "number" ? row.display_order : index + 1,
+      deleted_at: typeof row.deleted_at === "string" ? row.deleted_at : null,
+    })),
+    staff: (payload.staff ?? []).map((row, index) => ({
+      id: text(row.id, `postgres-staff-${index}`),
+      display_name: text(row.display_name, "근무자 정보 없음"),
+      role: text(row.role, "간호사"),
+      active: row.active !== false,
+      data_origin: text(row.data_origin, "SAMPLE"),
+      display_order: typeof row.display_order === "number" ? row.display_order : index + 1,
+    })),
+    alarms: (payload.alarms ?? []).map((row, index) => ({
+      id: text(row.id, `postgres-alarm-${index}`),
+      alarm_type: text(row.alarm_type || row.alarm_stage, "낙상 의심"),
+      message: text(row.message, "낙상 감지 이벤트가 확인되었습니다."),
+      severity: text(row.severity, "높음"),
+      occurred_at: text(row.occurred_at, new Date().toISOString()),
+      acknowledged_at: typeof row.acknowledged_at === "string" ? row.acknowledged_at : null,
+      patient_id: text(row.patient_id, ""),
+      data_origin: text(row.data_origin, "SAMPLE"),
+    })),
+  };
+}
 const labels: Record<Tab, string> = {
   main: "병동현황판",
   camera: "카메라 화면",
@@ -1700,8 +1748,20 @@ function DashboardPage({
   }, [fontScale]);
   const load = useCallback(async () => {
     if (!supabase) {
-      setStore(fallAlertSampleStore);
-      setDb("SAMPLE MOCKUP · PostgreSQL API 연결 대기");
+      try {
+        const token = await identityAuth?.currentUser?.getIdToken();
+        if (!token) throw new Error("인증 토큰이 없습니다.");
+        const response = await fetch(`${CARE_FLOW_API_URL}/api/dashboard`, {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        if (!response.ok) throw new Error("PostgreSQL API 조회에 실패했습니다.");
+        const payload = await response.json();
+        setStore(postgresStoreFromPayload(payload));
+        setDb("PostgreSQL careflow 연결됨");
+      } catch {
+        setStore(fallAlertSampleStore);
+        setDb("SAMPLE MOCKUP · PostgreSQL API 연결 대기");
+      }
       setLoading(false);
       return;
     }
@@ -2008,7 +2068,20 @@ function DashboardPage({
     setSidebarCollapsed(true);
   };
   const acknowledge = async (id: string) => {
-    if (!supabase) return;
+    if (!supabase) {
+      try {
+        const token = await identityAuth?.currentUser?.getIdToken();
+        if (!token) return;
+        const response = await fetch(`${CARE_FLOW_API_URL}/api/alarms/${encodeURIComponent(id)}/acknowledge`, {
+          method: "POST",
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        if (response.ok) await load();
+      } catch {
+        // Keep the alert visible when the server cannot confirm the update.
+      }
+      return;
+    }
     const { error } = await supabase
       .from("alarm_events")
       .update({ acknowledged_at: new Date().toISOString() })
