@@ -6,16 +6,13 @@ const pagePath = new URL("../app/page.tsx", import.meta.url);
 const cssPath = new URL("../app/globals.css", import.meta.url);
 const menuCssPath = new URL("../app/menu-layout.css", import.meta.url);
 
-test("mobile navigation exposes the four workspaces and admin-only settings", async () => {
+test("mobile navigation exposes the four fall-alert workspaces", async () => {
   const page = await readFile(pagePath, "utf8");
   assert.match(page, /className="mobile-bottom-nav"/);
   assert.match(page, /label: "대시보드"/);
-  assert.match(page, /label: "환자"/);
-  assert.match(page, /label: "입력"/);
-  assert.match(page, /label: "알림"/);
-  assert.match(page, /label: "관리자", tab: "admin"/);
-  assert.match(page, /label: "설정", tab: "settings"/);
-  assert.match(page, /\.\.\.\(isAdmin \?/);
+  assert.match(page, /label: "카메라"/);
+  assert.match(page, /label: "낙상 알림"/);
+  assert.match(page, /label: "기록"/);
 });
 
 test("mobile navigation is fixed to the bottom and reserves safe-area space", async () => {

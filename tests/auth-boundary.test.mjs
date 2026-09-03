@@ -3,24 +3,24 @@ import { readFile } from "node:fs/promises";
 import test from "node:test";
 
 const pagePath = new URL("../app/page.tsx", import.meta.url);
-const clientPath = new URL("../app/supabase-client.ts", import.meta.url);
+const clientPath = new URL("../app/identity-client.ts", import.meta.url);
 const privilegeMigrationPath = new URL(
   "../supabase/migrations/20260901130000_restrict_public_security_definer_functions.sql",
   import.meta.url,
 );
 
-test("dashboard is rendered only after Supabase returns an authenticated session", async () => {
+test("dashboard is rendered only after Identity Platform returns a verified session", async () => {
   const page = await readFile(pagePath, "utf8");
   assert.match(page, /if \(!session\) return <AuthScreen/);
   assert.match(page, /<DashboardPage[\s\S]*userId=\{session\.user\.id\}/);
 });
 
-test("browser bundle contains no Supabase service-role credential", async () => {
+test("browser bundle contains no Identity Platform secret", async () => {
   const client = await readFile(clientPath, "utf8");
-  assert.match(client, /NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY/);
+  assert.match(client, /NEXT_PUBLIC_FIREBASE_API_KEY/);
   assert.doesNotMatch(
     client,
-    /process\.env\.(?:NEXT_PUBLIC_)?SUPABASE_(?:SERVICE_ROLE|SECRET)/,
+    /(?:CLIENT_SECRET|WEB_SECRET|SERVICE_ACCOUNT|PRIVATE_KEY)/i,
   );
 });
 

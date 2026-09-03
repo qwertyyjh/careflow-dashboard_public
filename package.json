@@ -15,8 +15,8 @@
     "release:marker": "node scripts/create-release-index-marker.mjs"
   },
   "dependencies": {
-    "@supabase/supabase-js": "^2.87.1",
     "drizzle-orm": "0.45.2",
+    "firebase": "^12.18.0",
     "jsqr": "^1.4.0",
     "qr": "^0.6.0",
     "react": "19.2.6",

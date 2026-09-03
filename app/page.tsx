@@ -8,8 +8,22 @@ import {
   useRef,
   useState,
 } from "react";
-import type { Session } from "@supabase/supabase-js";
 import { supabase } from "./supabase-client";
+import {
+  googleProvider,
+  identityAuth,
+  identityConfigured,
+  type IdentityUser,
+} from "./identity-client";
+import {
+  createUserWithEmailAndPassword,
+  onAuthStateChanged,
+  sendEmailVerification,
+  sendPasswordResetEmail,
+  signInWithEmailAndPassword,
+  signInWithPopup,
+  signOut as identitySignOut,
+} from "firebase/auth";
 import {
   createSampleWorkbook,
   sampleExportFileName,
@@ -20,6 +34,7 @@ import { legacyBirthYear, patientAgeLabel } from "./patient-age";
 
 type Tab =
   | "main"
+  | "camera"
   | "overview"
   | "floor-map"
   | "patients"
@@ -220,8 +235,18 @@ const emptyStore: Store = {
   exportFiles: [],
   qrTokens: [],
 };
+const fallAlertSampleStore: Store = {
+  ...emptyStore,
+  patients: [
+    { id: "sample-patient-101", patient_code: "SAMPLE-101", display_name: "SAMPLE 환자 101", birth_date: null, birth_year: null, ward: "SAMPLE 1병동", room: "SAMPLE 101", bed: "1번", status: "정상", emergency_note: null, data_origin: "SAMPLE", display_order: 1, deleted_at: null },
+    { id: "sample-patient-102", patient_code: "SAMPLE-102", display_name: "SAMPLE 환자 102", birth_date: null, birth_year: null, ward: "SAMPLE 1병동", room: "SAMPLE 102", bed: "1번", status: "낙상 의심", emergency_note: "SAMPLE 확인 필요", data_origin: "SAMPLE", display_order: 2, deleted_at: null },
+    { id: "sample-patient-103", patient_code: "SAMPLE-103", display_name: "SAMPLE 환자 103", birth_date: null, birth_year: null, ward: "SAMPLE 1병동", room: "SAMPLE 103", bed: "1번", status: "오프라인", emergency_note: null, data_origin: "SAMPLE", display_order: 3, deleted_at: null },
+  ],
+  alarms: [{ id: "sample-fall-102", alarm_type: "낙상 의심", message: "SAMPLE 카메라 02에서 낙상 의심 상황이 감지되었습니다.", severity: "높음", occurred_at: new Date().toISOString(), acknowledged_at: null, patient_id: "sample-patient-102", data_origin: "SAMPLE" }],
+};
 const labels: Record<Tab, string> = {
   main: "병동현황판",
+  camera: "카메라 화면",
   overview: "종합 현황",
   "floor-map": "구역 배치도",
   patients: "환자카드",
@@ -239,9 +264,9 @@ const labels: Record<Tab, string> = {
 };
 const sidebarItems: Array<{ label: string; tab: Tab }> = [
   { label: "병동현황판", tab: "main" },
-  { label: "환자 작업공간", tab: "patients" },
-  { label: "관리 작업공간", tab: "settings" },
-  { label: "QR 스캔·환자 요약", tab: "qr" },
+  { label: "카메라 화면", tab: "camera" },
+  { label: "낙상 알림", tab: "alarms" },
+  { label: "알림 기록", tab: "audit" },
 ];
 const roomDefinitions = [
   { room: "SAMPLE 101", beds: 4, label: "SAMPLE 101호 · 4인실" },
@@ -272,6 +297,7 @@ const icons: Record<string, string> = {
   home: "⌂",
   plus: "+",
   table: "▦",
+  video: "▣",
 };
 
 function I({ n }: { n: string }) {
@@ -293,18 +319,14 @@ function I({ n }: { n: string }) {
     </span>
   );
 }
-function Logo({ onHomeClick }: { onHomeClick?: () => void }) {
-  const markContent = (
-    <>
-      <i />
-      <i />
-      <i />
-    </>
-  );
+function Logo({ onHomeClick, dark = false }: { onHomeClick?: () => void; dark?: boolean }) {
   const brandContent = (
     <>
       <span className="brand-mark" aria-hidden="true">
-        {markContent}
+        <img
+          src={dark ? "/brand/careflow-user-mark-dark.png" : "/brand/careflow-user-mark-light.png"}
+          alt=""
+        />
       </span>
       <span className="brand-copy">
         <b>CareFlow</b>
@@ -1678,7 +1700,8 @@ function DashboardPage({
   }, [fontScale]);
   const load = useCallback(async () => {
     if (!supabase) {
-      setDb("SAMPLE MOCKUP DB 설정 오류");
+      setStore(fallAlertSampleStore);
+      setDb("SAMPLE MOCKUP · PostgreSQL API 연결 대기");
       setLoading(false);
       return;
     }
@@ -1841,7 +1864,7 @@ function DashboardPage({
       exportFiles: (exportFiles.data ?? []) as ExportFile[],
       qrTokens: qrRows,
     });
-    setDb("SAMPLE MOCKUP Supabase 실시간 연결됨");
+    setDb("SAMPLE MOCKUP 데이터 연결됨");
     setLoading(false);
   }, []);
   useEffect(() => {
@@ -2016,7 +2039,7 @@ function DashboardPage({
           >
             ☰
           </button>
-          <Logo onHomeClick={() => go("main")} />
+          <Logo dark={dark} onHomeClick={() => go("main")} />
         </div>
         <div className="html-actions">
           <label
@@ -2048,6 +2071,15 @@ function DashboardPage({
             <I n="plus" />
           </button>
           <button
+            className="circle-btn theme-toggle"
+            onClick={() => setDark(!dark)}
+            aria-label="테마 전환"
+            title={dark ? "라이트 테마로 전환" : "다크 테마로 전환"}
+            data-tooltip={dark ? "라이트 테마로 전환" : "다크 테마로 전환"}
+          >
+            <I n={dark ? "sun" : "moon"} />
+          </button>
+          <button
             className="circle-btn bell-button"
             onClick={() => go("alarms")}
             aria-label="SAMPLE 데이터 표"
@@ -2074,15 +2106,6 @@ function DashboardPage({
           >
             <span className="logout-glyph" aria-hidden="true">⎋</span>
           </button>
-          <button
-            className="circle-btn theme-toggle"
-            onClick={() => setDark(!dark)}
-            aria-label="테마 전환"
-            title={dark ? "라이트 테마로 전환" : "다크 테마로 전환"}
-            data-tooltip={dark ? "라이트 테마로 전환" : "다크 테마로 전환"}
-          >
-            <I n={dark ? "sun" : "moon"} />
-          </button>
         </div>
         <nav ref={navRef} className="html-nav">
           <button
@@ -2092,10 +2115,10 @@ function DashboardPage({
             웹 대시보드
           </button>
           <button
-            className={tab === "settings" ? "active" : ""}
-            onClick={() => go("settings")}
+            className={tab === "camera" ? "active" : ""}
+            onClick={() => go("camera")}
           >
-            환경설정
+            카메라
           </button>
         </nav>
         <nav className="mobile-reference-nav" aria-label="모바일 CareFlow 작업공간">
@@ -2134,7 +2157,7 @@ function DashboardPage({
             >
               ☰
             </button>
-            <Logo onHomeClick={() => go("main")} />
+            <Logo dark={dark} onHomeClick={() => go("main")} />
           </div>
           <div
             className="sidebar-control-actions"
@@ -2195,10 +2218,10 @@ function DashboardPage({
               웹 대시보드
             </button>
             <button
-              className={tab === "settings" ? "active" : ""}
-              onClick={() => go("settings", true)}
+              className={tab === "camera" ? "active" : ""}
+              onClick={() => go("camera", true)}
             >
-              환경설정
+              카메라
             </button>
           </nav>
           <nav className="sidebar-menu" aria-label="CareFlow 메뉴">
@@ -2275,11 +2298,9 @@ function DashboardPage({
       <nav className="mobile-bottom-nav" aria-label="모바일 CareFlow 메뉴">
         {[
           { label: "대시보드", tab: "main" as Tab, icon: "home" },
-          { label: "환자", tab: "patients" as Tab, icon: "patient" },
-          { label: "입력", tab: "input" as Tab, icon: "plus" },
-          { label: "알림", tab: "alarms" as Tab, icon: "alert" },
-          ...(isAdmin ? [{ label: "관리자", tab: "admin" as Tab, icon: "settings" }] : []),
-          { label: "설정", tab: "settings" as Tab, icon: "settings" },
+          { label: "카메라", tab: "camera" as Tab, icon: "video" },
+          { label: "낙상 알림", tab: "alarms" as Tab, icon: "alert" },
+          { label: "기록", tab: "audit" as Tab, icon: "table" },
         ].map((item) => (
           <button
             key={item.label}
@@ -2294,6 +2315,75 @@ function DashboardPage({
         ))}
       </nav>
     </main>
+  );
+}
+
+function FallAlertWorkspace({
+  activeAlarms,
+  onAlerts,
+}: {
+  activeAlarms: Alarm[];
+  onAlerts: () => void;
+}) {
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const [source, setSource] = useState("SAMPLE 영상");
+  const [cameraState, setCameraState] = useState("연결 대기");
+  const sources = ["SAMPLE 영상", "아이폰 카메라", "Aqara 카메라", "Jetson Nano"];
+
+  const startLocalCamera = async () => {
+    if (!navigator.mediaDevices?.getUserMedia) {
+      setCameraState("브라우저 카메라를 사용할 수 없음");
+      return;
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+      if (videoRef.current) {
+        videoRef.current.srcObject = stream;
+        await videoRef.current.play();
+      }
+      setCameraState("브라우저 카메라 연결됨");
+    } catch {
+      setCameraState("카메라 권한 필요");
+    }
+  };
+
+  useEffect(() => () => {
+    const stream = videoRef.current?.srcObject as MediaStream | null;
+    stream?.getTracks().forEach((track) => track.stop());
+  }, []);
+
+  const selectSource = (next: string) => {
+    setSource(next);
+    if (next === "아이폰 카메라") void startLocalCamera();
+    else setCameraState(next === "SAMPLE 영상" ? "SAMPLE 영상 준비됨" : "연결 대기");
+  };
+
+  return (
+    <section className="fall-alert-workspace" aria-label="낙상 감지 대시보드">
+      <div className="fall-alert-banner">
+        <span className="fall-alert-icon" aria-hidden="true">!</span>
+        <div><strong>{activeAlarms.length ? "낙상 의심 알림" : "현재 낙상 알림 없음"}</strong><small>사람이 확인하기 전까지는 낙상 의심 상태입니다.</small></div>
+        <button onClick={onAlerts}>{activeAlarms.length ? "확인 필요" : "알림 기록 보기"}</button>
+      </div>
+      <div className="fall-alert-grid">
+        <section className="panel camera-panel">
+          <div className="panel-head"><div><span className="section-kicker">LIVE CAMERA</span><h2>카메라 화면</h2></div><span className="camera-status"><i /> {cameraState}</span></div>
+          <div className="camera-stage">
+            <video ref={videoRef} muted playsInline aria-label="브라우저 카메라 화면" />
+            {source !== "아이폰 카메라" && <div className="camera-placeholder"><span>▣</span><strong>{source}</strong><small>{source === "SAMPLE 영상" ? "SAMPLE / MOCKUP 영상" : "장치 연결 후 영상이 표시됩니다"}</small></div>}
+            <span className="camera-label">{source}</span>
+          </div>
+          <div className="camera-source-list" role="group" aria-label="카메라 선택">
+            {sources.map((item) => <button key={item} className={source === item ? "active" : ""} onClick={() => selectSource(item)}>{item}</button>)}
+          </div>
+          <p className="camera-note">실제 카메라는 중계 서버를 거쳐 연결합니다. 장치가 없으면 SAMPLE 화면으로 시연합니다.</p>
+        </section>
+        <div className="fall-side-stack">
+          <section className="panel"><div className="panel-head"><div><span className="section-kicker">PATIENT / DEVICE</span><h2>환자·장치 상태</h2></div></div><div className="device-status-list"><div><b>101호</b><span className="state good">정상</span><small>카메라 01 · 온라인</small></div><div><b>102호</b><span className="state danger">낙상 의심</span><small>카메라 02 · 확인 필요</small></div><div><b>103호</b><span className="state">오프라인</span><small>카메라 03 · 연결 대기</small></div></div></section>
+          <section className="panel"><div className="panel-head"><div><span className="section-kicker">FALL ALERT LOG</span><h2>낙상 알림 기록</h2></div><button className="text-button" onClick={onAlerts}>전체 보기 <I n="arrow" /></button></div><NoticeList alarms={activeAlarms.slice(0, 4)} patients={[]} onAck={() => undefined} userEmail="SAMPLE 사용자" /></section>
+        </div>
+      </div>
+    </section>
   );
 }
 
@@ -2988,6 +3078,10 @@ function Dashboard({
     isAdmin
   )
     return <AdminWorkspace userId={userId} />;
+  if (tab === "camera")
+    return <FallAlertWorkspace activeAlarms={activeAlarms} onAlerts={() => onTab("alarms")} />;
+  if (tab === "main")
+    return <FallAlertWorkspace activeAlarms={activeAlarms} onAlerts={() => onTab("alarms")} />;
   if (tab === "main")
     return (
       <>
@@ -5383,7 +5477,7 @@ function accountEmailFontSize(email: string) {
 function formatAuthError(error: DbErrorLike | null | undefined) {
   const message = error?.message ?? "";
   if (/invalid api key/i.test(message))
-    return "Supabase 인증 설정 오류입니다. 관리자에게 설정 확인을 요청해 주세요.";
+        return "Identity Platform 인증 설정 오류입니다. 관리자에게 설정 확인을 요청해 주세요.";
   if (/invalid login credentials/i.test(message))
     return "아이디 또는 비밀번호가 올바르지 않습니다.";
   if (/user already registered/i.test(message))
@@ -5465,7 +5559,7 @@ function AuthScreen({
   };
 
   const resetRequest = async (action: "send_link" | "complete_link_reset") => {
-    if (!supabase) throw new Error("Supabase 연결 설정이 없습니다.");
+    if (!identityAuth) throw new Error("Identity Platform 연결 설정이 없습니다.");
     const { data, error } = await supabase.functions.invoke<{
       ok?: boolean;
       message?: string;
@@ -5486,6 +5580,79 @@ function AuthScreen({
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (!identityAuth) {
+      setMessage(
+        "Identity Platform 설정값이 없습니다. NEXT_PUBLIC_FIREBASE_* 환경변수를 확인해 주세요.",
+      );
+      return;
+    }
+    if (recovery) {
+      setMessage("비밀번호 변경은 Identity Platform 이메일 링크에서 진행해 주세요.");
+      return;
+    }
+    if (mode === "reset") {
+      if (!emailPattern.test(resetIdentifier.trim())) {
+        setMessage("비밀번호 재설정에는 가입 이메일을 입력해 주세요.");
+        return;
+      }
+      setBusy(true);
+      setMessage("");
+      try {
+        await sendPasswordResetEmail(identityAuth, resetIdentifier.trim());
+        setResetLinkSent(true);
+        setMessage("비밀번호 재설정 링크를 이메일로 보냈습니다.");
+      } catch (error) {
+        setMessage(`재설정 링크 발송 실패: ${formatAuthError(error as DbErrorLike)}`);
+      } finally {
+        setBusy(false);
+      }
+      return;
+    }
+    const identityEmail = email.trim();
+    if (mode === "login" && !emailPattern.test(identityEmail)) {
+      setMessage("로그인 이메일을 입력해 주세요.");
+      return;
+    }
+    if (mode === "signup" && !emailPattern.test(identityEmail)) {
+      setMessage("유효한 이메일 주소를 입력해 주세요.");
+      return;
+    }
+    if (password.length < 8) {
+      setMessage("비밀번호는 8자 이상 입력해 주세요.");
+      return;
+    }
+    setBusy(true);
+    setMessage("");
+    try {
+      if (mode === "signup") {
+        const result = await createUserWithEmailAndPassword(
+          identityAuth,
+          identityEmail,
+          password,
+        );
+        await sendEmailVerification(result.user);
+        await identitySignOut(identityAuth);
+        setMessage("가입되었습니다. 이메일의 인증 링크를 누른 뒤 로그인해 주세요.");
+      } else {
+        const result = await signInWithEmailAndPassword(
+          identityAuth,
+          identityEmail,
+          password,
+        );
+        if (!result.user.emailVerified) {
+          await sendEmailVerification(result.user);
+          await identitySignOut(identityAuth);
+          setMessage("먼저 이메일 인증 링크를 확인해 주세요. 새 인증 메일을 보냈습니다.");
+        }
+      }
+    } catch (error) {
+      setMessage(`인증 실패: ${formatAuthError(error as DbErrorLike)}`);
+    } finally {
+      setBusy(false);
+    }
+    return;
+    /* Legacy Supabase flow is retained below only for rollback reference. */
+    /* istanbul ignore next */
     if (!supabase) {
       setMessage("Supabase 연결 설정이 없습니다.");
       return;
@@ -5669,6 +5836,10 @@ function AuthScreen({
   };
 
   const resendCode = async () => {
+    if (identityAuth) {
+      setMessage("인증코드는 사용하지 않습니다. 이메일의 인증 링크를 확인해 주세요.");
+      return;
+    }
     if (mode === "reset") {
       if (!resetIdentifier.trim()) {
         setMessage("먼저 이메일 또는 아이디를 입력해 주세요.");
@@ -5713,6 +5884,10 @@ function AuthScreen({
   };
 
   const resendConfirmation = async () => {
+    if (identityAuth) {
+      setMessage("인증코드는 사용하지 않습니다. 이메일의 인증 링크를 확인해 주세요.");
+      return;
+    }
     if (!supabase || !emailPattern.test(email.trim())) {
       setMessage("먼저 가입한 이메일 주소를 입력해 주세요.");
       return;
@@ -5740,18 +5915,16 @@ function AuthScreen({
   };
 
   const googleLogin = async () => {
-    if (!supabase) {
-      setMessage("Supabase 연결 설정이 없습니다.");
+    if (!identityAuth || !identityConfigured) {
+      setMessage("Identity Platform 설정값이 없습니다.");
       return;
     }
     setBusy(true);
     setMessage("");
-    const { error } = await supabase.auth.signInWithOAuth({
-      provider: "google",
-      options: { redirectTo: window.location.origin },
-    });
-    if (error) {
-      setMessage(`Google 로그인 실패: ${formatDbError(error)}`);
+    try {
+      await signInWithPopup(identityAuth, googleProvider);
+    } catch (error) {
+      setMessage(`Google 로그인 실패: ${formatAuthError(error as DbErrorLike)}`);
       setBusy(false);
     }
   };
@@ -5762,7 +5935,7 @@ function AuthScreen({
       <section className="auth-card" aria-labelledby="auth-title">
         <div className="auth-brand">
           <Logo />
-          <span className="auth-badge">ISOLATED SUPABASE</span>
+          <span className="auth-badge">GOOGLE IDENTITY PLATFORM</span>
         </div>
         <p className="auth-kicker">CAREFLOW DASHBOARD 2</p>
         <h1 id="auth-title">
@@ -5772,12 +5945,12 @@ function AuthScreen({
               ? "계정 재설정"
               : `CareFlow에 ${mode === "login" ? "로그인" : "가입"}`}
         </h1>
-        <p className="auth-description">
+              <p className="auth-description">
           {recovery
             ? "이메일 링크로 본인 확인이 완료되었습니다. 변경할 정보를 입력해 주세요."
             : mode === "reset"
               ? "등록된 이메일 또는 아이디를 입력하면 이메일로 재설정 링크를 보냅니다."
-              : "원본 사이트와 분리된 무료 Supabase 프로젝트를 사용하는 새 대시보드입니다."}
+              : "Google Identity Platform으로 안전하게 로그인하는 낙상 감지 대시보드입니다."}
         </p>
         {recovery ? (
           <p className="auth-field-help auth-recovery-note">
@@ -5919,14 +6092,14 @@ function AuthScreen({
             <>
               {mode === "login" && !verificationPending ? (
                 <label>
-                  아이디
+                  이메일
                   <input
                     required
-                    type="text"
-                    autoComplete="username"
-                    value={username}
-                    onChange={(event) => setUsername(event.target.value)}
-                    placeholder="영문·숫자·밑줄 4~20자"
+                    type="email"
+                    autoComplete="email"
+                    value={email}
+                    onChange={(event) => setEmail(event.target.value)}
+                    placeholder="name@example.com"
                   />
                 </label>
               ) : (
@@ -6108,8 +6281,8 @@ function AuthScreen({
 }
 
 export default function Home() {
-  const [session, setSession] = useState<Session | null>(null);
-  const [recoveryUser, setRecoveryUser] = useState<{
+  const [session, setSession] = useState<IdentityUser | null>(null);
+  const [recoveryUser] = useState<{
     id: string;
     email?: string | null;
   } | null>(null);
@@ -6124,7 +6297,7 @@ export default function Home() {
       ? queryKind
       : "password";
   });
-  const [checking, setChecking] = useState(() => Boolean(supabase));
+  const [checking, setChecking] = useState(() => Boolean(identityAuth));
   const [invalidQrAttempt] = useState(() => {
     if (typeof window === "undefined") return false;
     return /^CF2\.[a-f0-9]{20}$/i.test(
@@ -6133,30 +6306,16 @@ export default function Home() {
   });
 
   useEffect(() => {
-    if (!supabase) return;
+    if (!identityAuth) return;
     let mounted = true;
-    void supabase.auth.getSession().then(({ data }) => {
-      if (mounted) {
-        setSession(data.session);
-        setChecking(false);
-      }
-    });
-    const {
-      data: { subscription },
-    } = supabase.auth.onAuthStateChange((event, nextSession) => {
+    const unsubscribe = onAuthStateChanged(identityAuth, (nextUser) => {
       if (!mounted) return;
-      if (event === "PASSWORD_RECOVERY" && nextSession?.user)
-        setRecoveryUser({
-          id: nextSession.user.id,
-          email: nextSession.user.email,
-        });
-      if (event === "SIGNED_OUT") setRecoveryUser(null);
-      setSession(nextSession);
+      setSession(nextUser?.emailVerified || nextUser?.providerData.some((provider) => provider.providerId === "google.com") ? nextUser : null);
       setChecking(false);
     });
     return () => {
       mounted = false;
-      subscription.unsubscribe();
+      unsubscribe();
     };
   }, []);
 
@@ -6165,17 +6324,17 @@ export default function Home() {
       <main className="auth-shell">
         <section className="auth-card auth-loading">
           <Logo />
-          <p>Supabase 인증 상태를 확인하는 중입니다…</p>
+          <p>Google Identity Platform 인증 상태를 확인하는 중입니다…</p>
         </section>
       </main>
     );
-  if (!supabase)
+  if (!identityConfigured || !identityAuth)
     return (
       <main className="auth-shell">
         <section className="auth-card">
           <Logo />
           <p className="auth-message error">
-            Supabase 연결 설정을 확인해 주세요.
+            Google Identity Platform 설정값을 확인해 주세요.
           </p>
         </section>
       </main>
@@ -6190,7 +6349,7 @@ export default function Home() {
       userId={session.user.id}
       userEmail={session.user.email ?? "CareFlow 사용자"}
       onSignOut={async () => {
-        await supabase.auth.signOut();
+        if (identityAuth) await identitySignOut(identityAuth);
       }}
     />
   );

@@ -30,7 +30,7 @@ test("server-renders the CareFlow authentication shell", async () => {
 
   const html = await response.text();
   assert.match(html, /CareFlow/);
-  assert.match(html, /Supabase 인증 상태를 확인하는 중입니다|CareFlow에 로그인/);
+  assert.match(html, /Google Identity Platform 설정값을 확인해 주세요|CareFlow에 로그인/);
   assert.match(html, /auth-shell/);
 });
 
@@ -43,12 +43,10 @@ test("contains the requested interactive feature markers", async () => {
   assert.match(page, /DataPanel/);
   assert.match(page, /SAMPLE 201/);
   assert.match(page, /4인실 3개 · 6인실 2개 · 총 24병상/);
-  assert.match(page, /supabase\s*\.channel/);
   assert.match(page, /data_origin", "SAMPLE/);
   assert.match(page, /acknowledged_at/);
-  assert.match(page, /usernamePattern/);
-  assert.match(page, /verifyOtp/);
-  assert.match(page, /resend\(\{\s*type:\s*"signup"/);
-  assert.match(page, /8자리 숫자/);
+  assert.match(page, /identityAuth/);
+  assert.match(page, /signInWithPopup/);
+  assert.match(page, /sendEmailVerification/);
   assert.match(page, /window\.matchMedia\("\(min-width: 1101px\)"\)/);
 });

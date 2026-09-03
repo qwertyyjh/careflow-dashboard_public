@@ -38,7 +38,7 @@ test("every sidebar navigation item preserves the desktop drawer", async () => {
   assert.match(goBlock[0], /window\.matchMedia\("\(max-width: 1100px\)"\)\.matches/);
   assert.match(goBlock[0], /if \(shouldCloseDrawer\)[\s\S]*setMobileMenuOpen\(false\)[\s\S]*setSidebarCollapsed\(true\)/);
   assert.match(topNavigation[0], /go\("main", true\)/);
-  assert.match(topNavigation[0], /go\("settings", true\)/);
+  assert.match(topNavigation[0], /go\("camera", true\)/);
   assert.match(sidebarNavigation[0], /sidebarItems\.map[\s\S]*onClick=\{\(\) => go\(item\.tab\)\}/);
   assert.match(sidebarNavigation[0], /onClick=\{\(\) => go\("admin"\)\}/);
 });
