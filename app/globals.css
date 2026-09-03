@@ -115,6 +115,66 @@ button, input { font:inherit; } button { cursor:pointer; }
   body .app.app.menu-open .html-sidebar.mobile-open > .sidebar-footer { order:4 !important; margin-top:auto !important; }
 }
 
+/* Release fix: quick actions use a dedicated centered 2x2 grid on the open
+ * desktop drawer. Legacy rules target direct children of the old wrapper and
+ * must not be allowed to move the four controls or the account chip. */
+@media (min-width:1101px) {
+  html body .app.app.menu-open .html-sidebar.mobile-open > .sidebar-control-actions {
+    display:flex !important;
+    flex:0 0 auto !important;
+    flex-direction:column !important;
+    align-items:center !important;
+    justify-content:flex-start !important;
+    width:100% !important;
+    height:auto !important;
+    min-height:0 !important;
+    margin:0 0 14px !important;
+    padding:0 0 14px !important;
+    gap:10px !important;
+  }
+  html body .app.app.menu-open .html-sidebar.mobile-open > .sidebar-control-actions > .sidebar-quick-actions-grid {
+    display:grid !important;
+    flex:0 0 auto !important;
+    grid-template-columns:repeat(2,52px) !important;
+    grid-template-rows:repeat(2,52px) !important;
+    grid-template-areas:"input bell" "logout theme" !important;
+    justify-content:center !important;
+    align-items:center !important;
+    width:100% !important;
+    height:114px !important;
+    margin:0 !important;
+    padding:0 !important;
+    gap:10px 18px !important;
+  }
+  html body .app.app.menu-open .html-sidebar.mobile-open > .sidebar-control-actions > .sidebar-quick-actions-grid > .sidebar-input-button { grid-area:input !important; }
+  html body .app.app.menu-open .html-sidebar.mobile-open > .sidebar-control-actions > .sidebar-quick-actions-grid > .bell-button { grid-area:bell !important; }
+  html body .app.app.menu-open .html-sidebar.mobile-open > .sidebar-control-actions > .sidebar-quick-actions-grid > .auth-logout-button { grid-area:logout !important; }
+  html body .app.app.menu-open .html-sidebar.mobile-open > .sidebar-control-actions > .sidebar-quick-actions-grid > .theme-toggle { grid-area:theme !important; }
+  html body .app.app.menu-open .html-sidebar.mobile-open > .sidebar-control-actions > .sidebar-quick-actions-grid > .circle-btn {
+    display:grid !important;
+    place-items:center !important;
+    grid-column:auto !important;
+    grid-row:auto !important;
+    width:52px !important;
+    min-width:52px !important;
+    height:52px !important;
+    min-height:52px !important;
+    margin:0 !important;
+    padding:0 !important;
+  }
+  html body .app.app.menu-open .html-sidebar.mobile-open > .sidebar-control-actions > .sidebar-account-button {
+    display:block !important;
+    order:2 !important;
+    width:100% !important;
+    height:22px !important;
+    min-height:22px !important;
+    margin:0 !important;
+    padding:0 !important;
+    text-align:center !important;
+    white-space:nowrap !important;
+  }
+}
+
 /* Edge AI fall-alert workspace: the only new feature surface retained in the reduced dashboard. */
 .fall-alert-workspace { max-width:1450px; margin:0 auto; }
 .fall-alert-banner { display:flex; align-items:center; gap:16px; padding:18px 22px; border:1px solid #efb8b3; border-radius:16px; background:#fff7f6; color:#7f2724; }

@@ -8,6 +8,7 @@ const privilegeMigrationPath = new URL(
   "../supabase/migrations/20260901130000_restrict_public_security_definer_functions.sql",
   import.meta.url,
 );
+const proxyPath = new URL("../app/api/[...path]/route.ts", import.meta.url);
 
 test("dashboard is rendered only after Identity Platform returns a verified session", async () => {
   const page = await readFile(pagePath, "utf8");
@@ -43,4 +44,11 @@ test("admin visibility is gated by the exact email and username pair", async () 
   assert.match(backend, /SELECT username FROM public\.auth_usernames/);
   assert.match(backend, /email !== ADMIN_EMAIL/);
   assert.match(backend, /username !== ADMIN_USERNAME/);
+});
+
+test("same-origin admin requests use the current server-side backend proxy", async () => {
+  const proxy = await readFile(proxyPath, "utf8");
+  assert.match(proxy, /process\.env\.CARE_FLOW_API_ORIGIN/);
+  assert.match(proxy, /careflow-backend-test-f6maldwbfa-du\.a\.run\.app/);
+  assert.doesNotMatch(proxy, /careflow-backend-test-482750088123/);
 });
