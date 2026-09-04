@@ -5829,6 +5829,14 @@ function AuthScreen({
           lookup.email,
           password,
         );
+        if (
+          identityUsername.toLowerCase() === ADMIN_USERNAME &&
+          result.user.email?.trim().toLowerCase() === ADMIN_EMAIL &&
+          result.user.displayName?.trim().toLowerCase() !== ADMIN_USERNAME
+        ) {
+          await updateProfile(result.user, { displayName: ADMIN_USERNAME });
+          await result.user.getIdToken(true);
+        }
         if (!result.user.emailVerified) {
           await sendEmailVerification(result.user);
           await identitySignOut(identityAuth);
