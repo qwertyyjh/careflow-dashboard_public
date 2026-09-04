@@ -1656,7 +1656,7 @@ function DashboardPage({
   const navRef = useRef<HTMLElement>(null);
   const [store, setStore] = useState<Store>(emptyStore);
   const [db, setDb] = useState("SAMPLE MOCKUP DB 연결 확인 중");
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(false);
   const [showKoreanAge, setShowKoreanAge] = useState(false);
   const [isAdmin, setIsAdmin] = useState(false);
   useEffect(() => {
@@ -2532,16 +2532,25 @@ function AccountWorkspace({
         setLoading(false);
         return;
       }
-      const { data, error } = await supabase
-        .from("profiles")
-        .select("display_name,username")
-        .eq("id", userId)
-        .maybeSingle();
-      if (!mounted) return;
-      if (error) setMessage(`프로필 조회 실패: ${formatDbError(error)}`);
-      setDisplayName(data?.display_name ?? (firebaseName || userEmail.split("@")[0]));
-      setUsername(data?.username ?? (isConfiguredAdmin ? ADMIN_USERNAME : firebaseName));
-      setLoading(false);
+      try {
+        const { data, error } = await supabase
+          .from("profiles")
+          .select("display_name,username")
+          .eq("id", userId)
+          .maybeSingle();
+        if (!mounted) return;
+        if (error) setMessage(`프로필 조회 실패: ${formatDbError(error)}`);
+        setDisplayName(data?.display_name ?? (firebaseName || userEmail.split("@")[0]));
+        setUsername(data?.username ?? (isConfiguredAdmin ? ADMIN_USERNAME : firebaseName));
+      } catch (error) {
+        if (mounted) {
+          setMessage(`프로필 조회 실패: ${formatDbError(error)}`);
+          setDisplayName(firebaseName || userEmail.split("@")[0]);
+          setUsername(isConfiguredAdmin ? ADMIN_USERNAME : firebaseName);
+        }
+      } finally {
+        if (mounted) setLoading(false);
+      }
     };
     void loadProfile();
     return () => {
