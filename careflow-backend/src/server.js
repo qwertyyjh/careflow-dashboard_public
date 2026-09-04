@@ -40,18 +40,17 @@ const ADMIN_USERNAME = 'admin';
 const usernameLookupAttempts = new Map();
 const USERNAME_LOOKUP_WINDOW_MS = 60_000;
 const USERNAME_LOOKUP_LIMIT = 20;
+const isFallbackAdmin = (user) =>
+  user.emailVerified === true &&
+  String(user.email || '').trim().toLowerCase() === ADMIN_EMAIL &&
+  String(user.displayName || '').trim().toLowerCase() === ADMIN_USERNAME;
 
 const requireAdminIdentity = async (req, res, next) => {
   await requireIdentity(req, res, async () => {
     try {
       const user = await auth.getUser(req.identity.uid);
       const email = String(user.email || '').trim().toLowerCase();
-      if (
-        !pool &&
-        user.emailVerified === true &&
-        email === ADMIN_EMAIL &&
-        String(user.displayName || '').trim().toLowerCase() === ADMIN_USERNAME
-      ) {
+      if (isFallbackAdmin(user)) {
         return next();
       }
       if (!pool) return res.status(503).json({ ok: false, error: 'Database configuration is missing' });

@@ -40,7 +40,7 @@ test("every sidebar navigation item preserves the desktop drawer", async () => {
   assert.match(topNavigation[0], /go\("main", true\)/);
   assert.match(topNavigation[0], /go\("camera", true\)/);
   assert.match(sidebarNavigation[0], /sidebarItems\.map[\s\S]*onClick=\{\(\) => go\(item\.tab\)\}/);
-  assert.match(sidebarNavigation[0], /onClick=\{\(\) => go\("admin"\)\}/);
+  assert.doesNotMatch(sidebarNavigation[0], /관리자 모드/);
 });
 
 test("root container cannot collapse the body into a legacy grid column", async () => {

@@ -2320,14 +2320,6 @@ function DashboardPage({
                 {item.label}
               </button>
             ))}
-            {isAdmin && (
-              <button
-                className={`admin-menu-button ${tab === "admin" ? "active" : ""}`}
-                onClick={() => go("admin")}
-              >
-                관리자 모드
-              </button>
-            )}
           </nav>
           <div className="sidebar-footer">
             <div className="sample-mode">
@@ -2498,10 +2490,12 @@ function FallAlertWorkspace({
 function AccountWorkspace({
   userId,
   userEmail,
+  isAdmin,
   onSignOut,
 }: {
   userId: string;
   userEmail: string;
+  isAdmin: boolean;
   onSignOut: () => Promise<void>;
 }) {
   const [displayName, setDisplayName] = useState("");
@@ -2698,6 +2692,7 @@ function AccountWorkspace({
           {message}
         </p>
       )}
+      {isAdmin && <AdminWorkspace userId={userId} />}
       <section className="panel account-danger-zone">
         <Title ey="SAMPLE SESSION" title="세션 관리" />
         <p className="muted">
@@ -3187,6 +3182,7 @@ function Dashboard({
       <AccountWorkspace
         userId={userId}
         userEmail={userEmail}
+        isAdmin={isAdmin}
         onSignOut={onSignOut}
       />
     );

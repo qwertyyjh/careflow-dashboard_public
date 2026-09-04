@@ -58,3 +58,14 @@ test("same-origin admin requests use the current server-side backend proxy", asy
   assert.match(proxy, /careflow-backend-test-482750088123\.asia-northeast3\.run\.app/);
   assert.doesNotMatch(proxy, /careflow-backend-test-f6maldwbfa-du/);
 });
+
+test("admin controls are embedded in account management instead of sidebar navigation", async () => {
+  const page = await readFile(pagePath, "utf8");
+  const backend = await readFile(new URL("../careflow-backend/src/server.js", import.meta.url), "utf8");
+  assert.match(page, /function AccountWorkspace\([\s\S]*?isAdmin: boolean/);
+  assert.match(page, /\{isAdmin && <AdminWorkspace userId=\{userId\} \/>\}/);
+  assert.match(page, /<AccountWorkspace[\s\S]*isAdmin=\{isAdmin\}/);
+  assert.match(backend, /app\.get\('\/api\/admin\/accounts', requireAdminIdentity/);
+  assert.match(backend, /app\.post\('\/api\/admin\/signup-allowlist', requireAdminIdentity/);
+  assert.match(backend, /app\.patch\('\/api\/admin\/accounts\/:id', requireAdminIdentity/);
+});
