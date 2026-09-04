@@ -233,8 +233,8 @@ app.post('/api/auth/claim-username', requireIdentity, async (req, res) => {
     );
     if (!allowed.rowCount) return res.status(403).json({ ok: false, error: 'Signup is not allowed for this email' });
     await pool.query(
-      `INSERT INTO public.auth_usernames (username, username_normalized, user_id, email)
-       VALUES ($1, lower($1), $2, $3)`,
+      `INSERT INTO public.auth_usernames (username, user_id, email)
+       VALUES ($1, $2, $3)`,
       [username, req.identity.uid, email || null],
     );
     return res.status(201).json({ ok: true });
@@ -312,11 +312,10 @@ app.patch('/api/account/profile', requireIdentity, async (req, res) => {
       return res.status(409).json({ ok: false, error: 'Username already taken' });
     }
     await client.query(
-      `INSERT INTO public.auth_usernames (username, username_normalized, user_id, email)
-       VALUES ($1, lower($1), $2, $3)
+      `INSERT INTO public.auth_usernames (username, user_id, email)
+       VALUES ($1, $2, $3)
        ON CONFLICT (user_id) DO UPDATE SET
          username = EXCLUDED.username,
-         username_normalized = EXCLUDED.username_normalized,
          email = EXCLUDED.email`,
       [username, req.identity.uid, email || null],
     );

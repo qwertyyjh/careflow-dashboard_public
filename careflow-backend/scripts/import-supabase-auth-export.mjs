@@ -140,8 +140,8 @@ try {
       [user.email],
     );
     await client.query(
-      `INSERT INTO public.auth_usernames (username, username_normalized, user_id, email)
-       VALUES ($1, lower($1), $2, $3)
+      `INSERT INTO public.auth_usernames (username, user_id, email)
+       VALUES ($1, $2, $3)
        ON CONFLICT (username_normalized) DO UPDATE SET
          username = EXCLUDED.username,
          user_id = EXCLUDED.user_id,

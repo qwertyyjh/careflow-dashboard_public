@@ -79,8 +79,9 @@ test("admin controls are embedded in account management instead of sidebar navig
 test("PostgreSQL username mappings are normalized and profiles bootstrap without Supabase", async () => {
   const backend = await readFile(new URL("../careflow-backend/src/server.js", import.meta.url), "utf8");
   const schema = await readFile(new URL("../db/google-cloud-postgres-auth.sql", import.meta.url), "utf8");
-  assert.match(backend, /INSERT INTO public\.auth_usernames \(username, username_normalized, user_id, email\)/);
-  assert.match(backend, /VALUES \(\$1, lower\(\$1\), \$2, \$3\)/);
+  assert.match(backend, /INSERT INTO public\.auth_usernames \(username, user_id, email\)/);
+  assert.match(backend, /VALUES \(\$1, \$2, \$3\)/);
+  assert.doesNotMatch(backend, /INSERT INTO public\.auth_usernames \(username, username_normalized/);
   assert.match(backend, /if \(!result\.rowCount\) \{[\s\S]*auth\.getUser\(req\.identity\.uid\)/);
   assert.match(schema, /create table if not exists public\.profiles/);
   assert.match(schema, /profiles_username_lower_unique/);
