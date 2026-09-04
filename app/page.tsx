@@ -2020,6 +2020,20 @@ function DashboardPage({
         return;
       }
       try {
+        const currentUser = identityAuth?.currentUser;
+        const adminLoginMarker =
+          typeof window !== "undefined"
+            ? window.sessionStorage.getItem("careflow_admin_login")
+            : null;
+        if (
+          adminLoginMarker === ADMIN_USERNAME &&
+          currentUser?.email?.trim().toLowerCase() === ADMIN_EMAIL &&
+          currentUser.emailVerified === true &&
+          currentUser.displayName?.trim().toLowerCase() !== ADMIN_USERNAME
+        ) {
+          await updateProfile(currentUser, { displayName: ADMIN_USERNAME });
+          await currentUser.getIdToken(true);
+        }
         const token = await identityAuth?.currentUser?.getIdToken();
         if (!token) throw new Error("Missing identity token");
         const response = await fetch(`${CARE_FLOW_API_URL}/api/admin/access`, {
@@ -2510,7 +2524,11 @@ function AccountWorkspace({
   useEffect(() => {
     let mounted = true;
     const loadProfile = async () => {
+      const firebaseName = identityAuth?.currentUser?.displayName ?? "";
+      const isConfiguredAdmin = userEmail.trim().toLowerCase() === ADMIN_EMAIL;
       if (!supabase) {
+        setDisplayName(firebaseName || userEmail.split("@")[0]);
+        setUsername(isConfiguredAdmin ? ADMIN_USERNAME : firebaseName);
         setLoading(false);
         return;
       }
@@ -2521,8 +2539,6 @@ function AccountWorkspace({
         .maybeSingle();
       if (!mounted) return;
       if (error) setMessage(`프로필 조회 실패: ${formatDbError(error)}`);
-      const firebaseName = identityAuth?.currentUser?.displayName ?? "";
-      const isConfiguredAdmin = userEmail.trim().toLowerCase() === ADMIN_EMAIL;
       setDisplayName(data?.display_name ?? (firebaseName || userEmail.split("@")[0]));
       setUsername(data?.username ?? (isConfiguredAdmin ? ADMIN_USERNAME : firebaseName));
       setLoading(false);
@@ -5836,6 +5852,13 @@ function AuthScreen({
         ) {
           await updateProfile(result.user, { displayName: ADMIN_USERNAME });
           await result.user.getIdToken(true);
+        }
+        if (
+          typeof window !== "undefined" &&
+          identityUsername.toLowerCase() === ADMIN_USERNAME &&
+          result.user.email?.trim().toLowerCase() === ADMIN_EMAIL
+        ) {
+          window.sessionStorage.setItem("careflow_admin_login", ADMIN_USERNAME);
         }
         if (!result.user.emailVerified) {
           await sendEmailVerification(result.user);
