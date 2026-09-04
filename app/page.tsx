@@ -5761,6 +5761,27 @@ function AuthScreen({
 
   const resetRequest = async (action: "send_link" | "complete_link_reset") => {
     if (!identityAuth) throw new Error("Identity Platform 연결 설정이 없습니다.");
+    if (action === "send_link") {
+      const identifier = resetIdentifier.trim();
+      let resetEmail = identifier;
+      if (usernamePattern.test(identifier)) {
+        const lookupResponse = await fetch(`${CARE_FLOW_API_URL}/api/auth/resolve-username`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ username: identifier }),
+        });
+        const lookup = (await lookupResponse.json()) as { ok?: boolean; email?: string };
+        if (!lookupResponse.ok || !lookup.ok || !lookup.email) {
+          throw new Error("아이디 또는 이메일이 올바르지 않습니다.");
+        }
+        resetEmail = lookup.email;
+      }
+      if (!emailPattern.test(resetEmail)) {
+        throw new Error("가입 이메일 또는 아이디를 입력해 주세요.");
+      }
+      await sendPasswordResetEmail(identityAuth, resetEmail);
+      return "Firebase Identity Platform 비밀번호 재설정 링크를 이메일로 보냈습니다.";
+    }
     const { data, error } = await supabase.functions.invoke<{
       ok?: boolean;
       message?: string;
