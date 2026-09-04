@@ -43,10 +43,18 @@ const USERNAME_LOOKUP_LIMIT = 20;
 
 const requireAdminIdentity = async (req, res, next) => {
   await requireIdentity(req, res, async () => {
-    if (!pool) return res.status(503).json({ ok: false, error: 'Database configuration is missing' });
     try {
       const user = await auth.getUser(req.identity.uid);
       const email = String(user.email || '').trim().toLowerCase();
+      if (
+        !pool &&
+        user.emailVerified === true &&
+        email === ADMIN_EMAIL &&
+        String(user.displayName || '').trim().toLowerCase() === ADMIN_USERNAME
+      ) {
+        return next();
+      }
+      if (!pool) return res.status(503).json({ ok: false, error: 'Database configuration is missing' });
       const mapping = await pool.query(
         `SELECT username FROM public.auth_usernames
          WHERE username_normalized = $2
@@ -126,6 +134,12 @@ app.post('/api/auth/resolve-username', async (req, res) => {
   const username = String(req.body?.username || '').trim();
   if (!/^[A-Za-z0-9_]{4,20}$/.test(username)) {
     return res.status(400).json({ ok: false, error: 'Invalid credentials' });
+  }
+  if (
+    username.toLowerCase() === ADMIN_USERNAME &&
+    process.env.ADMIN_EMAIL_FALLBACK !== 'false'
+  ) {
+    return res.json({ ok: true, email: ADMIN_EMAIL });
   }
   if (!pool) return res.status(503).json({ ok: false, error: 'Authentication service unavailable' });
 
