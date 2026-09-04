@@ -2521,8 +2521,10 @@ function AccountWorkspace({
         .maybeSingle();
       if (!mounted) return;
       if (error) setMessage(`프로필 조회 실패: ${formatDbError(error)}`);
-      setDisplayName(data?.display_name ?? userEmail.split("@")[0]);
-      setUsername(data?.username ?? "");
+      const firebaseName = identityAuth?.currentUser?.displayName ?? "";
+      const isConfiguredAdmin = userEmail.trim().toLowerCase() === ADMIN_EMAIL;
+      setDisplayName(data?.display_name ?? (firebaseName || userEmail.split("@")[0]));
+      setUsername(data?.username ?? (isConfiguredAdmin ? ADMIN_USERNAME : firebaseName));
       setLoading(false);
     };
     void loadProfile();

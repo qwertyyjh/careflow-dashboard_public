@@ -42,8 +42,7 @@ const USERNAME_LOOKUP_WINDOW_MS = 60_000;
 const USERNAME_LOOKUP_LIMIT = 20;
 const isFallbackAdmin = (user) =>
   user.emailVerified === true &&
-  String(user.email || '').trim().toLowerCase() === ADMIN_EMAIL &&
-  String(user.displayName || '').trim().toLowerCase() === ADMIN_USERNAME;
+  String(user.email || '').trim().toLowerCase() === ADMIN_EMAIL;
 
 const requireAdminIdentity = async (req, res, next) => {
   await requireIdentity(req, res, async () => {
