@@ -50,7 +50,7 @@ test("admin visibility is gated by the exact email and username pair", async () 
   assert.match(backend, /app\.post\('\/api\/auth\/lookup-username'/);
   assert.match(backend, /accounts:signInWithPassword/);
   assert.match(backend, /JSON\.stringify\(\{ email, password, returnSecureToken: true \}\)/);
-  assert.match(page, /JSON\.stringify\(\{ username: identityUsername, password \}\)/);
+  assert.match(page, /api\/auth\/resolve-username[\s\S]{0,500}JSON\.stringify\(\{ username: identityUsername, password \}\)/);
   assert.doesNotMatch(page, /sendPasswordResetEmail\(identityAuth, lookup\.email\)/);
   assert.match(backend, /lower\(email\) = \$3/);
   assert.match(backend, /email !== ADMIN_EMAIL/);
@@ -74,6 +74,14 @@ test("admin controls are embedded in account management instead of sidebar navig
   assert.match(backend, /app\.get\('\/api\/admin\/accounts', requireAdminIdentity/);
   assert.match(backend, /app\.post\('\/api\/admin\/signup-allowlist', requireAdminIdentity/);
   assert.match(backend, /app\.patch\('\/api\/admin\/accounts\/:id', requireAdminIdentity/);
+  assert.match(backend, /SET email = COALESCE\(\$2, email\), active = COALESCE\(\$3, active\)/);
+  assert.match(page, />\s*이메일 편집\s*</);
+  assert.match(backend, /DELETE FROM public\.profiles WHERE id = \$1/);
+});
+
+test("password reset renders one resend action", async () => {
+  const page = await readFile(pagePath, "utf8");
+  assert.equal(page.match(/재설정 링크 다시 보내기/g)?.length, 1);
 });
 
 test("PostgreSQL username mappings are normalized and profiles bootstrap without Supabase", async () => {

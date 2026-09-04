@@ -406,18 +406,37 @@ app.post('/api/admin/signup-allowlist', requireAdminIdentity, async (req, res) =
 });
 
 app.patch('/api/admin/signup-allowlist/:id', requireAdminIdentity, async (req, res) => {
-  if (!/^[0-9a-f-]{36}$/i.test(req.params.id) || typeof req.body?.active !== 'boolean') {
+  const nextEmail = req.body?.email === undefined ? null : String(req.body.email).trim().toLowerCase();
+  const hasActive = typeof req.body?.active === 'boolean';
+  if (
+    !/^[0-9a-f-]{36}$/i.test(req.params.id) ||
+    (!hasActive && nextEmail === null) ||
+    (nextEmail !== null && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(nextEmail))
+  ) {
     return res.status(400).json({ ok: false, error: 'Invalid allowlist request' });
   }
   try {
-    const result = await pool.query(
-      `UPDATE public.signup_allowlist SET active = $2 WHERE id = $1
-       RETURNING id, email, active, created_at`,
-      [req.params.id, req.body.active],
+    const current = await pool.query(
+      'SELECT email FROM public.signup_allowlist WHERE id = $1 LIMIT 1',
+      [req.params.id],
     );
-    if (!result.rowCount) return res.status(404).json({ ok: false, error: 'Allowlist entry not found' });
+    if (!current.rowCount) return res.status(404).json({ ok: false, error: 'Allowlist entry not found' });
+    if (
+      String(current.rows[0].email || '').trim().toLowerCase() === ADMIN_EMAIL &&
+      ((nextEmail !== null && nextEmail !== ADMIN_EMAIL) || req.body.active === false)
+    ) {
+      return res.status(400).json({ ok: false, error: 'Admin allowlist entry cannot be changed' });
+    }
+    const result = await pool.query(
+      `UPDATE public.signup_allowlist
+       SET email = COALESCE($2, email), active = COALESCE($3, active)
+       WHERE id = $1
+       RETURNING id, email, active, created_at`,
+      [req.params.id, nextEmail, hasActive ? req.body.active : null],
+    );
     return res.json({ ok: true, entry: result.rows[0] });
-  } catch {
+  } catch (error) {
+    if (error?.code === '23505') return res.status(409).json({ ok: false, error: 'Email is already allowed' });
     return res.status(503).json({ ok: false, error: 'Allowlist update failed' });
   }
 });
@@ -489,14 +508,21 @@ app.patch('/api/admin/accounts/:id', requireAdminIdentity, async (req, res) => {
 
 app.delete('/api/admin/accounts/:id', requireAdminIdentity, async (req, res) => {
   if (!/^[A-Za-z0-9_-]{20,128}$/.test(req.params.id)) return res.status(400).json({ ok: false, error: 'Invalid account request' });
+  const client = await pool.connect();
   try {
     const target = await auth.getUser(req.params.id);
     if (target.email?.toLowerCase() === ADMIN_EMAIL) return res.status(400).json({ ok: false, error: 'Admin account cannot be deleted' });
+    await client.query('BEGIN');
+    await client.query('DELETE FROM public.auth_usernames WHERE user_id = $1', [target.uid]);
+    await client.query('DELETE FROM public.profiles WHERE id = $1', [target.uid]);
     await auth.deleteUser(target.uid);
-    await pool.query('DELETE FROM public.auth_usernames WHERE user_id = $1', [target.uid]);
+    await client.query('COMMIT');
     return res.json({ ok: true, message: 'Account deleted' });
   } catch {
+    await client.query('ROLLBACK');
     return res.status(503).json({ ok: false, error: 'Account delete failed' });
+  } finally {
+    client.release();
   }
 });
 

@@ -2905,6 +2905,42 @@ function AdminWorkspace({ userId }: { userId: string }) {
     }
     await load();
   };
+  const edit = async (entry: AllowlistEntry) => {
+    if (entry.email.toLowerCase() === ADMIN_EMAIL) return;
+    const nextEmail = window.prompt(
+      "변경할 이메일 주소를 입력해 주세요.",
+      entry.email,
+    )
+      ?.trim()
+      .toLowerCase();
+    if (!nextEmail || nextEmail === entry.email.toLowerCase()) return;
+    if (!emailPattern.test(nextEmail)) {
+      setMessage("유효한 이메일 주소를 입력해 주세요.");
+      return;
+    }
+    setBusy(true);
+    setMessage("");
+    try {
+      const response = await careFlowAdminFetch(
+        `/api/admin/signup-allowlist/${entry.id}`,
+        {
+          method: "PATCH",
+          body: JSON.stringify({ email: nextEmail }),
+        },
+      );
+      const data = (await response.json()) as { error?: string };
+      if (!response.ok)
+        throw new Error(data.error ?? "허용 이메일을 변경하지 못했습니다.");
+      setMessage("회원가입 허용 이메일을 변경했습니다.");
+      await load();
+    } catch (error) {
+      setMessage(
+        `편집 실패: ${error instanceof Error ? error.message : "요청을 처리하지 못했습니다."}`,
+      );
+    } finally {
+      setBusy(false);
+    }
+  };
   const remove = async (entry: AllowlistEntry) => {
     if (
       !window.confirm(`${entry.email}을(를) 가입 허용 목록에서 삭제할까요?`)
@@ -3004,10 +3040,21 @@ function AdminWorkspace({ userId }: { userId: string }) {
                     <div className="row-actions">
                       <button
                         className="outline-button"
-                        disabled={busy}
+                        disabled={
+                          busy || entry.email.toLowerCase() === ADMIN_EMAIL
+                        }
                         onClick={() => void toggle(entry)}
                       >
                         {entry.active ? "중지" : "허용"}
+                      </button>
+                      <button
+                        className="outline-button"
+                        disabled={
+                          busy || entry.email.toLowerCase() === ADMIN_EMAIL
+                        }
+                        onClick={() => void edit(entry)}
+                      >
+                        이메일 편집
                       </button>
                       <button
                         className="danger-button"
@@ -5673,6 +5720,8 @@ function formatAuthError(error: DbErrorLike | null | undefined) {
         return "Identity Platform 인증 설정 오류입니다. 관리자에게 설정 확인을 요청해 주세요.";
   if (/invalid login credentials/i.test(message))
     return "아이디 또는 비밀번호가 올바르지 않습니다.";
+  if (/아이디 또는 비밀번호가 올바르지 않습니다/.test(message))
+    return "아이디 또는 비밀번호가 올바르지 않습니다.";
   if (/user already registered/i.test(message))
     return "이미 가입된 이메일입니다. 로그인 탭을 이용해 주세요.";
   if (/password should be at least/i.test(message))
@@ -5894,7 +5943,7 @@ function AuthScreen({
         const lookupResponse = await fetch(`${CARE_FLOW_API_URL}/api/auth/resolve-username`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ username: identityUsername }),
+          body: JSON.stringify({ username: identityUsername, password }),
         });
         const lookup = (await lookupResponse.json()) as { ok?: boolean; email?: string };
         if (!lookupResponse.ok || !lookup.ok || !lookup.email) {
@@ -6507,16 +6556,6 @@ function AuthScreen({
             disabled={busy}
           >
             인증 메일 다시 보내기
-          </button>
-        )}
-        {!recovery && mode === "reset" && resetLinkSent && (
-          <button
-            type="button"
-            className="auth-resend"
-            onClick={() => void resendCode()}
-            disabled={busy}
-          >
-            재설정 링크 다시 보내기
           </button>
         )}
         {!recovery && mode === "login" && (
