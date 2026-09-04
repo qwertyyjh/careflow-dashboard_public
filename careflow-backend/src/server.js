@@ -13,7 +13,7 @@ app.disable('x-powered-by');
 app.use(express.json({ limit: '100kb' }));
 app.use(cors({
   origin: process.env.CARE_FLOW_WEB_ORIGIN || 'https://careflow-dashboard2.abraham0925.chatgpt.site',
-  methods: ['GET', 'POST', 'OPTIONS'],
+  methods: ['GET', 'POST', 'PATCH', 'DELETE', 'OPTIONS'],
   allowedHeaders: ['Authorization', 'Content-Type'],
 }));
 
@@ -126,6 +126,38 @@ app.get('/health/db', async (_req, res) => {
   }
 });
 
+// The relay owns the RTSP credentials. The browser receives only a short-lived
+// playback URL after Firebase authentication has been verified.
+app.post('/api/cameras/aqara/session', requireIdentity, async (req, res) => {
+  const rtspUrl = String(req.body?.rtspUrl || '').trim();
+  const username = String(req.body?.username || '').trim();
+  const password = String(req.body?.password || '');
+  if (!/^rtsp:\/\//i.test(rtspUrl) || !username || !password) {
+    return res.status(400).json({ ok: false, error: 'RTSP 주소, 사용자명, 비밀번호가 필요합니다.' });
+  }
+  if (!process.env.CAMERA_RELAY_BASE_URL) {
+    return res.status(503).json({ ok: false, error: '카메라 중계 서버가 아직 설정되지 않았습니다.' });
+  }
+  // A relay service must validate/store these values server-side and return a
+  // signed, expiring WebRTC/HLS URL. Never reflect credentials to the client.
+  try {
+    const relayResponse = await fetch(`${process.env.CAMERA_RELAY_BASE_URL}/v1/sessions`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${process.env.CAMERA_RELAY_API_TOKEN || ''}` },
+      body: JSON.stringify({ rtspUrl, username, password, subject: req.identity.uid }),
+      signal: AbortSignal.timeout(8000),
+    });
+    if (!relayResponse.ok) return res.status(502).json({ ok: false, error: '카메라 중계 서버가 연결을 거부했습니다.' });
+    const relay = await relayResponse.json();
+    if (!relay.playbackUrl || !/^https:\/\//i.test(relay.playbackUrl)) {
+      return res.status(502).json({ ok: false, error: '중계 서버가 안전한 재생 주소를 반환하지 않았습니다.' });
+    }
+    return res.json({ ok: true, playbackUrl: relay.playbackUrl, protocol: relay.protocol || 'webrtc' });
+  } catch {
+    return res.status(504).json({ ok: false, error: '카메라 중계 서버에 연결하지 못했습니다.' });
+  }
+});
+
 app.post('/api/auth/resolve-username', async (req, res) => {
   if (!isUsernameLookupAllowed(req.ip || 'unknown')) {
     return res.status(429).json({ ok: false, error: 'Too many requests' });
@@ -201,6 +233,51 @@ app.post('/api/auth/claim-username', requireIdentity, async (req, res) => {
       return res.status(409).json({ ok: false, error: 'Username already taken' });
     }
     return res.status(503).json({ ok: false, error: 'Username reservation failed' });
+  }
+});
+
+// PostgreSQL careflow is the application profile source of truth. Firebase is
+// used only to prove identity and to manage the password credential.
+app.get('/api/account/profile', requireIdentity, async (req, res) => {
+  if (!pool) return res.status(503).json({ ok: false, error: 'Database configuration is missing' });
+  try {
+    const result = await pool.query(
+      `SELECT id, display_name, username, role
+       FROM public.profiles WHERE id = $1 LIMIT 1`,
+      [req.identity.uid],
+    );
+    if (!result.rowCount) return res.status(404).json({ ok: false, error: 'Profile not found' });
+    return res.json({ ok: true, profile: result.rows[0] });
+  } catch {
+    return res.status(503).json({ ok: false, error: 'Profile query failed' });
+  }
+});
+
+app.patch('/api/account/profile', requireIdentity, async (req, res) => {
+  if (!pool) return res.status(503).json({ ok: false, error: 'Database configuration is missing' });
+  const displayName = String(req.body?.displayName || '').trim();
+  const username = String(req.body?.username || '').trim();
+  if (!displayName || !/^[A-Za-z0-9_]{4,20}$/.test(username)) {
+    return res.status(400).json({ ok: false, error: 'Invalid profile' });
+  }
+  try {
+    const email = String(req.identity.email || '').trim().toLowerCase();
+    const role = email === ADMIN_EMAIL && username.toLowerCase() === ADMIN_USERNAME ? 'admin' : 'member';
+    const result = await pool.query(
+      `INSERT INTO public.profiles (id, display_name, username, role)
+       VALUES ($1, $2, $3, $4)
+       ON CONFLICT (id) DO UPDATE SET
+         display_name = EXCLUDED.display_name,
+         username = EXCLUDED.username,
+         role = CASE WHEN public.profiles.role = 'admin' THEN 'admin' ELSE EXCLUDED.role END,
+         updated_at = now()
+       RETURNING id, display_name, username, role`,
+      [req.identity.uid, displayName, username, role],
+    );
+    return res.json({ ok: true, profile: result.rows[0] });
+  } catch (error) {
+    if (error?.code === '23505') return res.status(409).json({ ok: false, error: 'Username already taken' });
+    return res.status(503).json({ ok: false, error: 'Profile update failed' });
   }
 });
 

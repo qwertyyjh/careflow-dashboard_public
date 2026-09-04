@@ -1659,6 +1659,10 @@ function DashboardPage({
   const [loading, setLoading] = useState(true);
   const [showKoreanAge, setShowKoreanAge] = useState(false);
   const [isAdmin, setIsAdmin] = useState(false);
+  const effectiveAdmin =
+    isAdmin ||
+    (userEmail.trim().toLowerCase() === ADMIN_EMAIL &&
+      userUsername.trim().toLowerCase() === ADMIN_USERNAME);
   useEffect(() => {
     const updateCurrentTime = () => {
       const parts = new Intl.DateTimeFormat("ko-KR", {
@@ -2402,7 +2406,7 @@ function DashboardPage({
                 onSignOut={onSignOut}
                 showKoreanAge={showKoreanAge}
                 setShowKoreanAge={setShowKoreanAge}
-                isAdmin={isAdmin}
+                isAdmin={effectiveAdmin}
               />
             )}
           </div>
@@ -2468,13 +2472,38 @@ function FallAlertWorkspace({
     }
   };
 
-  const testAqaraConnection = () => {
+  const testAqaraConnection = async () => {
     if (!/^rtsp:\/\//i.test(aqaraConfig.rtspUrl.trim())) {
       setConnectionMessage("RTSP 주소는 rtsp:// 형식으로 입력해 주세요.");
       return;
     }
-    setCameraState("Aqara 연결 설정 확인됨");
-    setConnectionMessage("설정이 확인되었습니다. 실제 영상 수신은 RTSP 중계 서버 연결 후 시작됩니다.");
+    if (!aqaraConfig.username.trim() || !aqaraConfig.password) {
+      setConnectionMessage("Aqara 사용자명과 비밀번호를 입력해 주세요.");
+      return;
+    }
+    setCameraState("Aqara 중계 서버 연결 중");
+    setConnectionMessage("");
+    try {
+      const token = await identityAuth?.currentUser?.getIdToken();
+      if (!token) throw new Error("로그인 세션이 없습니다.");
+      const response = await fetch(`${CARE_FLOW_API_URL}/api/cameras/aqara/session`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        body: JSON.stringify(aqaraConfig),
+      });
+      const data = (await response.json()) as { playbackUrl?: string; error?: string };
+      if (!response.ok || !data.playbackUrl) throw new Error(data.error ?? "카메라 중계 연결에 실패했습니다.");
+      if (videoRef.current) {
+        videoRef.current.srcObject = null;
+        videoRef.current.src = data.playbackUrl;
+        await videoRef.current.play();
+      }
+      setCameraState("Aqara 연결됨");
+      setConnectionMessage("Aqara 실시간 영상이 연결되었습니다.");
+    } catch (error) {
+      setCameraState("Aqara 연결 실패");
+      setConnectionMessage(error instanceof Error ? error.message : "Aqara 연결에 실패했습니다.");
+    }
   };
 
   const testJetsonConnection = () => {
@@ -2541,28 +2570,32 @@ function AccountWorkspace({
   const [loading, setLoading] = useState(false);
   const [savingProfile, setSavingProfile] = useState(false);
   const [savingPassword, setSavingPassword] = useState(false);
+  const canManageAdmin =
+    isAdmin ||
+    (userEmail.trim().toLowerCase() === ADMIN_EMAIL &&
+      username.trim().toLowerCase() === ADMIN_USERNAME);
 
   useEffect(() => {
     let mounted = true;
     const loadProfile = async () => {
       const firebaseName = identityAuth?.currentUser?.displayName ?? "";
       const isConfiguredAdmin = userEmail.trim().toLowerCase() === ADMIN_EMAIL;
-      if (!supabase) {
-        setDisplayName(firebaseName || userEmail.split("@")[0]);
-        setUsername(isConfiguredAdmin ? ADMIN_USERNAME : firebaseName);
-        setLoading(false);
-        return;
-      }
       try {
-        const { data, error } = await supabase
-          .from("profiles")
-          .select("display_name,username")
-          .eq("id", userId)
-          .maybeSingle();
+        const token = await identityAuth?.currentUser?.getIdToken();
+        if (!token) throw new Error("로그인 세션이 없습니다.");
+        const response = await fetch(`${CARE_FLOW_API_URL}/api/account/profile`, {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        if (response.status === 404 && isConfiguredAdmin) {
+          setDisplayName(firebaseName || ADMIN_USERNAME);
+          setUsername(ADMIN_USERNAME);
+          return;
+        }
+        const result = (await response.json()) as { profile?: { display_name?: string; username?: string }; error?: string };
+        if (!response.ok || !result.profile) throw new Error(result.error ?? "프로필 조회에 실패했습니다.");
         if (!mounted) return;
-        if (error) setMessage(`프로필 조회 실패: ${formatDbError(error)}`);
-        setDisplayName(data?.display_name ?? (firebaseName || userEmail.split("@")[0]));
-        setUsername(data?.username ?? (isConfiguredAdmin ? ADMIN_USERNAME : firebaseName));
+        setDisplayName(result.profile.display_name ?? firebaseName ?? userEmail.split("@")[0]);
+        setUsername(result.profile.username ?? (isConfiguredAdmin ? ADMIN_USERNAME : firebaseName));
       } catch (error) {
         if (mounted) {
           setMessage(`프로필 조회 실패: ${formatDbError(error)}`);
@@ -2581,7 +2614,6 @@ function AccountWorkspace({
 
   const saveProfile = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (!supabase) return;
     const normalizedName = displayName.trim();
     const normalizedUsername = username.trim();
     if (!normalizedName) {
@@ -2594,27 +2626,29 @@ function AccountWorkspace({
     }
     setSavingProfile(true);
     setMessage("");
-    const { error } = await supabase
-      .from("profiles")
-      .upsert(
-        {
-          id: userId,
-          display_name: normalizedName,
-          username: normalizedUsername,
-        },
-        { onConflict: "id" },
-      );
-    setSavingProfile(false);
-    setMessage(
-      error
-        ? `프로필 저장 실패: ${formatAuthError(error)}`
-        : "계정 기본 정보가 저장되었습니다.",
-    );
+    try {
+      const token = await identityAuth?.currentUser?.getIdToken();
+      if (!token) throw new Error("로그인 세션이 없습니다.");
+      const response = await fetch(`${CARE_FLOW_API_URL}/api/account/profile`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ displayName: normalizedName, username: normalizedUsername }),
+      });
+      const result = (await response.json()) as { ok?: boolean; error?: string };
+      if (!response.ok || !result.ok) throw new Error(result.error ?? "프로필 저장에 실패했습니다.");
+      if (typeof window !== "undefined" && userEmail.trim().toLowerCase() === ADMIN_EMAIL && normalizedUsername.toLowerCase() === ADMIN_USERNAME) {
+        window.sessionStorage.setItem("careflow_admin_login", ADMIN_USERNAME);
+      }
+      setMessage("계정 기본 정보가 PostgreSQL careflow에 저장되었습니다.");
+    } catch (error) {
+      setMessage(`프로필 저장 실패: ${formatAuthError(error as DbErrorLike)}`);
+    } finally {
+      setSavingProfile(false);
+    }
   };
 
   const savePassword = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (!supabase) return;
     if (newPassword.length < 8) {
       setMessage("새 비밀번호는 8자 이상 입력해 주세요.");
       return;
@@ -2741,6 +2775,7 @@ function AccountWorkspace({
         </p>
       )}
       {isAdmin && <AdminWorkspace userId={userId} />}
+      {!isAdmin && canManageAdmin && <AdminWorkspace userId={userId} />}
       <section className="panel account-danger-zone">
         <Title ey="SAMPLE SESSION" title="세션 관리" />
         <p className="muted">

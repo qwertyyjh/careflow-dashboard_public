@@ -725,6 +725,132 @@ body .app.app > header.html-header.html-header .device-popover .popover-close {
   }
 }
 
+/* Screenshot-matched mobile drawer: the drawer starts below the white header,
+ * uses the reference width, and keeps its footer at the Safari-tab-bar edge. */
+@media (max-width: 47.5rem) {
+  body .app.app > header.html-header {
+    position: relative !important;
+    z-index: 90 !important;
+  }
+
+  body .app.app > header.html-header > .html-actions {
+    display: grid !important;
+    grid-template-columns: 38px 38px !important;
+    width: auto !important;
+    gap: 10px !important;
+    margin-left: auto !important;
+  }
+  body .app.app > header.html-header > .html-actions > .search,
+  body .app.app > header.html-header > .html-actions > .ai-header-button,
+  body .app.app > header.html-header > .html-actions > .bell-button,
+  body .app.app > header.html-header > .html-actions > .auth-user-chip,
+  body .app.app > header.html-header > .html-actions > .auth-logout-button {
+    display: none !important;
+  }
+  body .app.app > header.html-header > .html-actions > .mobile-search-toggle,
+  body .app.app > header.html-header > .html-actions > .theme-toggle {
+    display: grid !important;
+    grid-column: auto !important;
+    grid-row: auto !important;
+    width: 38px !important;
+    height: 38px !important;
+    margin: 0 !important;
+  }
+
+  body .app.app > .app-body > .html-sidebar.mobile-open {
+    position: fixed !important;
+    inset: auto auto 0 0 !important;
+    z-index: 80 !important;
+    display: flex !important;
+    flex-direction: column !important;
+    width: min(42.3vw, 540px) !important;
+    min-width: 280px !important;
+    height: calc(100dvh - 133px) !important;
+    min-height: 0 !important;
+    max-height: calc(100dvh - 133px) !important;
+    padding: 48px 28px calc(24px + env(safe-area-inset-bottom)) !important;
+    overflow: hidden auto !important;
+    transform: translateX(0) !important;
+    background: #133f2f !important;
+    color: #e7f2ed !important;
+  }
+  body .app.app > .app-body > .html-sidebar.mobile-open > .sidebar-brand-row {
+    display: none !important;
+  }
+  body .app.app > .app-body > .html-sidebar.mobile-open > .sidebar-top-nav {
+    order: 1 !important;
+    display: grid !important;
+    grid-template-columns: 1fr 1fr !important;
+    gap: 20px !important;
+    margin: 0 0 38px !important;
+  }
+  body .app.app > .app-body > .html-sidebar.mobile-open > .sidebar-top-nav button {
+    min-height: 32px !important;
+    padding: 0 !important;
+    color: #f4f8f5 !important;
+    font-size: 18px !important;
+    font-weight: 800 !important;
+    text-align: center !important;
+  }
+  body .app.app > .app-body > .html-sidebar.mobile-open > .sidebar-control-actions {
+    order: 2 !important;
+    display: flex !important;
+    flex-direction: column !important;
+    margin: 0 !important;
+  }
+  body .app.app > .app-body > .html-sidebar.mobile-open .sidebar-quick-actions-grid {
+    display: grid !important;
+    grid-template-columns: repeat(2, 104px) !important;
+    grid-template-rows: repeat(2, 104px) !important;
+    justify-content: center !important;
+    gap: 20px 36px !important;
+    margin: 0 auto 34px !important;
+  }
+  body .app.app > .app-body > .html-sidebar.mobile-open .sidebar-quick-actions-grid > .circle-btn {
+    width: 104px !important;
+    height: 104px !important;
+    min-width: 104px !important;
+    min-height: 104px !important;
+    border: 4px solid rgba(177, 217, 201, .43) !important;
+    background: transparent !important;
+    color: #eef7f2 !important;
+    font-size: 38px !important;
+  }
+  body .app.app > .app-body > .html-sidebar.mobile-open .sidebar-account-button {
+    display: block !important;
+    width: 100% !important;
+    padding: 0 !important;
+    color: #fff !important;
+    font-size: 18px !important;
+    text-align: center !important;
+  }
+  body .app.app > .app-body > .html-sidebar.mobile-open > .sidebar-menu {
+    order: 3 !important;
+    margin-top: 38px !important;
+    padding-top: 28px !important;
+    border-top: 1px solid rgba(231, 242, 237, .35) !important;
+    gap: 6px !important;
+  }
+  body .app.app > .app-body > .html-sidebar.mobile-open .sidebar-menu button {
+    min-height: 64px !important;
+    padding: 0 24px !important;
+    border-radius: 44px 0 0 44px !important;
+    color: #e7f2ed !important;
+    font-size: 22px !important;
+  }
+  body .app.app > .app-body > .html-sidebar.mobile-open .sidebar-menu button.active {
+    background: #e7f2ed !important;
+    color: #173b34 !important;
+  }
+  body .app.app > .app-body > .html-sidebar.mobile-open > .sidebar-footer {
+    order: 4 !important;
+    margin-top: auto !important;
+    padding-top: 46px !important;
+    color: #e7f2ed !important;
+    text-align: center !important;
+  }
+}
+
 /* Mobile control regression contract: every header action shares Edge AI's
  * compact 38px footprint.  This late rule intentionally wins over earlier
  * iOS visual treatments without changing the desktop header. */

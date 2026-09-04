@@ -1,0 +1,8 @@
+{
+  "name": "careflow-camera-relay",
+  "private": true,
+  "type": "module",
+  "scripts": { "start": "node server.mjs" },
+  "engines": { "node": ">=22" },
+  "dependencies": { "express": "^5.1.0" }
+}
