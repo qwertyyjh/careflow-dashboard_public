@@ -2025,6 +2025,12 @@ function DashboardPage({
           typeof window !== "undefined"
             ? window.sessionStorage.getItem("careflow_admin_login")
             : null;
+        const localAdminSession =
+          currentUser?.email?.trim().toLowerCase() === ADMIN_EMAIL &&
+          currentUser.emailVerified === true &&
+          (userUsername.trim().toLowerCase() === ADMIN_USERNAME ||
+            adminLoginMarker === ADMIN_USERNAME);
+        if (mounted && localAdminSession) setIsAdmin(true);
         if (
           adminLoginMarker === ADMIN_USERNAME &&
           currentUser?.email?.trim().toLowerCase() === ADMIN_EMAIL &&
@@ -2040,8 +2046,23 @@ function DashboardPage({
           headers: { Authorization: `Bearer ${token}` },
         });
         if (mounted) setIsAdmin(response.ok);
+        if (mounted && !response.ok) {
+          setIsAdmin(localAdminSession && response.status !== 403);
+        }
       } catch {
-        if (mounted) setIsAdmin(false);
+        if (mounted) {
+          const currentUser = identityAuth?.currentUser;
+          const adminLoginMarker =
+            typeof window !== "undefined"
+              ? window.sessionStorage.getItem("careflow_admin_login")
+              : null;
+          setIsAdmin(
+            currentUser?.email?.trim().toLowerCase() === ADMIN_EMAIL &&
+              currentUser.emailVerified === true &&
+              (userUsername.trim().toLowerCase() === ADMIN_USERNAME ||
+                adminLoginMarker === ADMIN_USERNAME),
+          );
+        }
       }
     };
     void verifyAdmin();
