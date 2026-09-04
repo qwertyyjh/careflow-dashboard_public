@@ -5655,6 +5655,7 @@ type ResetKind = "password" | "username" | "both";
 const usernamePattern = /^[A-Za-z0-9_]{4,20}$/;
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const ADMIN_EMAIL = "yangjeehoo0925@gmail.com";
+const ADMIN_USERNAME = "admin";
 const referenceAccountEmailLength = 23;
 
 function accountEmailFontSize(email: string) {
@@ -5763,23 +5764,10 @@ function AuthScreen({
     if (!identityAuth) throw new Error("Identity Platform 연결 설정이 없습니다.");
     if (action === "send_link") {
       const identifier = resetIdentifier.trim();
-      let resetEmail = identifier;
-      if (usernamePattern.test(identifier)) {
-        const lookupResponse = await fetch(`${CARE_FLOW_API_URL}/api/auth/resolve-username`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ username: identifier }),
-        });
-        const lookup = (await lookupResponse.json()) as { ok?: boolean; email?: string };
-        if (!lookupResponse.ok || !lookup.ok || !lookup.email) {
-          throw new Error("아이디 또는 이메일이 올바르지 않습니다.");
-        }
-        resetEmail = lookup.email;
+      if (!emailPattern.test(identifier)) {
+        throw new Error("비밀번호 재설정에는 가입 이메일을 입력해 주세요.");
       }
-      if (!emailPattern.test(resetEmail)) {
-        throw new Error("가입 이메일 또는 아이디를 입력해 주세요.");
-      }
-      await sendPasswordResetEmail(identityAuth, resetEmail);
+      await sendPasswordResetEmail(identityAuth, identifier);
       return "Firebase Identity Platform 비밀번호 재설정 링크를 이메일로 보냈습니다.";
     }
     const { data, error } = await supabase.functions.invoke<{
@@ -5839,28 +5827,14 @@ function AuthScreen({
         }
         return;
       }
-      let resetEmail = identifier;
-      if (usernamePattern.test(identifier)) {
-        const lookupResponse = await fetch(`${CARE_FLOW_API_URL}/api/auth/resolve-username`, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ username: identifier }),
-        });
-        const lookup = (await lookupResponse.json()) as { ok?: boolean; email?: string };
-        if (!lookupResponse.ok || !lookup.ok || !lookup.email) {
-          setMessage("아이디 또는 이메일이 올바르지 않습니다.");
-          return;
-        }
-        resetEmail = lookup.email;
-      }
-      if (!emailPattern.test(resetEmail)) {
-        setMessage("비밀번호 재설정에는 가입 이메일 또는 아이디를 입력해 주세요.");
+      if (!emailPattern.test(identifier)) {
+        setMessage("비밀번호 재설정에는 가입 이메일을 입력해 주세요.");
         return;
       }
       setBusy(true);
       setMessage("");
       try {
-        await sendPasswordResetEmail(identityAuth, resetEmail);
+        await sendPasswordResetEmail(identityAuth, identifier);
         setResetLinkSent(true);
         setMessage("비밀번호 재설정 링크를 이메일로 보냈습니다.");
       } catch (error) {
@@ -5907,7 +5881,7 @@ function AuthScreen({
             "Content-Type": "application/json",
             Authorization: `Bearer ${token}`,
           },
-          body: JSON.stringify({ username: identityUsername }),
+          body: JSON.stringify({ username: identityUsername, password }),
         });
         if (!claimResponse.ok) {
           await deleteUser(result.user);
@@ -6256,7 +6230,7 @@ function AuthScreen({
           {recovery
             ? "이메일 링크로 본인 확인이 완료되었습니다. 변경할 정보를 입력해 주세요."
             : mode === "reset"
-              ? "아이디 찾기는 가입 이메일로 확인하고, 비밀번호 재설정은 이메일 또는 아이디로 진행합니다."
+              ? "아이디 찾기와 비밀번호 재설정은 가입 이메일로 진행합니다."
               : "Google Identity Platform으로 안전하게 로그인하는 낙상 감지 대시보드입니다."}
         </p>
         {recovery ? (

@@ -39,17 +39,23 @@ test("allow-list and username helper functions are not executable by public role
 test("admin visibility is gated by the exact email and username pair", async () => {
   const page = await readFile(new URL("../app/page.tsx", import.meta.url), "utf8");
   const backend = await readFile(new URL("../careflow-backend/src/server.js", import.meta.url), "utf8");
+  assert.match(page, /const ADMIN_USERNAME = "admin";/);
   assert.match(page, /userEmail\.trim\(\)\.toLowerCase\(\) !== ADMIN_EMAIL/);
   assert.match(page, /fetch\(`\$\{CARE_FLOW_API_URL\}\/api\/admin\/access`/);
   assert.match(page, /if \(mounted\) setIsAdmin\(response\.ok\)/);
   assert.match(page, /signInWithPopup\(identityAuth, googleProvider\)/);
   assert.match(page, /api\/auth\/lookup-username/);
-  assert.match(page, /sendPasswordResetEmail\(identityAuth, resetEmail\)/);
+  assert.match(page, /sendPasswordResetEmail\(identityAuth, identifier\)/);
   assert.match(backend, /SELECT username FROM public\.auth_usernames/);
   assert.match(backend, /app\.post\('\/api\/auth\/lookup-username'/);
+  assert.match(backend, /accounts:signInWithPassword/);
+  assert.match(backend, /JSON\.stringify\(\{ email, password, returnSecureToken: true \}\)/);
+  assert.match(page, /JSON\.stringify\(\{ username: identityUsername, password \}\)/);
+  assert.doesNotMatch(page, /sendPasswordResetEmail\(identityAuth, lookup\.email\)/);
   assert.match(backend, /lower\(email\) = \$3/);
   assert.match(backend, /email !== ADMIN_EMAIL/);
   assert.match(backend, /username !== ADMIN_USERNAME/);
+  assert.doesNotMatch(backend, /profiles\.role = 'admin'/);
 });
 
 test("same-origin admin requests use the current server-side backend proxy", async () => {
@@ -68,4 +74,15 @@ test("admin controls are embedded in account management instead of sidebar navig
   assert.match(backend, /app\.get\('\/api\/admin\/accounts', requireAdminIdentity/);
   assert.match(backend, /app\.post\('\/api\/admin\/signup-allowlist', requireAdminIdentity/);
   assert.match(backend, /app\.patch\('\/api\/admin\/accounts\/:id', requireAdminIdentity/);
+});
+
+test("PostgreSQL username mappings are normalized and profiles bootstrap without Supabase", async () => {
+  const backend = await readFile(new URL("../careflow-backend/src/server.js", import.meta.url), "utf8");
+  const schema = await readFile(new URL("../db/google-cloud-postgres-auth.sql", import.meta.url), "utf8");
+  assert.match(backend, /INSERT INTO public\.auth_usernames \(username, username_normalized, user_id, email\)/);
+  assert.match(backend, /VALUES \(\$1, lower\(\$1\), \$2, \$3\)/);
+  assert.match(backend, /if \(!result\.rowCount\) \{[\s\S]*auth\.getUser\(req\.identity\.uid\)/);
+  assert.match(schema, /create table if not exists public\.profiles/);
+  assert.match(schema, /profiles_username_lower_unique/);
+  assert.match(schema, /alter column username_normalized set not null/);
 });

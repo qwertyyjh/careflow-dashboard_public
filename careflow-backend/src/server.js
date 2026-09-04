@@ -35,8 +35,9 @@ const pool = hasDbConfig
 const firebaseApp = getApps().length ? getApps()[0] : initializeApp();
 const auth = getAuth(firebaseApp);
 
-const ADMIN_EMAIL = 'yangjeehoo0925@gmail.com';
-const ADMIN_USERNAME = 'admin';
+const ADMIN_EMAIL = String(process.env.CAREFLOW_ADMIN_EMAIL || 'yangjeehoo0925@gmail.com').trim().toLowerCase();
+const ADMIN_USERNAME = String(process.env.CAREFLOW_ADMIN_USERNAME || 'admin').trim().toLowerCase();
+const FIREBASE_WEB_API_KEY = String(process.env.FIREBASE_WEB_API_KEY || 'AIzaSyDe5N7Q7GvVYRJZwsnJkD8A8NRgQLo-Rcc').trim();
 const usernameLookupAttempts = new Map();
 const USERNAME_LOOKUP_WINDOW_MS = 60_000;
 const USERNAME_LOOKUP_LIMIT = 20;
@@ -163,14 +164,9 @@ app.post('/api/auth/resolve-username', async (req, res) => {
     return res.status(429).json({ ok: false, error: 'Too many requests' });
   }
   const username = String(req.body?.username || '').trim();
-  if (!/^[A-Za-z0-9_]{4,20}$/.test(username)) {
+  const password = String(req.body?.password || '');
+  if (!/^[A-Za-z0-9_]{4,20}$/.test(username) || password.length < 8 || !FIREBASE_WEB_API_KEY) {
     return res.status(400).json({ ok: false, error: 'Invalid credentials' });
-  }
-  if (
-    username.toLowerCase() === ADMIN_USERNAME &&
-    process.env.ADMIN_EMAIL_FALLBACK !== 'false'
-  ) {
-    return res.json({ ok: true, email: ADMIN_EMAIL });
   }
   if (!pool) return res.status(503).json({ ok: false, error: 'Authentication service unavailable' });
 
@@ -179,11 +175,25 @@ app.post('/api/auth/resolve-username', async (req, res) => {
       'SELECT email FROM public.auth_usernames WHERE username_normalized = lower($1) LIMIT 1',
       [username],
     );
-    if (result.rows[0]?.email) return res.json({ ok: true, email: result.rows[0].email });
+    const email = String(result.rows[0]?.email || '').trim().toLowerCase();
+    if (!email) return res.status(401).json({ ok: false, error: 'Invalid credentials' });
+    const identityResponse = await fetch(
+      `https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=${encodeURIComponent(FIREBASE_WEB_API_KEY)}`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, password, returnSecureToken: true }),
+        signal: AbortSignal.timeout(8000),
+      },
+    );
+    const identity = await identityResponse.json();
+    if (!identityResponse.ok || !identity.localId || String(identity.email || '').trim().toLowerCase() !== email) {
+      return res.status(401).json({ ok: false, error: 'Invalid credentials' });
+    }
+    return res.json({ ok: true, email });
   } catch {
     return res.status(503).json({ ok: false, error: 'Authentication service unavailable' });
   }
-  return res.status(401).json({ ok: false, error: 'Invalid credentials' });
 });
 
 app.post('/api/auth/lookup-username', async (req, res) => {
@@ -223,8 +233,8 @@ app.post('/api/auth/claim-username', requireIdentity, async (req, res) => {
     );
     if (!allowed.rowCount) return res.status(403).json({ ok: false, error: 'Signup is not allowed for this email' });
     await pool.query(
-      `INSERT INTO public.auth_usernames (username, user_id, email)
-       VALUES ($1, $2, $3)`,
+      `INSERT INTO public.auth_usernames (username, username_normalized, user_id, email)
+       VALUES ($1, lower($1), $2, $3)`,
       [username, req.identity.uid, email || null],
     );
     return res.status(201).json({ ok: true });
@@ -241,12 +251,38 @@ app.post('/api/auth/claim-username', requireIdentity, async (req, res) => {
 app.get('/api/account/profile', requireIdentity, async (req, res) => {
   if (!pool) return res.status(503).json({ ok: false, error: 'Database configuration is missing' });
   try {
-    const result = await pool.query(
+    let result = await pool.query(
       `SELECT id, display_name, username, role
        FROM public.profiles WHERE id = $1 LIMIT 1`,
       [req.identity.uid],
     );
-    if (!result.rowCount) return res.status(404).json({ ok: false, error: 'Profile not found' });
+    if (!result.rowCount) {
+      const user = await auth.getUser(req.identity.uid);
+      const email = String(user.email || '').trim().toLowerCase();
+      const mapping = await pool.query(
+        `SELECT username FROM public.auth_usernames
+         WHERE user_id = $1 OR lower(email) = $2
+         ORDER BY CASE WHEN user_id = $1 THEN 0 ELSE 1 END
+         LIMIT 1`,
+        [req.identity.uid, email],
+      );
+      const username = String(mapping.rows[0]?.username || user.displayName || '').trim();
+      if (!/^[A-Za-z0-9_]{4,20}$/.test(username)) {
+        return res.status(404).json({ ok: false, error: 'Profile not found' });
+      }
+      const role = email === ADMIN_EMAIL && username.toLowerCase() === ADMIN_USERNAME ? 'admin' : 'member';
+      result = await pool.query(
+        `INSERT INTO public.profiles (id, display_name, username, role)
+         VALUES ($1, $2, $3, $4)
+         ON CONFLICT (id) DO UPDATE SET
+           display_name = EXCLUDED.display_name,
+           username = EXCLUDED.username,
+           role = EXCLUDED.role,
+           updated_at = now()
+         RETURNING id, display_name, username, role`,
+        [req.identity.uid, user.displayName || username, username, role],
+      );
+    }
     return res.json({ ok: true, profile: result.rows[0] });
   } catch {
     return res.status(503).json({ ok: false, error: 'Profile query failed' });
@@ -260,24 +296,49 @@ app.patch('/api/account/profile', requireIdentity, async (req, res) => {
   if (!displayName || !/^[A-Za-z0-9_]{4,20}$/.test(username)) {
     return res.status(400).json({ ok: false, error: 'Invalid profile' });
   }
+  const client = await pool.connect();
   try {
+    await client.query('BEGIN');
     const email = String(req.identity.email || '').trim().toLowerCase();
     const role = email === ADMIN_EMAIL && username.toLowerCase() === ADMIN_USERNAME ? 'admin' : 'member';
-    const result = await pool.query(
+    const conflictingMapping = await client.query(
+      `SELECT user_id FROM public.auth_usernames
+       WHERE username_normalized = lower($1) AND user_id <> $2
+       LIMIT 1`,
+      [username, req.identity.uid],
+    );
+    if (conflictingMapping.rowCount) {
+      await client.query('ROLLBACK');
+      return res.status(409).json({ ok: false, error: 'Username already taken' });
+    }
+    await client.query(
+      `INSERT INTO public.auth_usernames (username, username_normalized, user_id, email)
+       VALUES ($1, lower($1), $2, $3)
+       ON CONFLICT (user_id) DO UPDATE SET
+         username = EXCLUDED.username,
+         username_normalized = EXCLUDED.username_normalized,
+         email = EXCLUDED.email`,
+      [username, req.identity.uid, email || null],
+    );
+    const result = await client.query(
       `INSERT INTO public.profiles (id, display_name, username, role)
        VALUES ($1, $2, $3, $4)
        ON CONFLICT (id) DO UPDATE SET
          display_name = EXCLUDED.display_name,
          username = EXCLUDED.username,
-         role = CASE WHEN public.profiles.role = 'admin' THEN 'admin' ELSE EXCLUDED.role END,
+         role = EXCLUDED.role,
          updated_at = now()
        RETURNING id, display_name, username, role`,
       [req.identity.uid, displayName, username, role],
     );
+    await client.query('COMMIT');
     return res.json({ ok: true, profile: result.rows[0] });
   } catch (error) {
+    await client.query('ROLLBACK');
     if (error?.code === '23505') return res.status(409).json({ ok: false, error: 'Username already taken' });
     return res.status(503).json({ ok: false, error: 'Profile update failed' });
+  } finally {
+    client.release();
   }
 });
 

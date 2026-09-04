@@ -3,21 +3,16 @@ import { readFile } from "node:fs/promises";
 import test from "node:test";
 
 const pagePath = new URL("../app/page.tsx", import.meta.url);
-const cssPath = new URL("../app/menu-layout.css", import.meta.url);
 
-test("Edge AI status trigger owns an accessible, independently closable popover", async () => {
+test("retired Edge AI status controls cannot return through the duplicate regression suite", async () => {
   const page = await readFile(pagePath, "utf8");
-  assert.match(page, /mobile-device-button[\s\S]*?onClick=\{\(\) => setDevice\(\(open\) => !open\)\}/);
-  assert.match(page, /aria-controls="edge-ai-status-popover"/);
-  assert.match(page, /id="edge-ai-status-popover"[\s\S]*?role="dialog"[\s\S]*?aria-label="SAMPLE Edge AI 상태"/);
-  assert.match(page, /popover-close[\s\S]*?setDevice\(false\)/);
+  assert.doesNotMatch(page, /edge-ai-status-popover/);
+  assert.doesNotMatch(page, /mobile-device-button/);
+  assert.doesNotMatch(page, /device-wrap/);
 });
 
-test("final responsive CSS anchors the Edge AI card to its trigger instead of the viewport bottom", async () => {
-  const css = await readFile(cssPath, "utf8");
-  assert.match(css, /header\.html-header\.html-header\s+\.device-wrap\s*\{[^}]*position:\s*relative\s*!important/);
-  assert.match(css, /header\.html-header\.html-header\s+\.device-popover\s*\{[^}]*position:\s*absolute\s*!important/);
-  assert.match(css, /header\.html-header\.html-header\s+\.device-popover\s*\{[^}]*right:\s*0\s*!important/);
-  assert.match(css, /header\.html-header\.html-header\s+\.device-popover\s*\{[^}]*max-width:\s*calc\(100vw\s*-\s*28px\)\s*!important/);
-  assert.match(css, /@media\s*\(max-width:\s*760px\)[\s\S]*header\.html-header\.html-header\s+\.device-popover\s*\{[^}]*top:\s*calc\(100%\s*\+\s*58px\)\s*!important/);
+test("retired Edge AI compatibility styles have no rendered trigger or dialog", async () => {
+  const page = await readFile(pagePath, "utf8");
+  assert.doesNotMatch(page, /className="[^"]*device-popover/);
+  assert.doesNotMatch(page, /aria-label="SAMPLE Edge AI 상태"/);
 });
