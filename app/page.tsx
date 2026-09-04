@@ -1656,7 +1656,7 @@ function DashboardPage({
   const navRef = useRef<HTMLElement>(null);
   const [store, setStore] = useState<Store>(emptyStore);
   const [db, setDb] = useState("SAMPLE MOCKUP DB 연결 확인 중");
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [showKoreanAge, setShowKoreanAge] = useState(false);
   const [isAdmin, setIsAdmin] = useState(false);
   useEffect(() => {
@@ -2517,7 +2517,7 @@ function AccountWorkspace({
   const [newPassword, setNewPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [message, setMessage] = useState("");
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(false);
   const [savingProfile, setSavingProfile] = useState(false);
   const [savingPassword, setSavingPassword] = useState(false);
 
