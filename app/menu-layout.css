@@ -803,6 +803,7 @@ body .app.app > header.html-header.html-header .device-popover .popover-close {
   }
   body .app.app > .app-body > .html-sidebar.html-sidebar.mobile-open > .sidebar-control-actions {
     order: 2 !important;
+    border-bottom: 0 !important;
     height: auto !important;
     min-height: 0 !important;
     display: flex !important;
@@ -851,8 +852,8 @@ body .app.app > header.html-header.html-header .device-popover .popover-close {
   }
   body .app.app > .app-body > .html-sidebar.html-sidebar.mobile-open > .sidebar-menu {
     order: 3 !important;
-    margin-top: 14px !important;
-    padding-top: 10px !important;
+    margin-top: 7px !important;
+    padding-top: 17px !important;
     border-top: 1px solid rgba(231, 242, 237, .35) !important;
     gap: 6px !important;
   }
