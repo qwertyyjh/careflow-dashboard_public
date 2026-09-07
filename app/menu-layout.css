@@ -112,13 +112,13 @@ body .app.menu-open.menu-open .auth-logout-button .logout-glyph {
 /* Edge AI popover contract: globals.css contains historical fixed-position
  * rules whose `top: calc(100% + 12px)` resolves below the viewport. Anchor the
  * status card to its button so touch and pointer input reveal it consistently. */
-body .app.app > header.html-header:is(.html-header) .device-wrap {
+body .app.app > header.html-header.html-header .device-wrap {
   position: relative !important;
   overflow: visible !important;
   z-index: 140 !important;
 }
 
-body .app.app > header.html-header:is(.html-header) .device-popover {
+body .app.app > header.html-header.html-header .device-popover {
   position: absolute !important;
   top: calc(100% + 10px) !important;
   right: 0 !important;
@@ -133,24 +133,24 @@ body .app.app > header.html-header:is(.html-header) .device-popover {
  * splitting an iPad header back into the former two-row layout. */
 @media (min-width: 1101px) {
   /* Desktop uses the compact open-drawer brand rhythm in both states. */
-  body .app.app > header.html-header:is(.html-header) .brand {
+  body .app.app > header.html-header.html-header .brand {
     gap: 10px !important;
   }
 
-  body .app.app > header.html-header:is(.html-header) .brand-mark {
+  body .app.app > header.html-header.html-header .brand-mark {
     width: 35px !important;
     height: 35px !important;
     flex-basis: 35px !important;
   }
 
-  body .app.app > header.html-header:is(.html-header) .brand b {
+  body .app.app > header.html-header.html-header .brand b {
     font-size: 19px !important;
     line-height: 1.05 !important;
     letter-spacing: -.04em !important;
     white-space: nowrap !important;
   }
 
-  body .app.app > header.html-header:is(.html-header) .brand small {
+  body .app.app > header.html-header.html-header .brand small {
     display: block !important;
     margin-top: 2px !important;
     font-size: 10px !important;
@@ -159,7 +159,7 @@ body .app.app > header.html-header:is(.html-header) .device-popover {
     white-space: nowrap !important;
   }
 
-  body .app.app.menu-open.menu-open > header.html-header:is(.html-header) .mobile-menu-button {
+  body .app.app.menu-open.menu-open > header.html-header.html-header .mobile-menu-button {
     width: 40px !important;
     height: 40px !important;
     min-width: 40px !important;
@@ -170,7 +170,7 @@ body .app.app > header.html-header:is(.html-header) .device-popover {
     line-height: 30px !important;
   }
 
-  body .app.app.menu-open.menu-open > header.html-header:is(.html-header) .mobile-device-button {
+  body .app.app.menu-open.menu-open > header.html-header.html-header .mobile-device-button {
     width: 40px !important;
     height: 40px !important;
     min-width: 40px !important;
@@ -427,7 +427,7 @@ body .app.app .sidebar-control-actions .auth-logout-button .logout-glyph {
   transform: none !important;
 }
 
-body .app.app > header.html-header:is(.html-header) .device-popover .popover-close {
+body .app.app > header.html-header.html-header .device-popover .popover-close {
   position: absolute !important;
   top: 12px !important;
   left: 12px !important;
@@ -504,8 +504,8 @@ body .app.app > header.html-header:is(.html-header) .device-popover .popover-clo
    * leaving a viewport-wide green strip and a short line beside Edge AI. */
   /* Match the legacy selector's duplicated header class so its mobile
    * display:flex and border-top declarations cannot win the cascade. */
-  body .app.app > header.html-header:is(.html-header) > .html-nav.html-nav,
-  body .app.app.menu-open > header.html-header:is(.html-header) > .html-nav.html-nav {
+  body .app.app > header.html-header.html-header > .html-nav.html-nav,
+  body .app.app.menu-open > header.html-header.html-header > .html-nav.html-nav {
     position: static !important;
     display: none !important;
     inset: auto !important;
@@ -912,7 +912,7 @@ body .app.app > header.html-header:is(.html-header) .device-popover .popover-clo
    * control row.  Pinning it to the viewport keeps the 260px card inside the
    * mobile canvas even when the Edge AI trigger sits in the middle of the
    * header's flex sequence. */
-  body .app.app > header.html-header:is(.html-header) .device-popover {
+  body .app.app > header.html-header.html-header .device-popover {
     position: fixed !important;
     top: 58px !important;
     right: auto !important;
