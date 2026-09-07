@@ -375,7 +375,7 @@ function Logo({ onHomeClick, dark = false }: { onHomeClick?: () => void; dark?: 
     <>
       <span className="brand-mark" aria-hidden="true">
         <img
-          src={dark ? "/brand/careflow-user-mark-dark.png" : "/brand/careflow-user-mark-light.png"}
+          src={dark ? "/brand/careflow-mark-dark-transparent.png" : "/brand/careflow-mark-light-transparent.png"}
           alt=""
         />
       </span>
@@ -3622,14 +3622,18 @@ function Dashboard({
           <section className="panel">
             <Title ey="SAMPLE EMERGENCY" title="SAMPLE 비상 연락망" />
             {sampleContacts.map(([department, name, phone]) => (
-              <div className="contact" key={department}>
-                <div>
+              <div className="contact emergency-contact" key={department}>
+                <div className="emergency-contact-details">
                   <b>
-                    {department} · {name}
+                    <span>{department}</span>
+                    <span>{name}</span>
                   </b>
                   <small>SAMPLE 발표용 연락 정보</small>
                 </div>
-                <strong>{phone}</strong>
+                <strong className="emergency-contact-phone">
+                  <span>SAMPLE</span>
+                  <span>{phone.replace(/^SAMPLE\s+/, "")}</span>
+                </strong>
               </div>
             ))}
           </section>
