@@ -1,4 +1,4 @@
-export type Clip={id:string;owner:string;detectedAt:string;blob:Blob;preSeconds:number;postSeconds:number;hasGap:boolean;mime:string};
+export type Clip={id:string;owner:string;detectedAt:string;blob:Blob;preSeconds:number;postSeconds:number;hasGap:boolean;mime:string;sourceLabel?:string};
 type Frame={at:number;blob:Blob};
 function openDb():Promise<IDBDatabase>{return new Promise((resolve,reject)=>{const r=indexedDB.open('careflow-local-event-video',1);r.onupgradeneeded=()=>r.result.createObjectStore('clips',{keyPath:'id'});r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error);});}
 export async function clipsFor(owner:string):Promise<Clip[]>{const db=await openDb();try{return await new Promise((resolve,reject)=>{const r=db.transaction('clips').objectStore('clips').getAll();r.onsuccess=()=>resolve((r.result as Clip[]).filter(c=>c.owner===owner).sort((a,b)=>b.detectedAt.localeCompare(a.detectedAt)));r.onerror=()=>reject(r.error);});}finally{db.close();}}
@@ -7,7 +7,7 @@ async function saveClip(clip:Clip){const db=await openDb();try{await new Promise
 // event file AFTER capture; never concatenate arbitrary MediaRecorder fragments.
 export class LocalClipBuffer {
   frames:Frame[]=[]; stopped=false;busy=false;timer:ReturnType<typeof setTimeout>|null=null;
-  target:{id:string;owner:string;detectedAt:string;start:number;frames:Frame[];done:(message:string)=>void}|null=null;
+  target:{id:string;owner:string;detectedAt:string;start:number;sourceLabel:string;frames:Frame[];done:(message:string)=>void}|null=null;
   canvas=document.createElement('canvas');lastTime=-1;
   constructor(private video:HTMLVideoElement){this.tick();}
   private async tick(){
@@ -25,9 +25,9 @@ export class LocalClipBuffer {
     if(this.target&&performance.now()>=this.target.start+5000&&((this.target.frames.at(-1)?.at??0)>=this.target.start+5000||performance.now()>this.target.start+5750)){const target=this.target;this.target=null;void this.finish(target);}
     if(!this.stopped)this.timer=setTimeout(()=>void this.tick(),180);
   }
-  capture(id:string,owner:string,detectedAt:string,start:number,done:(message:string)=>void){
+  capture(id:string,owner:string,detectedAt:string,start:number,done:(message:string)=>void,sourceLabel="실제 영상 입력"){
     if(this.stopped||this.target){done('영상 수집을 시작하지 못했습니다.');return;}
-    this.target={id,owner,detectedAt,start,frames:this.frames.filter(f=>f.at>=start-5250&&f.at<=start),done};done('전후 영상 수집 중 · PC에만 저장');
+    this.target={id,owner,detectedAt,start,sourceLabel,frames:this.frames.filter(f=>f.at>=start-5250&&f.at<=start),done};done('전후 영상 수집 중 · PC에만 저장');
   }
   async finish(t:NonNullable<LocalClipBuffer['target']>){
     try{
@@ -46,7 +46,7 @@ export class LocalClipBuffer {
         recorder.start();const wall=performance.now();
         for(const f of fs.filter(f=>f.at>=first&&f.at<=last)){await new Promise(r=>setTimeout(r,Math.max(0,f.at-first-(performance.now()-wall))));const bitmap=await createImageBitmap(f.blob);c.getContext('2d')!.drawImage(bitmap,0,0);bitmap.close();}
         await new Promise(r=>setTimeout(r,Math.max(0,last-first-(performance.now()-wall))));recorder.stop();
-        const blob=await complete;await saveClip({id:t.id,owner:t.owner,detectedAt:t.detectedAt,blob,preSeconds:pre,postSeconds:post,hasGap:gap,mime});
+        const blob=await complete;await saveClip({id:t.id,owner:t.owner,detectedAt:t.detectedAt,blob,preSeconds:pre,postSeconds:post,hasGap:gap,mime,sourceLabel:t.sourceLabel});
       }finally{if(recorder.state!=='inactive')recorder.stop();stream.getTracks().forEach(x=>x.stop());}
       t.done(pre<4.5||gap?'PC 저장 완료 · 일부 구간 부족/끊김 있음':'PC 저장 완료 · 전후 약 5초');
     }catch(e){t.done(e instanceof Error?e.message:'PC 영상 저장 실패');}

@@ -44,3 +44,4 @@ yarn-error.log*
 *.tsbuildinfo
 /camera-relay/.local-sessions/
 /camera-relay/.local-config/
+/.release-state/

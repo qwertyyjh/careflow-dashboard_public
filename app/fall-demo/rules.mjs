@@ -29,17 +29,27 @@ export function classifyPose(keypoints, region, width, height) {
   if(!sides.length) return 'unknown';
   const results=sides.map(([s,h,k,a])=>{
     const pts=[s,h,k,a].map(p=>({x:p.x/width,y:p.y/height}));
-    if(pts.some(p=>p.x<0||p.x>1||p.y<0||p.y>1||edgeDistance(p,region)<0.025)) return 'unknown';
+    if(pts.some(p=>p.x<0||p.x>1||p.y<0||p.y>1)) return 'unknown';
     const flags=pts.map(p=>inside(p,region));
-    if(flags.every(Boolean)) return 'normal';
-    if(flags.some(Boolean)) return 'unknown';
     const torso=Math.hypot(s.x-h.x,s.y-h.y), leg=Math.hypot(h.x-a.x,h.y-a.y);
     if(torso<height*0.05||leg<height*0.08) return 'unknown';
-    const horizontal=Math.abs(s.x-h.x)>Math.abs(s.y-h.y)*1.5 && Math.abs(h.x-a.x)>Math.abs(h.y-a.y)*1.5;
     const straight=Math.hypot(h.x-a.x,h.y-a.y)/(Math.hypot(h.x-k.x,h.y-k.y)+Math.hypot(k.x-a.x,k.y-a.y))>0.8;
+    const upright=Math.abs(s.y-h.y)>Math.abs(s.x-h.x)*1.5 && h.y>s.y;
+    const vertical=upright && Math.abs(h.y-a.y)>Math.abs(h.x-a.x)*1.5 && a.y>h.y;
+    // Standing remains non-fall even when its projected body overlaps the bed.
+    if(vertical&&straight) return 'normal';
+    // A seated person's upper torso can extend above the mattress polygon.
+    if(upright&&flags.slice(1).every(Boolean)&&pts.slice(1).every(p=>edgeDistance(p,region)>=0.025)) return 'normal';
+    // Small keypoint offsets at the mattress edge are common in side views.
+    // Require actual bed support and every visible joint to remain nearby;
+    // a fully outside body must never be normalized by this tolerance alone.
+    if(flags.filter(Boolean).length>=2&&pts.every((p,i)=>flags[i]||edgeDistance(p,region)<=0.04)) return 'normal';
+    if(pts.some(p=>edgeDistance(p,region)<0.025)) return 'unknown';
+    if(flags.every(Boolean)) return 'normal';
+    if(flags.some(Boolean)) return 'unknown';
+    const horizontal=Math.abs(s.x-h.x)>Math.abs(s.y-h.y)*1.5 && Math.abs(h.x-a.x)>Math.abs(h.y-a.y)*1.5;
     if(horizontal&&straight) return 'lying';
-    const vertical=Math.abs(s.y-h.y)>Math.abs(s.x-h.x)*1.5 && Math.abs(h.y-a.y)>Math.abs(h.x-a.x)*1.5 && a.y>h.y && h.y>s.y;
-    return vertical&&straight?'normal':'unknown';
+    return 'unknown';
   });
   return results.every(r=>r===results[0])?results[0]:'unknown';
 }

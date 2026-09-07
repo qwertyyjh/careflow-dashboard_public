@@ -21,3 +21,17 @@ test('server only accepts compact expected metadata, rejects images and forged t
  const now=Date.now(),e={eventId:'9b6f0632-1b09-4f44-9cab-251d07250897',sourceId:'pc:test',startedAt:new Date(now-3000).toISOString(),detectedAt:new Date(now).toISOString(),eventType:'fall_suspected',ruleVersion:'bed-demo-1'};
  assert.equal(validEvent(e,now),true);assert.equal(validEvent({...e,video:'data:image/jpeg;base64,test'},now),false);assert.equal(validEvent({...e,startedAt:e.detectedAt},now),false);assert.equal(validEvent({...e,sourceId:'https://secret.example'},now),false);
 });
+test('upright standing projected over bed and seated torso above bed do not become falls',()=>{
+ const r=[{x:.1,y:.3},{x:.9,y:.3},{x:.9,y:.6},{x:.1,y:.6}];
+ assert.equal(classifyPose(kp([['left_shoulder',800,100],['left_hip',800,450],['left_knee',800,650],['left_ankle',800,850]]),r,1000,1000),'normal');
+ assert.equal(classifyPose(kp([['left_shoulder',250,100],['left_hip',250,450],['left_knee',450,450],['left_ankle',650,450]]),r,1000,1000),'normal');
+ assert.equal(classifyPose(kp([['left_shoulder',250,500],['left_hip',250,750],['left_knee',450,750],['left_ankle',650,750]]),r,1000,1000),'unknown');
+});
+test('a supported body at the bed edge stays normal without exempting an outside floor body',()=>{
+ const r=[{x:.2,y:.46},{x:.8,y:.46},{x:.9,y:.6},{x:.1,y:.6}];
+ const inBed=kp([['left_shoulder',300,450],['left_hip',480,490],['left_knee',630,490],['left_ankle',790,480]]);
+ assert.equal(classifyPose(inBed,r,1000,1000),'normal');
+ const outside=inBed.map(p=>({...p,y:p.y+300}));
+ assert.equal(classifyPose(outside,r,1000,1000),'lying');
+ let s=initialState(),fires=0;for(let t=0;t<10000;t+=250){const next=advance(s,classifyPose(inBed,r,1000,1000),t);s=next.state;fires+=+next.fire;}assert.equal(fires,0);
+});

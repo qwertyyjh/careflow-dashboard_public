@@ -4741,6 +4741,27 @@ body .app.app.menu-open .html-sidebar.mobile-open .sidebar-control-actions .auth
 .bed-clips video { display:block; width:100%; max-height:400px; background:#101827; margin:.8rem 0; }
 .bed-analysis details input { width:5rem; margin:.4rem; }
 
+.virtual-camera,.phone-camera { padding:1rem 0; color:var(--ink,#172033); }
+.virtual-camera p,.phone-camera p { font-size:.9rem; line-height:1.65; margin:.65rem 0; }
+.virtual-camera h3,.phone-camera h3 { font-size:1.1rem; }
+.scenario-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; margin:1rem 0; }
+.scenario-grid button { text-align:left; display:flex; flex-direction:column; gap:6px; padding:12px; min-height:72px; border:1px solid var(--line,#cbd5e1); border-radius:10px; background:var(--panel,#fff); color:var(--ink,#172033); font:inherit; }
+.scenario-grid button[aria-pressed=true] { border:2px solid var(--accent,#1e6b4f); background:var(--soft,#e8f4ef); }
+.scenario-grid button strong { font-size:14px; }
+.scenario-grid button span { font-size:12px; color:var(--muted,#606979); }
+.phone-connection-details { margin:1rem 0; border:1px solid var(--line,#cbd5e1); padding:12px; border-radius:12px; }
+.phone-connection-details summary { cursor:pointer; color:var(--ink,#172033); font-weight:700; }
+.phone-camera label { display:flex; flex-direction:column; gap:8px; margin:12px 0; min-width:0; font-size:14px; }
+.phone-camera input,.phone-camera select { width:100%; min-width:0; min-height:44px; font-size:16px; padding:8px; border:1px solid var(--line,#cbd5e1); border-radius:8px; background:var(--panel,#fff); color:var(--ink,#172033); }
+.phone-camera button { min-height:44px; margin:4px 8px 4px 0; padding:8px 12px; border:1px solid var(--line,#cbd5e1); border-radius:8px; background:var(--panel,#fff); color:var(--ink,#172033); font:inherit; }
+.phone-camera button:disabled { opacity:.5; }
+.phone-url-box { background:var(--soft,#e8f4ef); border-radius:10px; padding:12px; }
+.phone-capture-page { min-height:100dvh; background:#f3f6f5; color:#172033; padding:24px max(16px,calc((100vw - 640px)/2)); }
+.phone-capture-page > header { display:flex; gap:16px; align-items:center; margin-bottom:16px; }
+.phone-capture-page > header strong { font-size:26px; }
+.phone-capture-page video { display:block; width:100%; background:#172033; border-radius:12px; margin:16px 0; }
+@media(max-width:450px) { .scenario-grid { grid-template-columns:1fr; } }
+
 .fall-alert-banner.is-normal{background:var(--panel, #fff);border-color:#94a3b8;color:var(--ink,#172033)}
 .fall-alert-banner.is-normal .fall-alert-icon{background:#64748b}
 

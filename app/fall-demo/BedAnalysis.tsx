@@ -1,10 +1,11 @@
 'use client';
-import {useEffect,useRef,useState,type RefObject} from 'react';
+import {useEffect,useRef,useState,type RefObject,type ReactNode} from 'react';
 import {identityAuth} from '../identity-client';
 import {advance,classifyPose,initialState,validRegion,RULE_VERSION} from './rules.mjs';
 import ClipList from './ClipList';
 import {LocalClipBuffer} from './clips';
 import {fallRequest} from './api';
+import {estimateFullFrame} from './inference';
 import type {PoseDetector,Keypoint} from '@tensorflow-models/pose-detection';
 
 type Point={x:number;y:number};
@@ -19,11 +20,12 @@ export function FallEventList({refreshKey=0}:{refreshKey?:number}) {
   async function load(){setBusy(true);try{const data=await fallRequest('/events');setEvents(data.events);setError('');}catch(e){setError(e instanceof Error?e.message:'조회 실패');}finally{setBusy(false);}}
   useEffect(()=>{let canceled=false;queueMicrotask(()=>{if(!canceled)void load();});return()=>{canceled=true;};},[refreshKey]); // No polling, SSE, or background requests.
   async function ack(id:string){setBusy(true);try{await fallRequest(`/events/${id}/acknowledge`,{});await load();}catch(e){setError(e instanceof Error?e.message:'확인 실패');}finally{setBusy(false);}}
-  return <section className="panel bed-events" aria-label="PC 분석 알림 기록"><div className="panel-head"><h3>PC 분석 알림 기록</h3><button type="button" disabled={busy} onClick={()=>void load()}>새로고침</button></div><p>Google Cloud에 저장된 낙상 의심 알림입니다. 다른 기기의 새 알림은 새로고침으로 확인합니다.</p>{error&&<p role="status">{error}</p>}{!error&&!events.length&&<p>저장된 알림이 없습니다.</p>}<ul>{events.map(e=><li key={e.event_id}><strong>낙상 의심 · 확인 필요</strong><span>{new Date(e.detected_at).toLocaleString('ko-KR')}</span><button type="button" disabled={busy||!!e.acknowledged_at} onClick={()=>void ack(e.event_id)}>{e.acknowledged_at?'확인 완료':'확인'}</button></li>)}</ul></section>;
+  return <section className="panel bed-events" aria-label="PC 분석 알림 기록"><div className="panel-head"><h3>PC 분석 알림 기록</h3><button type="button" disabled={busy} onClick={()=>void load()}>새로고침</button></div><p>Google Cloud에 저장된 낙상 의심 알림입니다. 다른 기기의 새 알림은 새로고침으로 확인합니다.</p>{error&&<p role="status">{error}</p>}{!error&&!events.length&&<p>저장된 알림이 없습니다.</p>}<ul>{events.map(e=><li key={e.event_id}><strong>낙상 의심 · 확인 필요</strong><span>{e.source_id.startsWith("virtual:")?"가상 AI 시연 · ":""}{new Date(e.detected_at).toLocaleString('ko-KR')}</span><button type="button" disabled={busy||!!e.acknowledged_at} onClick={()=>void ack(e.event_id)}>{e.acknowledged_at?'확인 완료':'확인'}</button></li>)}</ul></section>;
 }
 
-export default function BedAnalysis({videoRef,sourceKey,visible=true,onAlert}:{videoRef:RefObject<HTMLVideoElement|null>;sourceKey:string;visible?:boolean;onAlert?:()=>void}) {
+export default function BedAnalysis({videoRef,sourceKey,visible=true,onAlert,simulation=false,simulationView="ceiling",children}:{videoRef:RefObject<HTMLVideoElement|null>;sourceKey:string;visible?:boolean;onAlert?:()=>void;simulation?:boolean;simulationView?:"ceiling"|"side"|"side-reverse";children?:ReactNode}) {
   const canvas=useRef<HTMLCanvasElement>(null), detector=useRef<PoseDetector|null>(null);
+  const inferenceCanvas=useRef<HTMLCanvasElement|null>(null);
   const running=useRef(false),generation=useRef(0),temporal=useRef(initialState()),pointsRef=useRef<Point[]>([]);
   const keypoints=useRef<Keypoint[]>([]),lastMedia=useRef(-1),lastFrame=useRef(0),startWall=useRef(0),owner=useRef('');
   const unlock=useRef<(()=>void)|null>(null),mounted=useRef(true),lastFire=useRef(0);
@@ -43,14 +45,14 @@ export default function BedAnalysis({videoRef,sourceKey,visible=true,onAlert}:{v
   }
   useEffect(()=>{const lifecycle=generation;mounted.current=true;return()=>{mounted.current=false;running.current=false;lifecycle.current++;unlock.current?.();};},[]);
   useEffect(()=>{
-    stop('입력 변경: 침대 영역을 확인하고 다시 분석을 시작하세요.');setPoints([]);pointsRef.current=[];setRegionSaved(false);setRulesAccepted(false);
+    stop(simulation?'침대 꼭짓점을 차례로 네 번 누르세요. 선이 자동으로 이어집니다.':'입력 변경: 침대 영역을 확인하고 다시 분석을 시작하세요.');setPoints([]);pointsRef.current=[];setRegionSaved(false);setRulesAccepted(false);setEditing(simulation);
     const v=videoRef.current;
     const onDiscontinuity=()=>stop('영상 변경 또는 중단: 침대 영역을 확인한 뒤 다시 시작하세요.');
     for(const type of ['emptied','ended','seeking','pause','error'])v?.addEventListener(type,onDiscontinuity);
     const visibility=()=>{if(document.hidden)stop('다른 탭으로 이동하여 분석을 중지했습니다. 화면으로 돌아와 다시 시작하세요.');};
     document.addEventListener('visibilitychange',visibility);
     return()=>{for(const type of ['emptied','ended','seeking','pause','error'])v?.removeEventListener(type,onDiscontinuity);document.removeEventListener('visibilitychange',visibility);};
-  },[sourceKey,videoRef]);
+  },[sourceKey,videoRef,simulation]);
   useEffect(()=>{
     let raf=0,previous=0;
     function draw(now:number){
@@ -108,8 +110,8 @@ export default function BedAnalysis({videoRef,sourceKey,visible=true,onAlert}:{v
         detector.current=await pd.load({modelType:'SinglePose.Lightning',enableSmoothing:false});
       }
       if(gen!==generation.current||!mounted.current){unlock.current?.();unlock.current=null;return;}
-      running.current=true;temporal.current=initialState();lastMedia.current=-1;lastFrame.current=performance.now();sourceId.current=`pc:${crypto.randomUUID()}`;
-      setActive(true);setLoading(false);setMessage(localOnly?'로컬 분석 시험 중 · 서버 저장 안 함':'이 PC에서 분석 중 · 알림 정보만 서버에 전송');
+      running.current=true;temporal.current=initialState();lastMedia.current=-1;lastFrame.current=performance.now();sourceId.current=`${simulation?"virtual":"pc"}:${crypto.randomUUID()}`;
+      setActive(true);setLoading(false);setMessage(simulation?'가상 장면을 실제 AI로 분석 중 · 알림은 이 화면에만 표시':localOnly?'로컬 분석 시험 중 · 서버 저장 안 함':'이 PC에서 분석 중 · 알림 정보만 서버에 전송');
       const width=v.videoWidth,height=v.videoHeight;
       async function step(){
         if(!running.current||gen!==generation.current)return;
@@ -121,7 +123,8 @@ export default function BedAnalysis({videoRef,sourceKey,visible=true,onAlert}:{v
             if(now-lastFrame.current>3000){stop('새 영상이 들어오지 않아 분석을 중지했습니다.');return;}
           }else{
             lastMedia.current=v.currentTime;lastFrame.current=now;
-            const poses=await detector.current!.estimatePoses(v,{flipHorizontal:false});
+            inferenceCanvas.current??=document.createElement('canvas');
+            const poses=await estimateFullFrame(detector.current!,v,width,height,inferenceCanvas.current);
             if(!running.current||gen!==generation.current)return;
             keypoints.current=poses[0]?.keypoints||[];
             const observation=classifyPose(keypoints.current,pointsRef.current,width,height);
@@ -133,8 +136,8 @@ export default function BedAnalysis({videoRef,sourceKey,visible=true,onAlert}:{v
               lastFire.current=Date.now();
               const payload={eventId:crypto.randomUUID(),sourceId:sourceId.current,startedAt:new Date(startWall.current).toISOString(),detectedAt:new Date().toISOString(),eventType:'fall_suspected',ruleVersion:RULE_VERSION};
               setPending(items=>[{payload,saved:false,error:localOnly?'로컬 시험 · 서버에 저장하지 않음':''},...items].slice(0,20));
-              clipBuffer.current?.capture(payload.eventId,owner.current,payload.detectedAt,performance.now(),text=>{if(mounted.current){setClipStatus(text);setClipRefresh(n=>n+1);}});
-              setMessage('낙상 의심 · 사람이 확인해 주세요.');
+              clipBuffer.current?.capture(payload.eventId,owner.current,payload.detectedAt,performance.now(),text=>{if(mounted.current){setClipStatus(text);setClipRefresh(n=>n+1);}},simulation?"가상 AI 시연":"실제 영상 입력");
+              setMessage(simulation?'가상 AI 시연 · 낙상 의심 판정 · 알림 발생':'낙상 의심 · 사람이 확인해 주세요.');
               if(!localOnly){stop('낙상 의심 알림을 전송합니다. 상황 확인 후 분석을 다시 시작하세요.');void saveEvent(payload);}
             }
           }
@@ -145,18 +148,19 @@ export default function BedAnalysis({videoRef,sourceKey,visible=true,onAlert}:{v
     }catch(e){if(gen===generation.current&&mounted.current)stop(e instanceof Error?e.message:'분석을 시작하지 못했습니다.');}
   }
   return <section className="bed-analysis" aria-label="침대 영역 설정 및 PC 분석">
-    <h3>침대 영역 설정</h3><p>연결한 영상에서 침대 네 모서리를 둘레 순서대로 선택하세요. 영상과 자세 분석은 이 PC에서만 처리합니다.</p>
+    <h3>침대 영역 설정</h3><p>침대와 그 위 환자가 차지하는 구역을 네 점으로 둘러 지정하세요. 앉았을 때 상체가 올라오는 공간도 포함하세요. 영상과 자세 분석은 이 PC에서만 처리합니다.</p>
     <canvas ref={canvas} width={640} height={360} style={{visibility:visible?'visible':'hidden'}} className={editing?'bed-canvas editing':'bed-canvas'} aria-label="침대 영역 미리보기" onClick={e=>{const r=e.currentTarget.getBoundingClientRect();addPoint((e.clientX-r.left)/r.width,(e.clientY-r.top)/r.height);}}/>
     {!ready&&<p role="status">카메라 또는 시험 영상을 먼저 연결하세요.</p>}
-    <div className="bed-buttons"><button type="button" disabled={!ready||loading} onClick={()=>{stop();setEditing(true);setRegionSaved(false);setPoints([]);pointsRef.current=[];}}>영역 다시 지정</button><button type="button" disabled={!ready||active||loading} onClick={restoreRegion}>저장 영역 불러오기</button><button type="button" disabled={points.length!==4||!editing} onClick={saveRegion}>영역 저장</button></div>
+    <div className="bed-buttons">{simulation&&<button type="button" disabled={!ready||loading} onClick={()=>{stop();const region=simulationView==="ceiling"?[{x:.12,y:.23},{x:.68,y:.23},{x:.68,y:.66},{x:.12,y:.66}]:[{x:.08,y:.28},{x:.92,y:.28},{x:.92,y:.60},{x:.08,y:.60}];setPoints(region);pointsRef.current=region;setEditing(true);setRegionSaved(false);setMessage("가상 장면의 침대 구역 예시입니다. 화면과 비교한 뒤 영역 저장을 누르세요. 직접 지정하려면 영역 다시 지정을 누르세요.");}}>가상 침대 구역 예시</button>}<button type="button" disabled={!ready||loading} onClick={()=>{stop();setEditing(true);setRegionSaved(false);setPoints([]);pointsRef.current=[];}}>영역 다시 지정</button><button type="button" disabled={!ready||active||loading} onClick={restoreRegion}>저장 영역 불러오기</button><button type="button" disabled={points.length!==4||!editing} onClick={saveRegion}>영역 저장</button></div>
     {editing&&<><p>선택한 점: {points.length}/4 · 마우스 또는 터치로 지정하세요.</p><details><summary>키보드로 좌표 입력</summary>{[0,1,2,3].map(i=><div key={i}>점 {i+1}{(['x','y'] as const).map(axis=><label key={axis}>{axis}<input type="number" min="0" max="100" step="1" value={Math.round((points[i]?.[axis]||0)*100)} onChange={e=>{const n=Number(e.target.value);if(!Number.isFinite(n)||n<0||n>100)return;const next=Array.from({length:4},(_,j)=>({...points[j]||{x:0,y:0}}));next[i][axis]=n/100;setPoints(next);pointsRef.current=next;}}/></label>)}</div>)}</details></>}
+    {children}
     <label className="bed-agreement"><input type="checkbox" checked={rulesAccepted} disabled={active} onChange={e=>setRulesAccepted(e.target.checked)}/>시연 규칙 확인: 연속 3초, 정상 회복 3초, 가림·경계는 판단 불가. 카메라 구도에서 자세별 시험이 필요합니다.</label>
-    <div className="bed-buttons"><button type="button" className="primary-button" disabled={!regionSaved||!ready||!rulesAccepted||active||loading||sending} onClick={()=>void start(false)}>{loading?'준비 중…':'분석 시작 · 알림 저장'}</button><button type="button" disabled={!regionSaved||!ready||!rulesAccepted||active||loading||sending} onClick={()=>void start(true)}>로컬 분석 시험</button><button type="button" disabled={!active&&!loading} onClick={()=>stop()}>분석 종료</button></div>
+    <div className="bed-buttons"><button type="button" className="primary-button" disabled={!regionSaved||!ready||!rulesAccepted||active||loading||sending} onClick={()=>void start(simulation)}>{loading?'준비 중…':simulation?'가상 AI 분석 시작':'분석 시작 · 알림 저장'}</button>{!simulation&&<button type="button" disabled={!regionSaved||!ready||!rulesAccepted||active||loading||sending} onClick={()=>void start(true)}>로컬 분석 시험</button>}<button type="button" disabled={!active&&!loading} onClick={()=>stop()}>분석 종료</button></div>
     <p role="status" aria-live="polite">{message}</p>{active&&<p>{labels[pose]} · 연속 관측 {(elapsed/1000).toFixed(1)} / 3.0초</p>}
     <p className="camera-note">창을 닫거나 다른 탭으로 이동하면 분석을 중지합니다. 한 카메라는 한 PC에서만 분석하세요. 카메라 정면 방향으로 누운 자세는 판단 불가일 수 있습니다.</p>
-    {pending.length>0&&<ul className="bed-pending">{pending.map(e=><li key={e.payload.eventId}><strong>낙상 의심 · {new Date(e.payload.detectedAt).toLocaleTimeString('ko-KR')}</strong><span>{e.saved?'서버 저장 완료':e.error||'서버 저장 중'}</span>{!e.saved&&!e.error.startsWith('로컬 시험')&&<button disabled={sending} type="button" onClick={()=>void saveEvent(e.payload)}>같은 사건 다시 저장</button>}</li>)}</ul>}
+    {pending.length>0&&<ul className="bed-pending">{pending.map(e=><li key={e.payload.eventId}><strong>{e.payload.sourceId.startsWith("virtual:")?"가상 AI 시연 · ":""}낙상 의심 · {new Date(e.payload.detectedAt).toLocaleTimeString('ko-KR')}</strong><span>{e.saved?'서버 저장 완료':e.error||'서버 저장 중'}</span>{!e.saved&&!e.error.startsWith('로컬 시험')&&<button disabled={sending} type="button" onClick={()=>void saveEvent(e.payload)}>같은 사건 다시 저장</button>}</li>)}</ul>}
     {clipStatus&&<p role="status">{clipStatus}</p>}
     <ClipList refreshKey={clipRefresh}/>
-    <FallEventList refreshKey={refreshKey}/>
+    {!simulation&&<FallEventList refreshKey={refreshKey}/>}
   </section>;
 }
