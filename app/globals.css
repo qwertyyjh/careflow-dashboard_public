@@ -1123,7 +1123,7 @@ button, input { font:inherit; } button { cursor:pointer; }
 /* index(2).html reference layout: grouped header and dark vertical navigation. */
 .app:not(.dark) {
   --ink:#232938;
-  --muted:#747b8a;
+  --muted:#606979;
   --line:rgba(77,101,148,.20);
   --panel:#fff;
   --page:#f3f3f5;
@@ -4764,3 +4764,17 @@ body .app.app.menu-open .html-sidebar.mobile-open .sidebar-control-actions .auth
 .app.dark .fall-alert-banner:not(.is-normal) small { color:#f1c8c4; }
 .app .camera-placeholder strong,.app .camera-placeholder > span { color:#234b40 !important; }
 .app .camera-placeholder small { color:#425f55 !important; }
+
+/* Accessible foregrounds for semantic badges and accent-filled controls. */
+.app .state.good,.app .duty.on { color:#236747; }
+.app .state.warn,.app .duty.break { color:#76500a; }
+.app .state.danger,.app .severity,.app .count-badge,.app .notice-mark,.app .issue { color:#a33230; }
+.app .caution .severity,.app .caution .notice-mark { color:#76500a; }
+.app.dark .state.good { color:#a7ebc7; }
+.app.dark .state.warn { color:#ffe0a0; }
+.app.dark .state.danger { color:#ffc4bd; }
+.app.dark .primary-button,
+.app.dark .segmented button.active,
+.app.dark .view-mode-switch button.active,
+.app.dark .ward-map-tabs button.active { color:#102d23; }
+.app.dark .form-error,.app.dark .danger-button { color:#ffc4bd; }
