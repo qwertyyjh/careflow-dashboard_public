@@ -7,6 +7,8 @@ import {LocalClipBuffer} from './clips';
 import {fallRequest} from './api';
 import {estimateFullFrame} from './inference';
 import {useViewGesture} from './useViewGesture';
+import {announceFall} from './FallWarning';
+import {areaFromSource} from './room-rules.mjs';
 import type {PoseDetector,Keypoint} from '@tensorflow-models/pose-detection';
 
 type Point={x:number;y:number};
@@ -21,7 +23,7 @@ export function FallEventList({refreshKey=0}:{refreshKey?:number}) {
   async function load(){setBusy(true);try{const data=await fallRequest('/events');setEvents(data.events);setError('');}catch(e){setError(e instanceof Error?e.message:'조회 실패');}finally{setBusy(false);}}
   useEffect(()=>{let canceled=false;queueMicrotask(()=>{if(!canceled)void load();});return()=>{canceled=true;};},[refreshKey]); // No polling, SSE, or background requests.
   async function ack(id:string){setBusy(true);try{await fallRequest(`/events/${id}/acknowledge`,{});await load();}catch(e){setError(e instanceof Error?e.message:'확인 실패');}finally{setBusy(false);}}
-  return <section className="panel bed-events" aria-label="PC 분석 알림 기록"><div className="panel-head"><h3>PC 분석 알림 기록</h3><button type="button" disabled={busy} onClick={()=>void load()}>새로고침</button></div><p>Google Cloud에 저장된 낙상 의심 알림입니다. 다른 기기의 새 알림은 새로고침으로 확인합니다.</p>{error&&<p role="status">{error}</p>}{!error&&!events.length&&<p>저장된 알림이 없습니다.</p>}<ul>{events.map(e=><li key={e.event_id}><strong>낙상 의심 · 확인 필요</strong><span>{e.source_id.startsWith("virtual:")?"가상 AI 시연 · ":""}{new Date(e.detected_at).toLocaleString('ko-KR')}</span><button type="button" disabled={busy||!!e.acknowledged_at} onClick={()=>void ack(e.event_id)}>{e.acknowledged_at?'확인 완료':'확인'}</button></li>)}</ul></section>;
+  return <section className="panel bed-events" aria-label="PC 분석 알림 기록"><div className="panel-head"><h3>PC 분석 알림 기록</h3><button type="button" disabled={busy} onClick={()=>void load()}>새로고침</button></div><p>Google Cloud에 저장된 낙상 의심 알림입니다. 다른 기기의 새 알림은 새로고침으로 확인합니다.</p>{error&&<p role="status">{error}</p>}{!error&&!events.length&&<p>저장된 알림이 없습니다.</p>}<ul>{events.map(e=><li key={e.event_id}><strong>{areaFromSource(e.source_id)} 낙상 의심 · 확인 필요</strong><span>{e.source_id.startsWith("virtual:")?"가상 AI 시연 · ":""}{new Date(e.detected_at).toLocaleString('ko-KR')}</span><button type="button" disabled={busy||!!e.acknowledged_at} onClick={()=>void ack(e.event_id)}>{e.acknowledged_at?'확인 완료':'확인'}</button></li>)}</ul></section>;
 }
 
 export default function BedAnalysis({videoRef,sourceKey,visible=true,onAlert,simulation=false,simulationView="ceiling",onViewDrag,children}:{videoRef:RefObject<HTMLVideoElement|null>;sourceKey:string;visible?:boolean;onAlert?:()=>void;simulation?:boolean;simulationView?:"ceiling"|"side"|"side-reverse";onViewDrag?:(dx:number,dy:number)=>void;children?:ReactNode}) {
@@ -137,6 +139,7 @@ export default function BedAnalysis({videoRef,sourceKey,visible=true,onAlert,sim
               if(Date.now()-lastFire.current<6000){stop('연속 사건이 너무 빠르게 발생하여 분석을 중지했습니다.');return;}
               lastFire.current=Date.now();
               const payload={eventId:crypto.randomUUID(),sourceId:sourceId.current,startedAt:new Date(startWall.current).toISOString(),detectedAt:new Date().toISOString(),eventType:'fall_suspected',ruleVersion:RULE_VERSION};
+              announceFall({id:payload.eventId,area:'1구역',simulation,at:payload.detectedAt});
               setPending(items=>[{payload,saved:false,error:localOnly?'로컬 시험 · 서버에 저장하지 않음':''},...items].slice(0,20));
               clipBuffer.current?.capture(payload.eventId,owner.current,payload.detectedAt,performance.now(),text=>{if(mounted.current){setClipStatus(text);setClipRefresh(n=>n+1);}},simulation?"가상 AI 시연":"실제 영상 입력");
               setMessage(simulation?'가상 AI 시연 · 낙상 의심 판정 · 알림 발생':'낙상 의심 · 사람이 확인해 주세요.');

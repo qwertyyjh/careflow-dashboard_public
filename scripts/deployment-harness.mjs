@@ -23,6 +23,13 @@ export function transition(previous, event) {
     targetOf(previous.target);
     requireValue(Number.isInteger(previous.attempts) && previous.attempts > 0, "배포 횟수 기록이 손상되었습니다.");
   }
+  if (event.type === "begin-rollback") {
+    requireValue(previous?.phase === "published" || previous?.phase === "verified", "완료된 배포만 이전 운영본으로 복구할 수 있습니다. 실행 중 또는 차단된 요청을 우회할 수 없습니다.");
+    const target = targetOf(event.target);
+    requireValue(target.projectId === previous.target.projectId && target.versionId !== previous.target.versionId, "동일 사이트의 다른 이전 운영본이어야 합니다.");
+    requireValue(event.proof?.approvalReference?.trim().length >= 8 && event.proof?.reason?.trim().length >= 8 && event.proof?.backupPath, "사용자 복구 승인, 사유와 검증된 백업 정보가 필요합니다.");
+    return {phase:"starting",target,attempts:previous.attempts+1,rollback:{from:previous.target,approvalReference:event.proof.approvalReference,reason:event.proof.reason,backupPath:event.proof.backupPath}};
+  }
   if (event.type === "begin") {
     if (event.proof?.kind === "user-authorized-diagnostic-retry") {
       requireValue(previous?.phase === "blocked" && !previous.deploymentId && !previous.diagnosticRetry, "진단 재시도는 배포 ID 없는 차단 상태에서 한 번만 가능합니다.");
@@ -85,6 +92,10 @@ export async function updateState(statePath, event) {
     try { previous = JSON.parse(await readFile(statePath, "utf8")); }
     catch (error) { if (error.code !== "ENOENT") throw error; }
     const state = transition(previous, event);
+    if (event.type === "begin-rollback") {
+      const backup=JSON.parse(await readFile(event.proof.backupPath,"utf8"));
+      requireValue(backup.status === "succeeded" && backup.deploymentId && Object.keys(state.target).every(key=>state.target[key]===backup[key]),"성공한 이전 배포 백업과 복구 대상이 일치하지 않습니다.");
+    }
     if (event.proof?.evidencePath) {
       const evidence = await readFile(event.proof.evidencePath, "utf8");
       requireValue(evidence.trim().length >= 40, "검증 근거 파일이 비어 있거나 너무 짧습니다.");

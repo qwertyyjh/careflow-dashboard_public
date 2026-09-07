@@ -4,7 +4,7 @@ const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}
 export function validEvent(b, now=Date.now()) {
   if(!b||Array.isArray(b)||Object.keys(b).length!==EVENT_KEYS.length||Object.keys(b).some(k=>!EVENT_KEYS.includes(k)))return false;
   const start=Date.parse(b.startedAt),end=Date.parse(b.detectedAt);
-  return uuid.test(b.eventId)&&typeof b.sourceId==='string'&&/^[a-zA-Z0-9:_-]{1,80}$/.test(b.sourceId)&&b.eventType==='fall_suspected'&&b.ruleVersion==='bed-demo-1'&&Number.isFinite(start)&&Number.isFinite(end)&&end-start>=3000&&end-start<=60000&&end<=now+30000&&end>=now-86400000;
+  return uuid.test(b.eventId)&&typeof b.sourceId==='string'&&/^[a-zA-Z0-9:_-]{1,80}$/.test(b.sourceId)&&b.eventType==='fall_suspected'&&['bed-demo-1','room-demo-1'].includes(b.ruleVersion)&&(b.ruleVersion!=='room-demo-1'||/^(room|jetson):[0-9]{1,4}:[1-6]:[0-9a-f-]{36}$/.test(b.sourceId))&&Number.isFinite(start)&&Number.isFinite(end)&&end-start>=3000&&end-start<=60000&&end<=now+30000&&end>=now-86400000;
 }
 export function createFallRouter({pool,requireIdentity,auth,env=process.env}) {
   const router=express.Router();

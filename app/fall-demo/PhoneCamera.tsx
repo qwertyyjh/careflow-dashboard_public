@@ -2,10 +2,10 @@
 import {useEffect,useRef,useState,type RefObject} from 'react';
 import {identityAuth} from '../identity-client';
 import {onAuthStateChanged} from 'firebase/auth';
-import {FALL_API_ORIGIN} from './api';
+import {cameraApiOrigin} from './api';
 import {phoneLink,parsePhonePair} from './phone-links.mjs';
-async function exchange(path:string,body?:unknown){const token=await identityAuth?.currentUser?.getIdToken();if(!token)throw new Error('로그인이 필요합니다.');const res=await fetch(`${FALL_API_ORIGIN}/api/camera-pair${path}`,{method:body?'POST':'GET',headers:{Authorization:`Bearer ${token}`,...(body?{'Content-Type':'application/json'}:{})},body:body?JSON.stringify(body):undefined,signal:AbortSignal.timeout(12000)});const result=await res.json();if(!res.ok)throw new Error(result.error||'연결 실패');return result;}
-async function iceReady(pc:RTCPeerConnection){if(pc.iceGatheringState==='complete')return;await new Promise<void>(resolve=>{const timer=setTimeout(done,8000);function done(){clearTimeout(timer);pc.removeEventListener('icegatheringstatechange',check);resolve();}function check(){if(pc.iceGatheringState==='complete')done();}pc.addEventListener('icegatheringstatechange',check);});}
+export async function exchange(path:string,body?:unknown){const token=await identityAuth?.currentUser?.getIdToken();if(!token)throw new Error('로그인이 필요합니다.');const res=await fetch(`${cameraApiOrigin()}/api/camera-pair${path}`,{method:body?'POST':'GET',headers:{Authorization:`Bearer ${token}`,...(body?{'Content-Type':'application/json'}:{})},body:body?JSON.stringify(body):undefined,signal:AbortSignal.timeout(12000)});const result=await res.json();if(!res.ok)throw new Error(result.error||'연결 실패');return result;}
+export async function iceReady(pc:RTCPeerConnection){if(pc.iceGatheringState==='complete')return;await new Promise<void>(resolve=>{const timer=setTimeout(done,8000);function done(){clearTimeout(timer);pc.removeEventListener('icegatheringstatechange',check);resolve();}function check(){if(pc.iceGatheringState==='complete')done();}pc.addEventListener('icegatheringstatechange',check);});}
 export default function PhoneCamera({videoRef,onConnected,onBeforeConnect,source,visible=true,captureOnly=false}:{videoRef:RefObject<HTMLVideoElement|null>;onConnected:()=>void;onBeforeConnect:()=>void;source:string;visible?:boolean;captureOnly?:boolean}){
  const [facing,setFacing]=useState('environment'),[code,setCode]=useState(''),[message,setMessage]=useState('스마트폰과 PC에서 같은 계정으로 로그인하세요.'),[busy,setBusy]=useState(false);
  const [origin,setOrigin]=useState(''),[receiverLink,setReceiverLink]=useState(''),[sending,setSending]=useState(false);

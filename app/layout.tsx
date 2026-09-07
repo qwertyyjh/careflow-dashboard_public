@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import "./menu-layout.css";
+import FallWarning from './fall-demo/FallWarning';
 
 export const viewport = {
   width: "device-width",
@@ -40,6 +41,7 @@ export default function RootLayout({
         className={`${geistSans.variable} ${geistMono.variable} antialiased`}
       >
         {children}
+        <FallWarning />
       </body>
     </html>
   );
