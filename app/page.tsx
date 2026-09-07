@@ -33,6 +33,8 @@ import {
   type SampleWorkbookType,
 } from "./sample-xlsx";
 import QrWorkspace, { QrCodePreview, createQrCode, type QrToken } from "./qr";
+import PhoneCamera from "./fall-demo/PhoneCamera";
+import BedAnalysis, { FallEventList } from "./fall-demo/BedAnalysis";
 import { legacyBirthYear, patientAgeLabel } from "./patient-age";
 
 type Tab =
@@ -2096,7 +2098,6 @@ function DashboardPage({
   // On narrow screens navigation still closes the overlay so the destination is usable.
   const go = (next: Tab, preserveDesktopDrawer = true) => {
     setTab(next);
-    setDevice(false);
     const shouldCloseDrawer =
       !preserveDesktopDrawer ||
       window.matchMedia("(max-width: 1100px)").matches;
@@ -2425,6 +2426,11 @@ function FallAlertWorkspace({
 }) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const [source, setSource] = useState("SAMPLE 영상");
+  const [facing, setFacing] = useState<"user" | "environment">("environment");
+  const [inputVersion, setInputVersion] = useState(0);
+  const localFileUrl = useRef<string | null>(null);
+  const localHls = useRef<import("hls.js").default | null>(null);
+  const [detectedAlert,setDetectedAlert]=useState(false);
   const [cameraState, setCameraState] = useState("연결 대기");
   const [cameraVisible, setCameraVisible] = useState(true);
   const [connectionPanel, setConnectionPanel] = useState<"Aqara 카메라" | "Jetson Nano" | null>(null);
@@ -2445,11 +2451,14 @@ function FallAlertWorkspace({
       return;
     }
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
+      stopBrowserCamera();
+      if (videoRef.current) videoRef.current.removeAttribute("src");
+      const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: facing } }, audio: false });
       if (videoRef.current) {
         videoRef.current.srcObject = stream;
         await videoRef.current.play();
       }
+      setInputVersion((n) => n + 1);
       setCameraState(`${label} 연결됨`);
     } catch {
       setCameraState("카메라 권한 필요");
@@ -2459,9 +2468,14 @@ function FallAlertWorkspace({
   useEffect(() => () => {
     const stream = videoRef.current?.srcObject as MediaStream | null;
     stream?.getTracks().forEach((track) => track.stop());
+    localHls.current?.destroy();
+    if(localFileUrl.current)URL.revokeObjectURL(localFileUrl.current);
   }, []);
 
   const selectSource = (next: string) => {
+    setInputVersion(n=>n+1);
+    if(videoRef.current){videoRef.current.pause();videoRef.current.removeAttribute("src");videoRef.current.load();}
+    localHls.current?.destroy();localHls.current=null;
     setSource(next);
     setConnectionMessage("");
     if (next === "웹캠" || next === "아이폰 카메라") void startBrowserCamera(next);
@@ -2486,18 +2500,24 @@ function FallAlertWorkspace({
     try {
       const token = await identityAuth?.currentUser?.getIdToken();
       if (!token) throw new Error("로그인 세션이 없습니다.");
-      const response = await fetch(`${CARE_FLOW_API_URL}/api/cameras/aqara/session`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-        body: JSON.stringify(aqaraConfig),
+      const response = await fetch("https://localhost:8443/session", {
+        method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        body: JSON.stringify(aqaraConfig), signal: AbortSignal.timeout(18000),
       });
-      const data = (await response.json()) as { playbackUrl?: string; error?: string };
-      if (!response.ok || !data.playbackUrl) throw new Error(data.error ?? "카메라 중계 연결에 실패했습니다.");
+      const data = await response.json();
+      if (!response.ok || !/^\/media\/[a-f0-9-]{36}\/index\.m3u8$/.test(data.path || "")) throw new Error(data.error || "PC 로컬 중계 연결 실패");
+      const { default: Hls } = await import("hls.js");
+      if (!Hls.isSupported()) throw new Error("이 브라우저에서 인증 영상 재생을 지원하지 않습니다. 최신 Chrome 또는 Edge를 사용하세요.");
+      localHls.current?.destroy();
+      const hls = new Hls({ xhrSetup: (xhr) => xhr.setRequestHeader("Authorization", `Bearer ${token}`) });
+      localHls.current = hls;
       if (videoRef.current) {
-        videoRef.current.srcObject = null;
-        videoRef.current.src = data.playbackUrl;
-        await videoRef.current.play();
+        stopBrowserCamera();videoRef.current.removeAttribute("src");
+        hls.loadSource(`https://localhost:8443${data.path}`);hls.attachMedia(videoRef.current);
+        await new Promise<void>((resolve,reject)=>{const timer=setTimeout(()=>reject(new Error("영상 재생 시간 초과")),15000);hls.on(Hls.Events.MANIFEST_PARSED,()=>{void videoRef.current?.play().then(()=>{clearTimeout(timer);resolve();}).catch(reject);});hls.on(Hls.Events.ERROR,(_event,error)=>{if(error.fatal){clearTimeout(timer);reject(new Error("G100 영상 재생 실패"));}});});
       }
+      setAqaraConfig(config=>({...config,password:""}));
+      setInputVersion(n=>n+1);
       setCameraState("Aqara 연결됨");
       setConnectionMessage("Aqara 실시간 영상이 연결되었습니다.");
     } catch (error) {
@@ -2517,17 +2537,17 @@ function FallAlertWorkspace({
 
   return (
     <section className="fall-alert-workspace" aria-label="낙상 감지 대시보드">
-      <div className="fall-alert-banner">
+      <div className={`fall-alert-banner${detectedAlert ? "" : " is-normal"}`}>
         <span className="fall-alert-icon" aria-hidden="true">!</span>
-        <div><strong>{activeAlarms.length ? "낙상 의심 알림" : "현재 낙상 알림 없음"}</strong><small>사람이 확인하기 전까지는 낙상 의심 상태입니다.</small></div>
-        <button onClick={onAlerts}>{activeAlarms.length ? "확인 필요" : "알림 기록 보기"}</button>
+        <div><strong>{detectedAlert ? "낙상 의심 알림" : "이 화면에서 새 낙상 의심 판정 없음"}</strong><small>사람이 확인하기 전까지는 낙상 의심 상태입니다.</small></div>
+        <button onClick={onAlerts}>{detectedAlert ? "확인 필요" : "알림 기록 보기"}</button>
       </div>
       <div className="fall-alert-grid">
         <section className="panel camera-panel">
           <div className="panel-head"><div><span className="section-kicker">LIVE CAMERA</span><h2>카메라 화면</h2></div><span className="camera-status"><i /> {cameraState}</span></div>
           <div className={`camera-stage${cameraVisible ? "" : " camera-stage-hidden"}`}>
             <video ref={videoRef} muted playsInline aria-label="브라우저 카메라 화면" />
-            {source !== "웹캠" && source !== "아이폰 카메라" && <div className="camera-placeholder"><span>▣</span><strong>{source}</strong><small>{source === "SAMPLE 영상" ? "SAMPLE / MOCKUP 영상" : "장치 연결 후 영상이 표시됩니다"}</small></div>}
+            {source !== "웹캠" && source !== "아이폰 카메라" && source !== "시험 MP4" && source !== "스마트폰 수신" && cameraState !== "Aqara 연결됨" && <div className="camera-placeholder"><span>▣</span><strong>{source}</strong><small>{source === "SAMPLE 영상" ? "SAMPLE / MOCKUP 영상" : "장치 연결 후 영상이 표시됩니다"}</small></div>}
             {!cameraVisible && <div className="camera-hidden-overlay"><strong>카메라 화면 꺼짐</strong><small>영상 연결과 낙상 감지 처리는 유지됩니다.</small></div>}
             <span className="camera-label">{source}</span>
           </div>
@@ -2535,16 +2555,19 @@ function FallAlertWorkspace({
           <div className="camera-source-list" role="group" aria-label="카메라 선택">
             {sources.map((item) => <button key={item} className={source === item ? "active" : ""} onClick={() => selectSource(item)}>{item}</button>)}
           </div>
+          <div className="bed-buttons"><label>이 기기 카메라<select value={facing} onChange={e=>{stopBrowserCamera();setFacing(e.target.value as "user"|"environment");setInputVersion(n=>n+1);setCameraState("카메라 선택 후 연결 버튼을 눌러 주세요");}}><option value="environment">후면</option><option value="user">전면</option></select></label><label>시험 영상 열기<input type="file" accept="video/*" onChange={async e=>{const file=e.target.files?.[0];if(!file||!videoRef.current)return;localHls.current?.destroy();localHls.current=null;stopBrowserCamera();if(localFileUrl.current)URL.revokeObjectURL(localFileUrl.current);localFileUrl.current=URL.createObjectURL(file);videoRef.current.src=localFileUrl.current;videoRef.current.loop=false;setSource("시험 MP4");setInputVersion(n=>n+1);try{await videoRef.current.play();setCameraState("미리 촬영한 영상 분석 입력");}catch{setCameraState("영상 재생 실패");}}}/></label></div>
+          <PhoneCamera videoRef={videoRef} source={source} visible={cameraVisible} onBeforeConnect={()=>{localHls.current?.destroy();localHls.current=null;stopBrowserCamera();}} onConnected={()=>{setSource("스마트폰 수신");setCameraState("같은 계정 스마트폰 연결됨");setInputVersion(n=>n+1);}} />
+          <BedAnalysis visible={cameraVisible} videoRef={videoRef} sourceKey={`${source}:${facing}:${inputVersion}`} />
           {connectionPanel && <section className="camera-connection-panel" aria-label={`${connectionPanel} 연결 설정`}>
             <div className="panel-head"><div><span className="section-kicker">DEVICE CONNECTION</span><h3>{connectionPanel} 연결</h3></div><button className="text-button" type="button" onClick={() => setConnectionPanel(null)}>닫기</button></div>
-            {connectionPanel === "Aqara 카메라" ? <div className="connection-form"><label>RTSP 주소<input value={aqaraConfig.rtspUrl} onChange={(event) => setAqaraConfig({ ...aqaraConfig, rtspUrl: event.target.value })} placeholder="rtsp://카메라주소/stream" autoComplete="off" /></label><label>사용자명<input value={aqaraConfig.username} onChange={(event) => setAqaraConfig({ ...aqaraConfig, username: event.target.value })} autoComplete="off" /></label><label>비밀번호<input type="password" value={aqaraConfig.password} onChange={(event) => setAqaraConfig({ ...aqaraConfig, password: event.target.value })} autoComplete="new-password" /></label><p className="camera-note">Aqara Home에서 RTSP를 활성화한 뒤 주소를 입력하세요. 비밀번호는 저장하거나 화면에 다시 표시하지 않습니다.</p><button className="primary-button" type="button" onClick={testAqaraConnection}>연결 테스트</button></div> : <div className="connection-form"><label>Jetson Nano 주소<input value={jetsonConfig.host} onChange={(event) => setJetsonConfig({ ...jetsonConfig, host: event.target.value })} placeholder="192.168.0.10 또는 호스트명" autoComplete="off" /></label><label>SSH 포트<input value={jetsonConfig.port} onChange={(event) => setJetsonConfig({ ...jetsonConfig, port: event.target.value.replace(/\D/g, "").slice(0, 5) })} inputMode="numeric" /></label><label>SSH 사용자명<input value={jetsonConfig.username} onChange={(event) => setJetsonConfig({ ...jetsonConfig, username: event.target.value })} autoComplete="off" /></label><label>인증 방식<select value={jetsonConfig.auth} onChange={(event) => setJetsonConfig({ ...jetsonConfig, auth: event.target.value })}><option value="ssh-key">SSH 개인키</option><option value="password">비밀번호</option></select></label><label>{jetsonConfig.auth === "ssh-key" ? "SSH 개인키" : "SSH 비밀번호"}<textarea className="connection-secret" value={jetsonConfig.secret} onChange={(event) => setJetsonConfig({ ...jetsonConfig, secret: event.target.value })} placeholder={jetsonConfig.auth === "ssh-key" ? "개인키를 붙여 넣으세요" : "비밀번호를 입력하세요"} autoComplete="off" /></label><p className="camera-note">자격증명은 브라우저 저장소에 보관하지 않습니다. Jetson에는 낙상 감지 서비스가 실행 중이어야 합니다.</p><button className="primary-button" type="button" onClick={testJetsonConnection}>연결 테스트</button></div>}
+            {connectionPanel === "Aqara 카메라" ? <div className="connection-form"><label>RTSP 주소<input value={aqaraConfig.rtspUrl} onChange={(event) => setAqaraConfig({ ...aqaraConfig, rtspUrl: event.target.value })} placeholder="rtsp://카메라주소/stream" autoComplete="off" /></label><label>사용자명<input value={aqaraConfig.username} onChange={(event) => setAqaraConfig({ ...aqaraConfig, username: event.target.value })} autoComplete="off" /></label><label>비밀번호<input type="password" value={aqaraConfig.password} onChange={(event) => setAqaraConfig({ ...aqaraConfig, password: event.target.value })} autoComplete="new-password" /></label><p className="camera-note">Aqara Home의 RTSP Preview URL·Username·Password를 입력하세요. 먼저 이 PC의 보안 중계를 준비해야 합니다. 비밀번호는 이 PC로만 보내며 Google Cloud에 보내지 않습니다.</p><button className="primary-button" type="button" onClick={testAqaraConnection}>연결 테스트</button></div> : <div className="connection-form"><label>Jetson Nano 주소<input value={jetsonConfig.host} onChange={(event) => setJetsonConfig({ ...jetsonConfig, host: event.target.value })} placeholder="192.168.0.10 또는 호스트명" autoComplete="off" /></label><label>SSH 포트<input value={jetsonConfig.port} onChange={(event) => setJetsonConfig({ ...jetsonConfig, port: event.target.value.replace(/\D/g, "").slice(0, 5) })} inputMode="numeric" /></label><label>SSH 사용자명<input value={jetsonConfig.username} onChange={(event) => setJetsonConfig({ ...jetsonConfig, username: event.target.value })} autoComplete="off" /></label><label>인증 방식<select value={jetsonConfig.auth} onChange={(event) => setJetsonConfig({ ...jetsonConfig, auth: event.target.value })}><option value="ssh-key">SSH 개인키</option><option value="password">비밀번호</option></select></label><label>{jetsonConfig.auth === "ssh-key" ? "SSH 개인키" : "SSH 비밀번호"}<textarea className="connection-secret" value={jetsonConfig.secret} onChange={(event) => setJetsonConfig({ ...jetsonConfig, secret: event.target.value })} placeholder={jetsonConfig.auth === "ssh-key" ? "개인키를 붙여 넣으세요" : "비밀번호를 입력하세요"} autoComplete="off" /></label><p className="camera-note">자격증명은 브라우저 저장소에 보관하지 않습니다. Jetson에는 낙상 감지 서비스가 실행 중이어야 합니다.</p><button className="primary-button" type="button" onClick={testJetsonConnection}>연결 테스트</button></div>}
             {connectionMessage && <p className={connectionMessage.includes("입력") || connectionMessage.includes("형식") ? "form-error" : "form-success"}>{connectionMessage}</p>}
           </section>}
           <p className="camera-note">실제 카메라는 중계 서버를 거쳐 연결합니다. 장치가 없으면 SAMPLE 화면으로 시연합니다.</p>
         </section>
         <div className="fall-side-stack">
-          <section className="panel"><div className="panel-head"><div><span className="section-kicker">PATIENT / DEVICE</span><h2>환자·장치 상태</h2></div></div><div className="device-status-list"><div><b>101호</b><span className="state good">정상</span><small>카메라 01 · 온라인</small></div><div><b>102호</b><span className="state danger">낙상 의심</span><small>카메라 02 · 확인 필요</small></div><div><b>103호</b><span className="state">오프라인</span><small>카메라 03 · 연결 대기</small></div></div></section>
-          <section className="panel"><div className="panel-head"><div><span className="section-kicker">FALL ALERT LOG</span><h2>낙상 알림 기록</h2></div><button className="text-button" onClick={onAlerts}>전체 보기 <I n="arrow" /></button></div><NoticeList alarms={activeAlarms.slice(0, 4)} patients={[]} onAck={() => undefined} userEmail="SAMPLE 사용자" /></section>
+          <section className="panel"><div className="panel-head"><div><span className="section-kicker">PATIENT / DEVICE</span><h2>SAMPLE 환자·장치 상태</h2></div></div><div className="device-status-list"><div><b>101호</b><span className="state good">정상</span><small>카메라 01 · 온라인</small></div><div><b>102호</b><span className="state danger">낙상 의심</span><small>카메라 02 · 확인 필요</small></div><div><b>103호</b><span className="state">오프라인</span><small>카메라 03 · 연결 대기</small></div></div></section>
+          <section className="panel"><div className="panel-head"><div><span className="section-kicker">FALL ALERT LOG</span><h2>SAMPLE 낙상 알림 기록</h2></div><button className="text-button" onClick={onAlerts}>전체 보기 <I n="arrow" /></button></div><NoticeList alarms={activeAlarms.slice(0, 4)} patients={[]} onAck={() => undefined} userEmail="SAMPLE 사용자" /></section>
         </div>
       </div>
     </section>
@@ -3628,7 +3651,7 @@ function Dashboard({
       </>
     );
   if (tab === "alarms")
-    return <DataPanel store={allStore} kind={dataKind} setKind={setDataKind} />;
+    return <><FallEventList /><DataPanel store={allStore} kind={dataKind} setKind={setDataKind} /></>;
   if (tab === "emr")
     return <DataPanel store={allStore} kind="patients" setKind={setDataKind} />;
   if (tab === "audit")

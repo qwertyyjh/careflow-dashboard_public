@@ -79,6 +79,16 @@ test("admin controls are embedded in account management instead of sidebar navig
   assert.match(backend, /DELETE FROM public\.profiles WHERE id = \$1/);
 });
 
+test("registered accounts render each Identity Platform email with its PostgreSQL username", async () => {
+  const page = await readFile(pagePath, "utf8");
+  const backend = await readFile(new URL("../careflow-backend/src/server.js", import.meta.url), "utf8");
+  assert.equal(page.match(/title="회원가입 계정 현황"/g)?.length, 1);
+  assert.match(page, /<th>이메일<\/th>[\s\S]{0,120}<th>아이디<\/th>/);
+  assert.match(page, /<td>\{account\.email\}<\/td>[\s\S]{0,120}<td>\{account\.username \|\| "-"\}<\/td>/);
+  assert.match(backend, /SELECT user_id, username FROM public\.auth_usernames WHERE user_id = ANY\(\$1::text\[\]\)/);
+  assert.match(backend, /username: mapping\?\.username \|\| ''/);
+});
+
 test("password reset renders one resend action", async () => {
   const page = await readFile(pagePath, "utf8");
   assert.equal(page.match(/재설정 링크 다시 보내기/g)?.length, 1);

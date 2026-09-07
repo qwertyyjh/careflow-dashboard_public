@@ -1,0 +1,56 @@
+import express from 'express';
+export const EVENT_KEYS=['eventId','sourceId','startedAt','detectedAt','eventType','ruleVersion'];
+const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+export function validEvent(b, now=Date.now()) {
+  if(!b||Array.isArray(b)||Object.keys(b).length!==EVENT_KEYS.length||Object.keys(b).some(k=>!EVENT_KEYS.includes(k)))return false;
+  const start=Date.parse(b.startedAt),end=Date.parse(b.detectedAt);
+  return uuid.test(b.eventId)&&typeof b.sourceId==='string'&&/^[a-zA-Z0-9:_-]{1,80}$/.test(b.sourceId)&&b.eventType==='fall_suspected'&&b.ruleVersion==='bed-demo-1'&&Number.isFinite(start)&&Number.isFinite(end)&&end-start>=3000&&end-start<=60000&&end<=now+30000&&end>=now-86400000;
+}
+export function createFallRouter({pool,requireIdentity,auth,env=process.env}) {
+  const router=express.Router();
+ router.use((_req,res,next)=>{res.setHeader('Cache-Control','no-store');next();});
+  router.use(express.json({limit:'2kb'}),requireIdentity);
+  router.use(async(req,res,next)=>{
+    if(env.FALL_DEMO_ENABLED!=='true')return res.status(503).json({error:'낙상 알림 서버는 아직 활성화되지 않았습니다. 로컬 시험만 가능합니다.'});
+    if(!pool)return res.status(503).json({error:'careflow DB 연결이 필요합니다.'});
+    const allowed=new Set((env.FALL_DEMO_ALLOWED_UIDS||'').split(',').map(x=>x.trim()).filter(Boolean));
+    if(!allowed.has(req.identity.uid))return res.status(403).json({error:'발표용 낙상 알림 사용 권한이 없습니다.'});
+    try {
+      const user=await auth.getUser(req.identity.uid);
+      if(user.disabled||!user.emailVerified)return res.status(403).json({error:'사용 가능한 인증 계정이 필요합니다.'});
+      const db=await pool.query('SELECT current_database() AS name');
+      if(db.rows[0]?.name!=='careflow')return res.status(503).json({error:'허용된 careflow DB가 아닙니다.'});
+      next();
+    }catch{return res.status(503).json({error:'계정 또는 careflow DB 확인에 실패했습니다.'});}
+  });
+  router.get('/status',async(_req,res)=>{
+    try{await pool.query('SELECT event_id FROM public.browser_fall_alerts LIMIT 0');return res.json({enabled:true,storage:'postgresql-careflow',videoUpload:false});}
+    catch{return res.status(503).json({error:'발표용 알림 테이블 준비가 필요합니다.'});}
+  });
+  router.post('/events',async(req,res)=>{
+    if(!validEvent(req.body))return res.status(400).json({error:'올바른 낙상 의심 사건 정보가 필요합니다. 영상은 전송할 수 없습니다.'});
+    let client;
+    try{
+      client=await pool.connect();await client.query('BEGIN');
+      // Serializes retry and daily-limit checks across Cloud Run instances.
+      await client.query("SELECT pg_advisory_xact_lock(hashtext('careflow-browser-demo-events'))");
+      const old=await client.query('SELECT event_id,owner_uid FROM public.browser_fall_alerts WHERE event_id=$1',[req.body.eventId]);
+      if(old.rowCount){await client.query('COMMIT');return old.rows[0].owner_uid===req.identity.uid?res.json({ok:true,eventId:req.body.eventId,duplicate:true}):res.status(409).json({error:'다른 사건 번호를 사용해야 합니다.'});}
+      const count=await client.query("SELECT count(*)::int AS n FROM public.browser_fall_alerts WHERE created_at >= date_trunc('day',now())");
+      if(count.rows[0].n>=200){await client.query('ROLLBACK');return res.status(429).json({error:'하루 발표용 알림 저장 한도에 도달했습니다.'});}
+      await client.query('INSERT INTO public.browser_fall_alerts(event_id,owner_uid,source_id,started_at,detected_at,rule_version) VALUES($1,$2,$3,$4,$5,$6)',[req.body.eventId,req.identity.uid,req.body.sourceId,req.body.startedAt,req.body.detectedAt,req.body.ruleVersion]);
+      await client.query('COMMIT');return res.status(201).json({ok:true,eventId:req.body.eventId});
+    }catch{if(client)await client.query('ROLLBACK').catch(()=>{});return res.status(503).json({error:'careflow DB에 저장하지 못했습니다. 같은 사건으로 다시 시도하세요.'});}
+    finally{client?.release();}
+  });
+  router.get('/events',async(req,res)=>{
+    try{const rows=await pool.query('SELECT event_id,source_id,started_at,detected_at,acknowledged_at FROM public.browser_fall_alerts WHERE owner_uid=$1 ORDER BY detected_at DESC LIMIT 50',[req.identity.uid]);res.json({events:rows.rows});}
+    catch{res.status(503).json({error:'알림 기록을 읽지 못했습니다.'});}
+  });
+  router.post('/events/:id/acknowledge',async(req,res)=>{
+    if(Object.keys(req.body||{}).length||!uuid.test(req.params.id))return res.status(400).json({error:'잘못된 사건 번호입니다.'});
+    try{const result=await pool.query('UPDATE public.browser_fall_alerts SET acknowledged_at=COALESCE(acknowledged_at,now()),acknowledged_by=COALESCE(acknowledged_by,$2) WHERE event_id=$1 AND owner_uid=$2 RETURNING event_id,acknowledged_at',[req.params.id,req.identity.uid]);return result.rowCount?res.json({ok:true,event:result.rows[0]}):res.status(404).json({error:'알림을 찾을 수 없습니다.'});}
+    catch{return res.status(503).json({error:'확인 상태를 저장하지 못했습니다.'});}
+  });
+  return router;
+}

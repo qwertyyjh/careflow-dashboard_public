@@ -37,7 +37,7 @@ test("server-renders the CareFlow authentication shell", async () => {
 test("contains the requested interactive feature markers", async () => {
   const page = await readFile(new URL("../app/page.tsx", import.meta.url), "utf8");
   assert.match(page, /setDark/);
-  assert.match(page, /setDevice/);
+  assert.match(page, /setCameraVisible\(\(visible\) => !visible\)/);
   assert.match(page, /setTab/);
   assert.match(page, /InputPanel/);
   assert.match(page, /DataPanel/);

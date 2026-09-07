@@ -38,3 +38,9 @@ yarn-error.log*
 /.wrangler/
 /outputs/
 /work/
+
+# Local verification and recording state
+/.qa-local/
+*.tsbuildinfo
+/camera-relay/.local-sessions/
+/camera-relay/.local-config/
