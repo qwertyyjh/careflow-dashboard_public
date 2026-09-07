@@ -4778,3 +4778,11 @@ body .app.app.menu-open .html-sidebar.mobile-open .sidebar-control-actions .auth
 .app.dark .view-mode-switch button.active,
 .app.dark .ward-map-tabs button.active { color:#102d23; }
 .app.dark .form-error,.app.dark .danger-button { color:#ffc4bd; }
+
+.contact.info-desk-contact { display:grid; grid-template-columns:minmax(0,1fr) max-content; align-items:center; gap:16px; }
+.info-desk-contact > div { min-width:0; }
+.info-desk-contact b > span { display:block; line-height:1.65; word-break:keep-all; }
+.info-desk-contact > strong { white-space:nowrap; text-align:right; font-size:14px; }
+@media (max-width:760px) {
+  .info-desk-contact > strong { font-size:12px; }
+}

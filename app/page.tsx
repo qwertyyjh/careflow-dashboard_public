@@ -3608,10 +3608,11 @@ function Dashboard({
               ["SAMPLE 1층", "SAMPLE 101·102·103호"],
               ["SAMPLE 2층", "SAMPLE 201·202호"],
             ].map(([floor, ward]) => (
-              <div className="contact" key={floor}>
+              <div className="contact info-desk-contact" key={floor}>
                 <div>
                   <b>
-                    {floor} · {ward}
+                    <span>{floor}</span>
+                    <span>{ward}</span>
                   </b>
                   <small>SAMPLE 담당 간호사</small>
                 </div>
