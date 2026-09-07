@@ -4254,8 +4254,8 @@ body .app.app.menu-open .html-sidebar.mobile-open .sidebar-control-actions .auth
 .ward-map-canvas {
   position:relative;
   display:grid;
-  grid-template-columns:1fr 1fr 1fr;
-  grid-template-rows:1fr 64px 1fr;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  grid-template-rows:auto 64px auto auto;
   gap:8px;
   min-height:300px;
   padding:18px;
@@ -4265,16 +4265,19 @@ body .app.app.menu-open .html-sidebar.mobile-open .sidebar-control-actions .auth
   background:var(--soft);
 }
 .ward-map-corridor {
-  position:absolute;
-  inset:50% 10% auto;
+  position:relative;
+  grid-column:1 / -1;
+  grid-row:2;
+  justify-self:center;
+  width:86%;
   height:64px;
-  transform:translateY(-50%);
   border:1px dashed var(--accent);
   border-radius:12px;
   background:var(--panel);
 }
 .ward-map-room-grid {
   z-index:1;
+  grid-row:1;
   grid-column:1 / -1;
   display:grid;
   grid-template-columns:repeat(3,minmax(0,1fr));
@@ -4299,7 +4302,11 @@ body .app.app.menu-open .html-sidebar.mobile-open .sidebar-control-actions .auth
 .ward-map-room small { color:var(--muted); font-size:10px; }
 .ward-map-service {
   z-index:1;
-  align-self:end;
+  grid-row:3;
+  align-self:stretch;
+  display:grid;
+  place-items:center;
+  min-width:0;
   padding:10px;
   border:1px solid var(--line);
   border-radius:10px;
@@ -4311,6 +4318,7 @@ body .app.app.menu-open .html-sidebar.mobile-open .sidebar-control-actions .auth
 .ward-map-service.nurse-station { color:var(--accent); font-weight:800; }
 .ward-map-entrance {
   z-index:1;
+  grid-row:4;
   grid-column:1 / -1;
   align-self:center;
   justify-self:center;
