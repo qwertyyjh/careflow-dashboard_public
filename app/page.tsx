@@ -2245,7 +2245,7 @@ function DashboardPage({
             병실별 현황
           </button>
         </nav>
-        <nav className="mobile-reference-nav" aria-label="모바일 CareFlow 작업공간">
+        <nav className="mobile-reference-nav" aria-label="CareFlow 작업공간">
           {[
             { label: "Main", tab: "main" as Tab },
             { label: "Overview", tab: "main" as Tab },
