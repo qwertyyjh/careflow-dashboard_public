@@ -112,13 +112,13 @@ body .app.menu-open.menu-open .auth-logout-button .logout-glyph {
 /* Edge AI popover contract: globals.css contains historical fixed-position
  * rules whose `top: calc(100% + 12px)` resolves below the viewport. Anchor the
  * status card to its button so touch and pointer input reveal it consistently. */
-body .app.app > header.html-header.html-header .device-wrap {
+body .app.app > header.html-header:is(.html-header) .device-wrap {
   position: relative !important;
   overflow: visible !important;
   z-index: 140 !important;
 }
 
-body .app.app > header.html-header.html-header .device-popover {
+body .app.app > header.html-header:is(.html-header) .device-popover {
   position: absolute !important;
   top: calc(100% + 10px) !important;
   right: 0 !important;
@@ -133,24 +133,24 @@ body .app.app > header.html-header.html-header .device-popover {
  * splitting an iPad header back into the former two-row layout. */
 @media (min-width: 1101px) {
   /* Desktop uses the compact open-drawer brand rhythm in both states. */
-  body .app.app > header.html-header.html-header .brand {
+  body .app.app > header.html-header:is(.html-header) .brand {
     gap: 10px !important;
   }
 
-  body .app.app > header.html-header.html-header .brand-mark {
+  body .app.app > header.html-header:is(.html-header) .brand-mark {
     width: 35px !important;
     height: 35px !important;
     flex-basis: 35px !important;
   }
 
-  body .app.app > header.html-header.html-header .brand b {
+  body .app.app > header.html-header:is(.html-header) .brand b {
     font-size: 19px !important;
     line-height: 1.05 !important;
     letter-spacing: -.04em !important;
     white-space: nowrap !important;
   }
 
-  body .app.app > header.html-header.html-header .brand small {
+  body .app.app > header.html-header:is(.html-header) .brand small {
     display: block !important;
     margin-top: 2px !important;
     font-size: 10px !important;
@@ -159,7 +159,7 @@ body .app.app > header.html-header.html-header .device-popover {
     white-space: nowrap !important;
   }
 
-  body .app.app.menu-open.menu-open > header.html-header.html-header .mobile-menu-button {
+  body .app.app.menu-open.menu-open > header.html-header:is(.html-header) .mobile-menu-button {
     width: 40px !important;
     height: 40px !important;
     min-width: 40px !important;
@@ -170,7 +170,7 @@ body .app.app > header.html-header.html-header .device-popover {
     line-height: 30px !important;
   }
 
-  body .app.app.menu-open.menu-open > header.html-header.html-header .mobile-device-button {
+  body .app.app.menu-open.menu-open > header.html-header:is(.html-header) .mobile-device-button {
     width: 40px !important;
     height: 40px !important;
     min-width: 40px !important;
@@ -427,7 +427,7 @@ body .app.app .sidebar-control-actions .auth-logout-button .logout-glyph {
   transform: none !important;
 }
 
-body .app.app > header.html-header.html-header .device-popover .popover-close {
+body .app.app > header.html-header:is(.html-header) .device-popover .popover-close {
   position: absolute !important;
   top: 12px !important;
   left: 12px !important;
@@ -504,8 +504,8 @@ body .app.app > header.html-header.html-header .device-popover .popover-close {
    * leaving a viewport-wide green strip and a short line beside Edge AI. */
   /* Match the legacy selector's duplicated header class so its mobile
    * display:flex and border-top declarations cannot win the cascade. */
-  body .app.app > header.html-header.html-header > .html-nav.html-nav,
-  body .app.app.menu-open > header.html-header.html-header > .html-nav.html-nav {
+  body .app.app > header.html-header:is(.html-header) > .html-nav.html-nav,
+  body .app.app.menu-open > header.html-header:is(.html-header) > .html-nav.html-nav {
     position: static !important;
     display: none !important;
     inset: auto !important;
@@ -728,27 +728,32 @@ body .app.app > header.html-header.html-header .device-popover .popover-close {
 /* Screenshot-matched mobile drawer: the drawer starts below the white header,
  * uses the reference width, and keeps its footer at the Safari-tab-bar edge. */
 @media (max-width: 47.5rem) {
-  body .app.app > header.html-header {
-    position: relative !important;
+  body .app.app > header.html-header:is(.html-header) {
+    position: fixed !important;
+    top: 0 !important;
+    left: 0 !important;
+    right: 0 !important;
     z-index: 90 !important;
+    height: 100px !important;
+    box-sizing: border-box !important;
   }
 
-  body .app.app > header.html-header > .html-actions {
+  body .app.app > header.html-header:is(.html-header) > .html-actions {
     display: grid !important;
     grid-template-columns: 38px 38px !important;
     width: auto !important;
     gap: 10px !important;
     margin-left: auto !important;
   }
-  body .app.app > header.html-header > .html-actions > .search,
-  body .app.app > header.html-header > .html-actions > .ai-header-button,
-  body .app.app > header.html-header > .html-actions > .bell-button,
-  body .app.app > header.html-header > .html-actions > .auth-user-chip,
-  body .app.app > header.html-header > .html-actions > .auth-logout-button {
+  body .app.app > header.html-header:is(.html-header) > .html-actions > .search,
+  body .app.app > header.html-header:is(.html-header) > .html-actions > .ai-header-button,
+  body .app.app > header.html-header:is(.html-header) > .html-actions > .bell-button,
+  body .app.app > header.html-header:is(.html-header) > .html-actions > .auth-user-chip,
+  body .app.app > header.html-header:is(.html-header) > .html-actions > .auth-logout-button {
     display: none !important;
   }
-  body .app.app > header.html-header > .html-actions > .mobile-search-toggle,
-  body .app.app > header.html-header > .html-actions > .theme-toggle {
+  body .app.app > header.html-header:is(.html-header) > .html-actions > .mobile-search-toggle,
+  body .app.app > header.html-header:is(.html-header) > .html-actions > .theme-toggle {
     display: grid !important;
     grid-column: auto !important;
     grid-row: auto !important;
@@ -757,95 +762,108 @@ body .app.app > header.html-header.html-header .device-popover .popover-close {
     margin: 0 !important;
   }
 
-  body .app.app > .app-body > .html-sidebar.mobile-open {
+  body .app.app > .app-body > .html-sidebar.html-sidebar.mobile-open {
     position: fixed !important;
-    inset: auto auto 0 0 !important;
+    inset: 100px auto 0 0 !important;
     z-index: 80 !important;
     display: flex !important;
     flex-direction: column !important;
-    width: min(42.3vw, 540px) !important;
-    min-width: 280px !important;
-    height: calc(100dvh - 133px) !important;
+    width: clamp(150px, 39.3vw, 230px) !important;
+    min-width: 0 !important;
+    height: calc(100dvh - 100px) !important;
     min-height: 0 !important;
-    max-height: calc(100dvh - 133px) !important;
-    padding: 48px 28px calc(24px + env(safe-area-inset-bottom)) !important;
+    max-height: calc(100dvh - 100px) !important;
+    padding: 14px 10px calc(12px + env(safe-area-inset-bottom)) !important;
     overflow: hidden auto !important;
     transform: translateX(0) !important;
     background: #133f2f !important;
     color: #e7f2ed !important;
   }
-  body .app.app > .app-body > .html-sidebar.mobile-open > .sidebar-brand-row {
+  body .app.app > .app-body > .html-sidebar.html-sidebar.mobile-open > .sidebar-brand-row {
     display: none !important;
   }
-  body .app.app > .app-body > .html-sidebar.mobile-open > .sidebar-top-nav {
+  body .app.app > .app-body > .html-sidebar.html-sidebar.mobile-open > .sidebar-top-nav {
     order: 1 !important;
     display: grid !important;
     grid-template-columns: 1fr 1fr !important;
-    gap: 20px !important;
-    margin: 0 0 38px !important;
+    gap: 6px !important;
+    margin: 0 0 12px !important;
   }
-  body .app.app > .app-body > .html-sidebar.mobile-open > .sidebar-top-nav button {
+  body .app.app > .app-body > .html-sidebar.html-sidebar.mobile-open > .sidebar-top-nav button {
     min-height: 32px !important;
     padding: 0 !important;
     color: #f4f8f5 !important;
-    font-size: 18px !important;
+    font-size: 10px !important;
     font-weight: 800 !important;
     text-align: center !important;
   }
-  body .app.app > .app-body > .html-sidebar.mobile-open > .sidebar-control-actions {
+  body .app.app > .app-body > .html-sidebar.html-sidebar.mobile-open > .sidebar-control-actions {
     order: 2 !important;
+    height: auto !important;
+    min-height: 0 !important;
     display: flex !important;
     flex-direction: column !important;
     margin: 0 !important;
   }
-  body .app.app > .app-body > .html-sidebar.mobile-open .sidebar-quick-actions-grid {
+  body .app.app > .app-body > .html-sidebar.html-sidebar.mobile-open .sidebar-quick-actions-grid {
     display: grid !important;
-    grid-template-columns: repeat(2, 104px) !important;
-    grid-template-rows: repeat(2, 104px) !important;
+    grid-template-columns: repeat(2, 42px) !important;
+    grid-template-rows: repeat(2, 42px) !important;
     justify-content: center !important;
-    gap: 20px 36px !important;
-    margin: 0 auto 34px !important;
+    gap: 8px 12px !important;
+    margin: 0 auto 12px !important;
   }
-  body .app.app > .app-body > .html-sidebar.mobile-open .sidebar-quick-actions-grid > .circle-btn {
-    width: 104px !important;
-    height: 104px !important;
-    min-width: 104px !important;
-    min-height: 104px !important;
-    border: 4px solid rgba(177, 217, 201, .43) !important;
+  body .app.app > .app-body > .html-sidebar.html-sidebar.mobile-open .sidebar-quick-actions-grid > .circle-btn {
+    position: relative !important;
+    inset: auto !important;
+    grid-area: auto !important;
+    margin: 0 !important;
+    transform: none !important;
+    width: 42px !important;
+    height: 42px !important;
+    min-width: 42px !important;
+    min-height: 42px !important;
+    border: 2px solid rgba(177, 217, 201, .43) !important;
     background: transparent !important;
     color: #eef7f2 !important;
-    font-size: 38px !important;
+    font-size: 22px !important;
   }
-  body .app.app > .app-body > .html-sidebar.mobile-open .sidebar-account-button {
+  body .app.app > .app-body > .html-sidebar.html-sidebar.mobile-open .sidebar-account-button {
+    position: static !important;
+    grid-area: auto !important;
+    margin: 0 !important;
+    min-width: 0 !important;
+    white-space: normal !important;
+    overflow-wrap: anywhere !important;
     display: block !important;
     width: 100% !important;
     padding: 0 !important;
     color: #fff !important;
-    font-size: 18px !important;
+    font-size: 10px !important;
     text-align: center !important;
   }
-  body .app.app > .app-body > .html-sidebar.mobile-open > .sidebar-menu {
+  body .app.app > .app-body > .html-sidebar.html-sidebar.mobile-open > .sidebar-menu {
     order: 3 !important;
-    margin-top: 38px !important;
-    padding-top: 28px !important;
+    margin-top: 14px !important;
+    padding-top: 10px !important;
     border-top: 1px solid rgba(231, 242, 237, .35) !important;
     gap: 6px !important;
   }
-  body .app.app > .app-body > .html-sidebar.mobile-open .sidebar-menu button {
-    min-height: 64px !important;
-    padding: 0 24px !important;
+  body .app.app > .app-body > .html-sidebar.html-sidebar.mobile-open .sidebar-menu button {
+    min-height: 32px !important;
+    padding: 0 10px !important;
     border-radius: 44px 0 0 44px !important;
     color: #e7f2ed !important;
-    font-size: 22px !important;
+    font-size: 12px !important;
   }
-  body .app.app > .app-body > .html-sidebar.mobile-open .sidebar-menu button.active {
+  body .app.app > .app-body > .html-sidebar.html-sidebar.mobile-open .sidebar-menu button.active {
     background: #e7f2ed !important;
     color: #173b34 !important;
   }
-  body .app.app > .app-body > .html-sidebar.mobile-open > .sidebar-footer {
+  body .app.app > .app-body > .html-sidebar.html-sidebar.mobile-open > .sidebar-footer {
     order: 4 !important;
     margin-top: auto !important;
-    padding-top: 46px !important;
+    padding-top: 20px !important;
     color: #e7f2ed !important;
     text-align: center !important;
   }
@@ -894,7 +912,7 @@ body .app.app > header.html-header.html-header .device-popover .popover-close {
    * control row.  Pinning it to the viewport keeps the 260px card inside the
    * mobile canvas even when the Edge AI trigger sits in the middle of the
    * header's flex sequence. */
-  body .app.app > header.html-header.html-header .device-popover {
+  body .app.app > header.html-header:is(.html-header) .device-popover {
     position: fixed !important;
     top: 58px !important;
     right: auto !important;
