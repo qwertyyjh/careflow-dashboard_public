@@ -735,13 +735,17 @@ body .app.app > header.html-header.html-header .device-popover .popover-close {
     right: 0 !important;
     z-index: 90 !important;
     height: 100px !important;
+    grid-template-columns: minmax(0, 1fr) 86px !important;
     box-sizing: border-box !important;
   }
 
   body .app.app > header.html-header:is(.html-header) > .html-actions {
     display: grid !important;
     grid-template-columns: 38px 38px !important;
-    width: auto !important;
+    width: 86px !important;
+    min-width: 86px !important;
+    max-width: 86px !important;
+    justify-self: end !important;
     gap: 10px !important;
     margin-left: auto !important;
   }
@@ -828,8 +832,11 @@ body .app.app > header.html-header.html-header .device-popover .popover-close {
     color: #eef7f2 !important;
     font-size: 22px !important;
   }
-  body .app.app > .app-body > .html-sidebar.html-sidebar.mobile-open .sidebar-account-button {
+  body .app.app > .app-body > .html-sidebar.html-sidebar.mobile-open .sidebar-account-button.sidebar-account-button.sidebar-account-button {
     position: static !important;
+    transform: none !important;
+    max-width: 100% !important;
+    align-self: stretch !important;
     grid-area: auto !important;
     margin: 0 !important;
     min-width: 0 !important;
