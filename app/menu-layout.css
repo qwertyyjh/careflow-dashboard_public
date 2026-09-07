@@ -959,9 +959,10 @@ body .app.app > header.html-header.html-header .device-popover .popover-close {
 /* Desktop shares the same workspace buttons and view handlers as mobile. */
 @media (min-width: 1101px) {
   body .app.app.app {
-    --menu-desktop-header-height: 104px;
-    --careflow-desktop-header-height: 104px;
-    padding-top: 104px !important;
+    --menu-desktop-header-height: 67px;
+    --menu-desktop-width: 200px;
+    --careflow-desktop-header-height: 67px;
+    padding-top: 107px !important;
   }
   body .app.app > header.html-header:is(.html-header) {
     position: fixed !important;
@@ -969,29 +970,34 @@ body .app.app > header.html-header.html-header .device-popover .popover-close {
     z-index: 120 !important;
     display: grid !important;
     grid-template-columns: 282px minmax(0, 1fr) !important;
-    grid-template-rows: 48px 40px !important;
-    grid-template-areas: "brand search" "workspace workspace" !important;
-    gap: 8px 18px !important;
-    height: 104px !important;
-    min-height: 104px !important;
+    grid-template-rows: 51px !important;
+    grid-template-areas: "brand search" !important;
+    gap: 0 18px !important;
+    height: 67px !important;
+    min-height: 67px !important;
     width: 100% !important;
     margin: 0 !important;
-    padding: 8px 28px 0 !important;
+    padding: 8px 28px !important;
     background: var(--panel) !important;
   }
   body .app.app > header.html-header:is(.html-header) > .mobile-brand-row { grid-area: brand !important; }
   body .app.app > header.html-header:is(.html-header) > .html-actions { grid-area: search !important; }
   body .app.app > header.html-header:is(.html-header) > .html-nav { display: none !important; }
   body .app.app > header.html-header:is(.html-header) > .mobile-reference-nav {
-    grid-area: workspace !important;
+    position: fixed !important;
+    top: 67px !important;
+    left: 0 !important;
+    right: 0 !important;
+    background: var(--panel) !important;
+    border-bottom: 1px solid var(--line) !important;
     display: flex !important;
     align-items: stretch !important;
     gap: 8px !important;
-    width: max-content !important;
+    width: auto !important;
     max-width: 100% !important;
     height: 40px !important;
     margin: 0 !important;
-    padding: 0 !important;
+    padding: 0 28px !important;
     overflow-x: auto;
   }
   body .app.app > header.html-header:is(.html-header) > .mobile-reference-nav button {
@@ -1017,8 +1023,12 @@ body .app.app > header.html-header.html-header .device-popover .popover-close {
   }
   body .app.app.app > .app-body { margin-top: 0 !important; }
   body .app.app.app > .app-body > .html-sidebar.mobile-open {
-    top: 104px !important;
-    height: calc(100dvh - 104px) !important;
+    top: 67px !important;
+    height: calc(100dvh - 67px) !important;
     min-height: 0 !important;
   }
+  body .app.app.menu-open > header.html-header:is(.html-header) > .mobile-reference-nav {
+    left: var(--menu-desktop-width) !important;
+  }
+
 }
