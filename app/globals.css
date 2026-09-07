@@ -4807,3 +4807,8 @@ body .app.app.menu-open .html-sidebar.mobile-open .sidebar-control-actions .auth
 @media (max-width:760px) {
   .info-desk-contact > strong { font-size:12px; }
 }
+
+/* Virtual scene gestures do not move real cameras or change pixel coordinates. */
+.camera-stage.view-draggable,.bed-canvas.view-draggable { touch-action:none; cursor:grab; user-select:none; }
+.camera-stage.view-draggable:active,.bed-canvas.view-draggable:active { cursor:grabbing; }
+.view-drag-hint { margin:10px 0; color:var(--muted); font-size:12px; line-height:1.6; }

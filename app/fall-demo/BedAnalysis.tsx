@@ -6,6 +6,7 @@ import ClipList from './ClipList';
 import {LocalClipBuffer} from './clips';
 import {fallRequest} from './api';
 import {estimateFullFrame} from './inference';
+import {useViewGesture} from './useViewGesture';
 import type {PoseDetector,Keypoint} from '@tensorflow-models/pose-detection';
 
 type Point={x:number;y:number};
@@ -23,7 +24,7 @@ export function FallEventList({refreshKey=0}:{refreshKey?:number}) {
   return <section className="panel bed-events" aria-label="PC 분석 알림 기록"><div className="panel-head"><h3>PC 분석 알림 기록</h3><button type="button" disabled={busy} onClick={()=>void load()}>새로고침</button></div><p>Google Cloud에 저장된 낙상 의심 알림입니다. 다른 기기의 새 알림은 새로고침으로 확인합니다.</p>{error&&<p role="status">{error}</p>}{!error&&!events.length&&<p>저장된 알림이 없습니다.</p>}<ul>{events.map(e=><li key={e.event_id}><strong>낙상 의심 · 확인 필요</strong><span>{e.source_id.startsWith("virtual:")?"가상 AI 시연 · ":""}{new Date(e.detected_at).toLocaleString('ko-KR')}</span><button type="button" disabled={busy||!!e.acknowledged_at} onClick={()=>void ack(e.event_id)}>{e.acknowledged_at?'확인 완료':'확인'}</button></li>)}</ul></section>;
 }
 
-export default function BedAnalysis({videoRef,sourceKey,visible=true,onAlert,simulation=false,simulationView="ceiling",children}:{videoRef:RefObject<HTMLVideoElement|null>;sourceKey:string;visible?:boolean;onAlert?:()=>void;simulation?:boolean;simulationView?:"ceiling"|"side"|"side-reverse";children?:ReactNode}) {
+export default function BedAnalysis({videoRef,sourceKey,visible=true,onAlert,simulation=false,simulationView="ceiling",onViewDrag,children}:{videoRef:RefObject<HTMLVideoElement|null>;sourceKey:string;visible?:boolean;onAlert?:()=>void;simulation?:boolean;simulationView?:"ceiling"|"side"|"side-reverse";onViewDrag?:(dx:number,dy:number)=>void;children?:ReactNode}) {
   const canvas=useRef<HTMLCanvasElement>(null), detector=useRef<PoseDetector|null>(null);
   const inferenceCanvas=useRef<HTMLCanvasElement|null>(null);
   const running=useRef(false),generation=useRef(0),temporal=useRef(initialState()),pointsRef=useRef<Point[]>([]);
@@ -35,6 +36,7 @@ export default function BedAnalysis({videoRef,sourceKey,visible=true,onAlert,sim
   const [pending,setPending]=useState<Pending[]>([]),[refreshKey,setRefreshKey]=useState(0),[sending,setSending]=useState(false);
   const [regionSaved,setRegionSaved]=useState(false);
   const sourceId=useRef('');
+  const regionGesture=useViewGesture({enabled:visible&&ready,onDrag:simulation?onViewDrag:undefined,onTap:(x,y)=>{const c=canvas.current;if(!c)return;const r=c.getBoundingClientRect();addPoint((x-r.left)/r.width,(y-r.top)/r.height);}});
   const clipBuffer=useRef<LocalClipBuffer|null>(null);
   const [clipStatus,setClipStatus]=useState(''),[clipRefresh,setClipRefresh]=useState(0);
   useEffect(()=>{const video=videoRef.current;if(!video)return;const b=new LocalClipBuffer(video);clipBuffer.current=b;return()=>{b.stop();clipBuffer.current=null;};},[sourceKey,videoRef]);
@@ -149,7 +151,8 @@ export default function BedAnalysis({videoRef,sourceKey,visible=true,onAlert,sim
   }
   return <section className="bed-analysis" aria-label="침대 영역 설정 및 PC 분석">
     <h3>침대 영역 설정</h3><p>침대와 그 위 환자가 차지하는 구역을 네 점으로 둘러 지정하세요. 앉았을 때 상체가 올라오는 공간도 포함하세요. 영상과 자세 분석은 이 PC에서만 처리합니다.</p>
-    <canvas ref={canvas} width={640} height={360} style={{visibility:visible?'visible':'hidden'}} className={editing?'bed-canvas editing':'bed-canvas'} aria-label="침대 영역 미리보기" onClick={e=>{const r=e.currentTarget.getBoundingClientRect();addPoint((e.clientX-r.left)/r.width,(e.clientY-r.top)/r.height);}}/>
+    <canvas ref={canvas} width={640} height={360} style={{visibility:visible?'visible':'hidden'}} className={`bed-canvas${editing?' editing':''}${simulation&&onViewDrag?' view-draggable':''}`} aria-label="침대 영역 미리보기" {...regionGesture}/>
+    {simulation&&onViewDrag&&<p className="view-drag-hint">짧게 누르기: 꼭짓점 지정 · 좌우 드래그: 시점 순환 · 위로: 천장 · 아래로: 측면. 시점 변경 시 분석이 중지되므로 영역을 확인하고 다시 시작하세요.</p>}
     {!ready&&<p role="status">카메라 또는 시험 영상을 먼저 연결하세요.</p>}
     <div className="bed-buttons">{simulation&&<button type="button" disabled={!ready||loading} onClick={()=>{stop();const region=simulationView==="ceiling"?[{x:.12,y:.23},{x:.68,y:.23},{x:.68,y:.66},{x:.12,y:.66}]:[{x:.08,y:.28},{x:.92,y:.28},{x:.92,y:.60},{x:.08,y:.60}];setPoints(region);pointsRef.current=region;setEditing(true);setRegionSaved(false);setMessage("가상 장면의 침대 구역 예시입니다. 화면과 비교한 뒤 영역 저장을 누르세요. 직접 지정하려면 영역 다시 지정을 누르세요.");}}>가상 침대 구역 예시</button>}<button type="button" disabled={!ready||loading} onClick={()=>{stop();setEditing(true);setRegionSaved(false);setPoints([]);pointsRef.current=[];}}>영역 다시 지정</button><button type="button" disabled={!ready||active||loading} onClick={restoreRegion}>저장 영역 불러오기</button><button type="button" disabled={points.length!==4||!editing} onClick={saveRegion}>영역 저장</button></div>
     {editing&&<><p>선택한 점: {points.length}/4 · 마우스 또는 터치로 지정하세요.</p><details><summary>키보드로 좌표 입력</summary>{[0,1,2,3].map(i=><div key={i}>점 {i+1}{(['x','y'] as const).map(axis=><label key={axis}>{axis}<input type="number" min="0" max="100" step="1" value={Math.round((points[i]?.[axis]||0)*100)} onChange={e=>{const n=Number(e.target.value);if(!Number.isFinite(n)||n<0||n>100)return;const next=Array.from({length:4},(_,j)=>({...points[j]||{x:0,y:0}}));next[i][axis]=n/100;setPoints(next);pointsRef.current=next;}}/></label>)}</div>)}</details></>}
