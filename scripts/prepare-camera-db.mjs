@@ -2,6 +2,7 @@
 import {readFile,writeFile} from 'node:fs/promises';
 import {execFileSync} from 'node:child_process';
 import {createRequire} from 'node:module';
+import {databaseConfig} from '../careflow-backend/src/db-config.js';
 const {Client}=createRequire(new URL('../careflow-backend/package.json',import.meta.url))('pg');
 const project='project-20214079-3e84-4fbb-b9e';
 const service=JSON.parse(execFileSync('gcloud',['run','services','describe','careflow-backend-test','--region=asia-northeast3',`--project=${project}`,'--format=json'],{encoding:'utf8'}));
@@ -12,7 +13,7 @@ for(const e of service.spec.template.spec.containers[0].env){
  env[e.name]=secret?execFileSync('gcloud',['secrets','versions','access',secret.key,`--secret=${secret.name}`,`--project=${project}`],{encoding:'utf8'}):e.value;
 }
 if(env.DB_NAME!=='careflow')throw new Error('Only careflow is authorized');
-const client=new Client({host:env.DB_HOST,port:Number(env.DB_PORT),database:env.DB_NAME,user:env.DB_USER,password:env.DB_PASSWORD,ssl:env.DB_SSL==='true'?{rejectUnauthorized:false}:undefined,connectionTimeoutMillis:10000});
+const client=new Client({...databaseConfig(env),connectionTimeoutMillis:10000});
 await client.connect();
 try{
  const before=await client.query("SELECT table_name,column_name,data_type,is_nullable FROM information_schema.columns WHERE table_schema='public' ORDER BY table_name,ordinal_position");

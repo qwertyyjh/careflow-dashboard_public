@@ -2437,7 +2437,6 @@ function FallAlertWorkspace({
   const [facing, setFacing] = useState<"user" | "environment">("environment");
   const [inputVersion, setInputVersion] = useState(0);
   const localFileUrl = useRef<string | null>(null);
-  const localHls = useRef<import("hls.js").default | null>(null);
   const [detectedAlert,setDetectedAlert]=useState(false);
   const [cameraState, setCameraState] = useState("연결 대기");
   const [cameraVisible, setCameraVisible] = useState(true);
@@ -2445,10 +2444,7 @@ function FallAlertWorkspace({
   const [virtualScenes,setVirtualScenes]=useState<number[]>([]);
   const changeViewByDrag=(dx:number,dy:number)=>{const next=viewAfterDrag(virtualView,dx,dy);if(next!==virtualView){setVirtualView(next);setDetectedAlert(false);}};
   const cameraGesture=useViewGesture({enabled:source==="SAMPLE 영상"&&roomCount===1&&cameraVisible,onDrag:changeViewByDrag});
-  const [connectionPanel, setConnectionPanel] = useState<"Aqara 카메라" | "Jetson Nano" | null>(null);
-  const [aqaraConfig, setAqaraConfig] = useState({ rtspUrl: "", username: "", password: "" });
-  const [connectionMessage, setConnectionMessage] = useState("");
-  const sources = ["SAMPLE 영상", "웹캠", "스마트폰 카메라", "Aqara 카메라", "Jetson Nano"];
+  const sources = ["SAMPLE 영상", "웹캠", "스마트폰 카메라", "Jetson Nano"];
 
   const stopBrowserCamera = () => {
     const stream = videoRef.current?.srcObject as MediaStream | null;
@@ -2479,63 +2475,18 @@ function FallAlertWorkspace({
   useEffect(() => () => {
     const stream = videoRef.current?.srcObject as MediaStream | null;
     stream?.getTracks().forEach((track) => track.stop());
-    localHls.current?.destroy();
     if(localFileUrl.current)URL.revokeObjectURL(localFileUrl.current);
   }, []);
 
   const selectSource = (next: string) => {
     setInputVersion(n=>n+1);
     if(videoRef.current){videoRef.current.pause();videoRef.current.removeAttribute("src");videoRef.current.load();}
-    localHls.current?.destroy();localHls.current=null;
     setSource(next);
     setDetectedAlert(false);
-    setConnectionPanel(null);
-    setConnectionMessage("");
     if (next === "웹캠") void startBrowserCamera(next);
     else {
       stopBrowserCamera();
       setCameraState(next === "SAMPLE 영상" ? "SAMPLE 영상 준비됨" : "연결 대기");
-      if (next === "Aqara 카메라" || next === "Jetson Nano") setConnectionPanel(next);
-    }
-  };
-
-  const testAqaraConnection = async () => {
-    if (!/^rtsp:\/\//i.test(aqaraConfig.rtspUrl.trim())) {
-      setConnectionMessage("RTSP 주소는 rtsp:// 형식으로 입력해 주세요.");
-      return;
-    }
-    if (!aqaraConfig.username.trim() || !aqaraConfig.password) {
-      setConnectionMessage("Aqara 사용자명과 비밀번호를 입력해 주세요.");
-      return;
-    }
-    setCameraState("Aqara 중계 서버 연결 중");
-    setConnectionMessage("");
-    try {
-      const token = await identityAuth?.currentUser?.getIdToken();
-      if (!token) throw new Error("로그인 세션이 없습니다.");
-      const response = await fetch("https://localhost:8443/session", {
-        method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-        body: JSON.stringify(aqaraConfig), signal: AbortSignal.timeout(18000),
-      });
-      const data = await response.json();
-      if (!response.ok || !/^\/media\/[a-f0-9-]{36}\/index\.m3u8$/.test(data.path || "")) throw new Error(data.error || "PC 로컬 중계 연결 실패");
-      const { default: Hls } = await import("hls.js");
-      if (!Hls.isSupported()) throw new Error("이 브라우저에서 인증 영상 재생을 지원하지 않습니다. 최신 Chrome 또는 Edge를 사용하세요.");
-      localHls.current?.destroy();
-      const hls = new Hls({ xhrSetup: (xhr) => xhr.setRequestHeader("Authorization", `Bearer ${token}`) });
-      localHls.current = hls;
-      if (videoRef.current) {
-        stopBrowserCamera();videoRef.current.removeAttribute("src");
-        hls.loadSource(`https://localhost:8443${data.path}`);hls.attachMedia(videoRef.current);
-        await new Promise<void>((resolve,reject)=>{const timer=setTimeout(()=>reject(new Error("영상 재생 시간 초과")),15000);hls.on(Hls.Events.MANIFEST_PARSED,()=>{void videoRef.current?.play().then(()=>{clearTimeout(timer);resolve();}).catch(reject);});hls.on(Hls.Events.ERROR,(_event,error)=>{if(error.fatal){clearTimeout(timer);reject(new Error("G100 영상 재생 실패"));}});});
-      }
-      setAqaraConfig(config=>({...config,password:""}));
-      setInputVersion(n=>n+1);
-      setCameraState("Aqara 연결됨");
-      setConnectionMessage("Aqara 실시간 영상이 연결되었습니다.");
-    } catch (error) {
-      setCameraState("Aqara 연결 실패");
-      setConnectionMessage(error instanceof Error ? error.message : "Aqara 연결에 실패했습니다.");
     }
   };
 
@@ -2552,7 +2503,7 @@ function FallAlertWorkspace({
           <div className="panel-head"><div><span className="section-kicker">LIVE CAMERA</span><h2>카메라 화면</h2></div><span className="camera-status"><i /> {cameraState}</span></div>
           <div className={`camera-stage${cameraVisible ? "" : " camera-stage-hidden"}${source === "SAMPLE 영상" && cameraVisible ? " view-draggable" : ""}`} {...cameraGesture}>
             <video ref={videoRef} muted playsInline aria-label="브라우저 카메라 화면" />
-            {source !== "웹캠" && source !== "SAMPLE 영상" && source !== "시험 MP4" && source !== "스마트폰 수신" && cameraState !== "Aqara 연결됨" && cameraState !== "Jetson 영상 연결됨" && <div className="camera-placeholder"><span>▣</span><strong>{source}</strong><small>장치 연결 후 영상이 표시됩니다</small></div>}
+            {source !== "웹캠" && source !== "SAMPLE 영상" && source !== "시험 MP4" && source !== "스마트폰 수신" && cameraState !== "Jetson 영상 연결됨" && <div className="camera-placeholder"><span>▣</span><strong>{source}</strong><small>장치 연결 후 영상이 표시됩니다</small></div>}
             {!cameraVisible && <div className="camera-hidden-overlay"><strong>카메라 화면 꺼짐</strong><small>영상 연결과 낙상 감지 처리는 유지됩니다.</small></div>}
             <span className="camera-label">{source}</span>
           </div>
@@ -2561,17 +2512,12 @@ function FallAlertWorkspace({
           <div className="camera-source-list" role="group" aria-label="카메라 선택">
             {sources.map((item) => <button key={item} className={source === item ? "active" : ""} onClick={() => selectSource(item)}>{item}</button>)}
           </div>
-          <div className="bed-buttons"><label>이 기기 카메라<select value={facing} onChange={e=>{stopBrowserCamera();setFacing(e.target.value as "user"|"environment");setInputVersion(n=>n+1);setCameraState("카메라 선택 후 연결 버튼을 눌러 주세요");}}><option value="environment">후면</option><option value="user">전면</option></select></label><label>시험 영상 열기<input type="file" accept="video/*" onChange={async e=>{const file=e.target.files?.[0];if(!file||!videoRef.current)return;localHls.current?.destroy();localHls.current=null;stopBrowserCamera();if(localFileUrl.current)URL.revokeObjectURL(localFileUrl.current);localFileUrl.current=URL.createObjectURL(file);videoRef.current.src=localFileUrl.current;videoRef.current.loop=false;setSource("시험 MP4");setInputVersion(n=>n+1);try{await videoRef.current.play();setCameraState("미리 촬영한 영상 분석 입력");}catch{setCameraState("영상 재생 실패");}}}/></label></div>
-          <details className="phone-connection-details" open={source === "스마트폰 카메라" || source === "스마트폰 수신"}><summary>스마트폰 카메라 연결 안내</summary><PhoneCamera videoRef={videoRef} source={source} visible={cameraVisible} onBeforeConnect={()=>{localHls.current?.destroy();localHls.current=null;stopBrowserCamera();}} onConnected={()=>{setSource("스마트폰 수신");setCameraState("같은 계정 스마트폰 연결됨");setInputVersion(n=>n+1);}} /></details>
+          <div className="bed-buttons"><label>이 기기 카메라<select value={facing} onChange={e=>{stopBrowserCamera();setFacing(e.target.value as "user"|"environment");setInputVersion(n=>n+1);setCameraState("카메라 선택 후 연결 버튼을 눌러 주세요");}}><option value="environment">후면</option><option value="user">전면</option></select></label><label>시험 영상 열기<input type="file" accept="video/*" onChange={async e=>{const file=e.target.files?.[0];if(!file||!videoRef.current)return;stopBrowserCamera();if(localFileUrl.current)URL.revokeObjectURL(localFileUrl.current);localFileUrl.current=URL.createObjectURL(file);videoRef.current.src=localFileUrl.current;videoRef.current.loop=false;setSource("시험 MP4");setInputVersion(n=>n+1);try{await videoRef.current.play();setCameraState("미리 촬영한 영상 분석 입력");}catch{setCameraState("영상 재생 실패");}}}/></label></div>
+          <details className="phone-connection-details" open={source === "스마트폰 카메라" || source === "스마트폰 수신"}><summary>스마트폰 카메라 연결 안내</summary><PhoneCamera videoRef={videoRef} source={source} visible={cameraVisible} onBeforeConnect={()=>{stopBrowserCamera();}} onConnected={()=>{setSource("스마트폰 수신");setCameraState("같은 계정 스마트폰 연결됨");setInputVersion(n=>n+1);}} /></details>
           {source === "SAMPLE 영상" && roomCount===1 && <div className="bed-buttons" role="group" aria-label="가상 카메라 시점"><button type="button" aria-pressed={virtualView==="ceiling"} onClick={()=>{setVirtualView("ceiling");setDetectedAlert(false);}}>천장 시점 · 기본</button><button type="button" aria-pressed={virtualView==="side"} onClick={()=>{setVirtualView("side");setDetectedAlert(false);}}>측면 시점 · 정방향</button><button type="button" aria-pressed={virtualView==="side-reverse"} onClick={()=>{setVirtualView("side-reverse");setDetectedAlert(false);}}>측면 시점 · 반대 방향</button><span>시점별로 구역을 따로 저장합니다. 반대 방향은 좌우 반전입니다.</span></div>}
-          {(source==='Jetson Nano'||jetsonCapture)&&<JetsonLink key={`${jetsonCapture}:${source}`} videoRef={videoRef} capture={jetsonCapture} roomId={roomId} count={roomCount} onBeforeReceive={()=>{localHls.current?.destroy();localHls.current=null;stopBrowserCamera();videoRef.current?.removeAttribute('src');}} onConnected={()=>{setCameraState('Jetson 영상 연결됨');setInputVersion(n=>n+1);}}/>}
+          {(source==='Jetson Nano'||jetsonCapture)&&<JetsonLink key={`${jetsonCapture}:${source}`} videoRef={videoRef} capture={jetsonCapture} roomId={roomId} count={roomCount} onBeforeReceive={()=>{stopBrowserCamera();videoRef.current?.removeAttribute('src');}} onConnected={()=>{setCameraState('Jetson 영상 연결됨');setInputVersion(n=>n+1);}}/>}
           {source!=='Jetson Nano'&&<RoomAnalysis virtualScenes={virtualScenes} key={`${roomId}:${roomCount}`} visible={cameraVisible} videoRef={videoRef} sourceKey={`${source}:${facing}:${inputVersion}:${virtualView}`} roomId={roomId} count={roomCount} jetson={jetsonCapture} simulation={source==='SAMPLE 영상'} view={virtualView} onAlert={()=>setDetectedAlert(true)}>{source==='SAMPLE 영상'&&<VirtualCamera onScenes={setVirtualScenes} key={`${virtualView}:${roomCount}`} view={virtualView} count={roomCount} videoRef={videoRef} onReady={()=>setCameraState('가상 영상 연결됨')}/>}</RoomAnalysis>}
-          {connectionPanel && <section className="camera-connection-panel" aria-label={`${connectionPanel} 연결 설정`}>
-            <div className="panel-head"><div><span className="section-kicker">DEVICE CONNECTION</span><h3>{connectionPanel} 연결</h3></div><button className="text-button" type="button" onClick={() => setConnectionPanel(null)}>닫기</button></div>
-            {connectionPanel === "Aqara 카메라" ? <div className="connection-form"><label>RTSP 주소<input value={aqaraConfig.rtspUrl} onChange={(event) => setAqaraConfig({ ...aqaraConfig, rtspUrl: event.target.value })} placeholder="rtsp://카메라주소/stream" autoComplete="off" /></label><label>사용자명<input value={aqaraConfig.username} onChange={(event) => setAqaraConfig({ ...aqaraConfig, username: event.target.value })} autoComplete="off" /></label><label>비밀번호<input type="password" value={aqaraConfig.password} onChange={(event) => setAqaraConfig({ ...aqaraConfig, password: event.target.value })} autoComplete="new-password" /></label><p className="camera-note">Aqara Home의 RTSP Preview URL·Username·Password를 입력하세요. 먼저 이 PC의 보안 중계를 준비해야 합니다. 비밀번호는 이 PC로만 보내며 Google Cloud에 보내지 않습니다.</p><button className="primary-button" type="button" onClick={testAqaraConnection}>연결 테스트</button></div> : <p>위의 Jetson 수신 URL 입력칸을 사용하세요. SSH 개인키나 비밀번호는 입력하지 않습니다.</p>}
-            {connectionMessage && <p className={connectionMessage.includes("입력") || connectionMessage.includes("형식") ? "form-error" : "form-success"}>{connectionMessage}</p>}
-          </section>}
-          <p className="camera-note">스마트폰은 촬영용 URL로 직접 연결하고, Aqara는 PC 로컬 중계를 사용합니다. 장치가 없으면 SAMPLE 영상을 선택하세요.</p>
+          <p className="camera-note">스마트폰은 촬영용 URL로, Jetson Nano는 8자리 코드로 연결하세요. 장치가 없으면 SAMPLE 영상을 선택하세요.</p>
         </section>
         <div className="fall-side-stack">
           <section className="panel"><div className="panel-head"><div><span className="section-kicker">PATIENT / DEVICE</span><h2>SAMPLE 환자·장치 상태</h2></div></div><div className="device-status-list"><div><b>101호</b><span className="state good">정상</span><small>카메라 01 · 온라인</small></div><div><b>102호</b><span className="state danger">낙상 의심</span><small>카메라 02 · 확인 필요</small></div><div><b>103호</b><span className="state">오프라인</span><small>카메라 03 · 연결 대기</small></div></div></section>

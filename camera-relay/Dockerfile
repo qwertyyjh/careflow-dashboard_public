@@ -3,7 +3,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg ca-certi
 WORKDIR /app
 COPY package.json ./
 RUN npm install --omit=dev
-COPY server.mjs .env.example ./
+COPY server.mjs session-relay.mjs .env.example ./
 ENV NODE_ENV=production
 EXPOSE 8090
 CMD ["npm", "start"]

@@ -999,6 +999,9 @@ body .app.app > header.html-header.html-header .device-popover .popover-close {
     margin: 0 !important;
     padding: 0 28px !important;
     overflow-x: auto;
+    /* The open drawer disables pointer events on the legacy header. This
+     * visible workspace row must receive clicks independently of its parent. */
+    pointer-events: auto !important;
   }
   body .app.app > header.html-header:is(.html-header) > .mobile-reference-nav button {
     display: block !important;

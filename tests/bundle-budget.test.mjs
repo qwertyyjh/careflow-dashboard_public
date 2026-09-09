@@ -45,7 +45,8 @@ test("keeps the initial dashboard within 300 KiB and loads camera AI only on dem
   const initial = walk(['app/page.tsx', ...Object.keys(manifest).filter(k => manifest[k].isEntry)]);
   const ai = Object.keys(manifest).filter(k => /tensorflow/.test(k));
   const hls = Object.keys(manifest).filter(k => /hls\.js/.test(k));
-  assert.ok(ai.length >= 2 && hls.length === 1, 'expected separate optional camera libraries');
+  assert.ok(ai.length >= 2, 'expected separate optional camera AI libraries');
+  assert.equal(hls.length, 0, 'removed Aqara player must not ship an HLS chunk');
   for (const key of [...ai, ...hls]) assert.ok(!initial.has(key), `${key} must not load at startup`);
   const size = async keys => (await Promise.all([...keys].map(k => gzipBytes(new URL(manifest[k].file, clientRoot))))).reduce((a,b) => a+b, 0);
   const initialBytes = await size(initial);

@@ -3,6 +3,7 @@ import 'dotenv/config';
 import { execFileSync } from 'node:child_process';
 import { readFile, stat } from 'node:fs/promises';
 import pg from 'pg';
+import {databaseConfig} from '../src/db-config.js';
 
 const { Pool } = pg;
 const PROJECT_ID = process.env.GOOGLE_CLOUD_PROJECT || 'project-20214079-3e84-4fbb-b9e';
@@ -111,23 +112,7 @@ if (usersToImport.length) {
   for (const user of usersToImport) identityByEmail.set(user.email, { localId: user.uid, email: user.email });
 }
 
-const pool = new Pool(
-  process.env.DATABASE_URL
-    ? {
-        connectionString: process.env.DATABASE_URL,
-        ssl: process.env.DB_SSL === 'true' ? { rejectUnauthorized: false } : undefined,
-        max: 1,
-      }
-    : {
-        host: process.env.DB_HOST,
-        port: Number(process.env.DB_PORT),
-        database: process.env.DB_NAME,
-        user: process.env.DB_USER,
-        password: process.env.DB_PASSWORD,
-        ssl: process.env.DB_SSL === 'true' ? { rejectUnauthorized: false } : undefined,
-        max: 1,
-      },
-);
+const pool = new Pool({...databaseConfig(), max:1});
 const client = await pool.connect();
 try {
   await client.query('BEGIN');

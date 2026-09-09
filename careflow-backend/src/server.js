@@ -4,6 +4,9 @@ import pg from 'pg';
 import cors from 'cors';
 import { createCameraPairRouter } from './camera-pair.js';
 import { createFallRouter } from './fall-demo.js';
+import { createJetsonPairRouter } from './jetson-pair.js';
+import { createIdentityGuards } from './identity-guards.js';
+import { databaseConfig } from './db-config.js';
 import { getApps, initializeApp } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
 
@@ -26,13 +29,7 @@ app.use(cors({
 const hasDbConfig = Boolean(process.env.DATABASE_URL || process.env.DB_HOST);
 const pool = hasDbConfig
   ? new Pool({
-      connectionString: process.env.DATABASE_URL,
-      host: process.env.DB_HOST,
-      port: process.env.DB_PORT ? Number(process.env.DB_PORT) : undefined,
-      database: process.env.DB_NAME,
-      user: process.env.DB_USER,
-      password: process.env.DB_PASSWORD,
-      ssl: process.env.DB_SSL === 'true' ? { rejectUnauthorized: false } : undefined,
+      ...databaseConfig(),
       max: 2,
       connectionTimeoutMillis: 5000,
     })
@@ -52,15 +49,12 @@ const isFallbackAdmin = (user) =>
   String(user.email || '').trim().toLowerCase() === ADMIN_EMAIL &&
   String(user.displayName || '').trim().toLowerCase() === ADMIN_USERNAME;
 
-const requireAdminIdentity = async (req, res, next) => {
-  await requireIdentity(req, res, async () => {
-    try {
-      const user = await auth.getUser(req.identity.uid);
+const isApprovedAdmin = async (user) => {
       const email = String(user.email || '').trim().toLowerCase();
       if (isFallbackAdmin(user)) {
-        return next();
+        return true;
       }
-      if (!pool) return res.status(503).json({ ok: false, error: 'Database configuration is missing' });
+      if (!pool || !user.emailVerified || email !== ADMIN_EMAIL) return false;
       const mapping = await pool.query(
         `SELECT username FROM public.auth_usernames
          WHERE username_normalized = $2
@@ -75,9 +69,16 @@ const requireAdminIdentity = async (req, res, next) => {
         username !== ADMIN_USERNAME ||
         mapping.rowCount !== 1
       ) {
-        return res.status(403).json({ ok: false, error: 'Admin access required' });
+        return false;
       }
-      return next();
+      return true;
+};
+
+const requireAdminIdentity = async (req, res, next) => {
+  await requireIdentity(req, res, async () => {
+    try {
+      if (await isApprovedAdmin(req.identityUser)) return next();
+      return res.status(403).json({ ok: false, error: 'Admin access required' });
     } catch {
       return res.status(403).json({ ok: false, error: 'Admin access required' });
     }
@@ -96,19 +97,10 @@ const isUsernameLookupAllowed = (ip) => {
   return true;
 };
 
-const requireIdentity = async (req, res, next) => {
-  const header = req.get('authorization') || '';
-  const token = header.startsWith('Bearer ') ? header.slice(7) : '';
-  if (!token) return res.status(401).json({ ok: false, error: 'Authentication required' });
-  try {
-    req.identity = await auth.verifyIdToken(token);
-    return next();
-  } catch {
-    return res.status(401).json({ ok: false, error: 'Invalid authentication token' });
-  }
-};
+const {requireIdentity, requireBusinessIdentity} = createIdentityGuards({auth, pool, isFallbackAdmin, isApprovedAdmin});
 
 app.use('/api/camera-pair', createCameraPairRouter({ pool, requireIdentity, auth }));
+app.use('/api/jetson-pair', createJetsonPairRouter({ pool, auth }));
 app.use('/api/fall-demo', createFallRouter({ pool, requireIdentity, auth }));
 
 app.get('/health', (_req, res) => {
@@ -138,7 +130,7 @@ app.get('/health/db', async (_req, res) => {
 
 // The relay owns the RTSP credentials. The browser receives only a short-lived
 // playback URL after Firebase authentication has been verified.
-app.post('/api/cameras/aqara/session', requireIdentity, async (req, res) => {
+app.post('/api/cameras/aqara/session', requireBusinessIdentity, async (req, res) => {
   const rtspUrl = String(req.body?.rtspUrl || '').trim();
   const username = String(req.body?.username || '').trim();
   const password = String(req.body?.password || '');
@@ -257,7 +249,7 @@ app.post('/api/auth/claim-username', requireIdentity, async (req, res) => {
 
 // PostgreSQL careflow is the application profile source of truth. Firebase is
 // used only to prove identity and to manage the password credential.
-app.get('/api/account/profile', requireIdentity, async (req, res) => {
+app.get('/api/account/profile', requireBusinessIdentity, async (req, res) => {
   if (!pool) return res.status(503).json({ ok: false, error: 'Database configuration is missing' });
   try {
     let result = await pool.query(
@@ -298,7 +290,7 @@ app.get('/api/account/profile', requireIdentity, async (req, res) => {
   }
 });
 
-app.patch('/api/account/profile', requireIdentity, async (req, res) => {
+app.patch('/api/account/profile', requireBusinessIdentity, async (req, res) => {
   if (!pool) return res.status(503).json({ ok: false, error: 'Database configuration is missing' });
   const displayName = String(req.body?.displayName || '').trim();
   const username = String(req.body?.username || '').trim();
@@ -350,7 +342,7 @@ app.patch('/api/account/profile', requireIdentity, async (req, res) => {
   }
 });
 
-app.get('/api/dashboard', requireIdentity, async (_req, res) => {
+app.get('/api/dashboard', requireBusinessIdentity, async (_req, res) => {
   if (!pool) return res.status(503).json({ ok: false, error: 'Database configuration is missing' });
   try {
     const [patients, staff, devices, fallEvents, alarms] = await Promise.all([
@@ -366,7 +358,7 @@ app.get('/api/dashboard', requireIdentity, async (_req, res) => {
   }
 });
 
-app.post('/api/alarms/:id/acknowledge', requireIdentity, async (req, res) => {
+app.post('/api/alarms/:id/acknowledge', requireBusinessIdentity, async (req, res) => {
   if (!pool) return res.status(503).json({ ok: false, error: 'Database configuration is missing' });
   try {
     const result = await pool.query(
