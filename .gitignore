@@ -38,3 +38,18 @@ yarn-error.log*
 /.wrangler/
 /outputs/
 /work/
+
+# Offline review and private development files
+node_modules/
+.env
+.env.*
+*.key
+*.p12
+*.log
+.openai/
+.wrangler/
+careflow-backend/
+camera-relay/
+db/
+*.sql
+*.zip

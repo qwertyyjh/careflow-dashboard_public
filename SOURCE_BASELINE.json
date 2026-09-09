@@ -1,0 +1,9 @@
+{
+  "site": "CareFlow Dashboard 2",
+  "saved_version": 193,
+  "source_commit": "dc0871a9e9eb3169e1b26759e0f31cbe5c6a3dc5",
+  "date": "2026-09-09",
+  "mode": "offline-review",
+  "production_connections": false,
+  "note": "Original UI source reused. Authentication, API, device pairing and remote AI inference are replaced or disabled. No original Git history included."
+}

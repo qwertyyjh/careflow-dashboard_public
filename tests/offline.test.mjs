@@ -1,0 +1,24 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {build} from 'esbuild';
+import {fileURLToPath} from 'node:url';
+const mem=new Map();
+globalThis.localStorage={getItem:k=>mem.get(k)||null,setItem:(k,v)=>mem.set(k,v),removeItem:k=>mem.delete(k)};
+globalThis.fetch=()=>{throw new Error('Network must never be used');};
+const r=await build({entryPoints:[fileURLToPath(new URL('../app/offline-data.ts',import.meta.url))],write:false,bundle:true,format:'esm',platform:'node'});
+const url='data:text/javascript;base64,'+Buffer.from(r.outputFiles[0].text).toString('base64');
+const {localData:db,localRequest,blockedCamera}=await import(url);
+test('patient CRUD, filtering, ordering and browser persistence',async()=>{
+ const initial=await db.from('patients').select().is('deleted_at',null);assert.equal(initial.data.length,3);
+ const add=await db.from('patients').insert({patient_code:'SAMPLE-TEST',display_name:'SAMPLE 검증',data_origin:'SAMPLE',display_order:4}).select().single();assert.equal(add.error,null);
+ await db.from('patients').update({room:'SAMPLE 202'}).eq('id',add.data.id);
+ assert.equal((await db.from('patients').select().eq('id',add.data.id).single()).data.room,'SAMPLE 202');
+ await db.from('patients').update({deleted_at:new Date().toISOString()}).eq('id',add.data.id);
+ assert.equal((await db.from('patients').select().is('deleted_at',null)).data.length,3);
+ const again=await import(url+'#reload');assert.equal((await again.localData.from('patients').select().eq('id',add.data.id).single()).data.room,'SAMPLE 202');
+});
+test('alarm acknowledgement stays local',async()=>{await db.from('alarm_events').update({acknowledged_at:'2026-09-09T03:00:00Z'}).eq('id','sample-fall-102');assert.equal((await db.from('alarm_events').select().is('acknowledged_at',null)).data.length,0);});
+test('upsert preserves one row and unknown tables fail closed',async()=>{await db.from('sample_handoff_drafts').upsert({patient_id:'sample-patient-101',shift_name:'SAMPLE Day',content:'first'},{onConflict:'patient_id,shift_name'});await db.from('sample_handoff_drafts').upsert({patient_id:'sample-patient-101',shift_name:'SAMPLE Day',content:'second'},{onConflict:'patient_id,shift_name'});const r=await db.from('sample_handoff_drafts').select();assert.equal(r.data.length,1);assert.equal(r.data[0].content,'second');assert.ok((await db.from('production').select()).error);});
+test('external requests, unknown APIs and camera access are refused',async()=>{await assert.rejects(()=>localRequest('https://example.invalid'));assert.equal((await localRequest('/api/unimplemented')).status,403);await assert.rejects(()=>blockedCamera());});
+test('generated workbook blob is stored locally and reloadable',async()=>{const storage=db.storage.from('sample-exports');assert.equal((await storage.upload('test.xlsx',new Blob(['local sample']))).error,null);assert.equal(await (await storage.download('test.xlsx')).data.text(),'local sample');await storage.remove(['test.xlsx']);assert.ok((await storage.download('test.xlsx')).error);});
+test('storage failure is reported instead of claiming saved',async()=>{const original=localStorage.setItem;localStorage.setItem=()=>{throw Error('quota');};const r=await db.from('patients').insert({id:'quota-test'});assert.ok(r.error);localStorage.setItem=original;assert.equal((await db.from('patients').select().eq('id','quota-test')).data.length,0);});

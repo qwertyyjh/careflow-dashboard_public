@@ -1,32 +1,15 @@
-# CareFlow Dashboard 2 — GitHub 협업용 독립 목업
+# CareFlow 공동개발 검토본 · 2026-09-09
 
-이 저장소는 [CareFlow Dashboard 2 원본 Sites](https://careflow-dashboard2.abraham0925.chatgpt.site)의 화면과 상호작용을 팀 협업용으로 복제한 **SAMPLE/MOCKUP 개발본**입니다. 현재 복제본에는 최신 사이드바·환자 카드 개선을 반영했습니다. 현재 정확한 기준은 [v110.2 · Build 002](VERSION.md)이며, 변경 이력은 [CareFlow_Dashboard2_버전별_수정_개선_이력.md](CareFlow_Dashboard2_버전별_수정_개선_이력.md)와 [릴리스 이력](releases/)에서 확인할 수 있습니다.
+이 작업 브랜치는 Sites 저장 소스 버전 193을 바탕으로 만든 DB·서버 미연결 검토본입니다. 가상 데이터만 브라우저에 저장합니다. 실제 로그인, 운영 API, 카메라 연결, AI 판정은 실행하지 않습니다.
 
-## DB·인증 분리 원칙
+- 화면: 저장소 루트의 `index.html`
+- 수정 가능한 소스: `app/`, `public/`, `scripts/`
+- 실행 및 Pull/Push 안내: [README.txt](README.txt)
+- 검증 기록: [검토기록.txt](검토기록.txt)
+- 원본 전달 ZIP: [archives/CareFlow_공동개발_검토본_20260909.zip](archives/CareFlow_공동개발_검토본_20260909.zip)
 
-- Supabase, DB, Realtime, 인증 서비스에 연결하지 않습니다.
-- 실제 환자정보와 운영 데이터는 포함하지 않습니다.
-- 샘플 데이터와 브라우저 `localStorage`만 사용합니다.
-- 이 저장소의 변경은 원본 Sites에 자동 반영되지 않습니다.
-- 원본 Sites와 기존 Supabase 연결은 별도 프로젝트에서 보존합니다.
+Node.js 22.13 이상에서 `npm ci --ignore-scripts` 후 `npm start`로 실행하고 http://127.0.0.1:4173 을 엽니다. 변경 후 `npm run build`, `npm test`, `npm run verify`를 실행합니다.
 
-## 실행
+작업 시작과 Push 전에는 최신 원격 변경을 확인하고 반영하세요. 각자 별도의 `codex/` 브랜치에 Push하고, main 반영은 검토 후 PR로 진행합니다. `.githooks`는 각 컴퓨터에서 별도로 설치해야 합니다. 로컬 검사는 GitHub 서버의 브랜치 보호를 대신하지 않습니다.
 
-`index.html`을 브라우저에서 직접 열거나 정적 웹 서버로 제공합니다.
-
-```bash
-python3 -m http.server 8000
-```
-
-그 후 `http://127.0.0.1:8000`을 엽니다.
-
-## 협업 규칙
-
-1. 작업 전에 최신 `main`을 Pull합니다.
-2. 각자 작업 브랜치를 만듭니다.
-3. Push 전 최신 `main`을 다시 반영합니다.
-4. 충돌·비밀키·개인정보가 있으면 Push하지 않습니다.
-5. 테스트와 화면 확인 후 Pull Request를 만듭니다.
-6. `main` 직접 Push와 force push는 금지합니다.
-
-이 프로젝트는 원본 운영 데이터가 없는 개발용 복제본이므로, 새로운 기능은 먼저 이 저장소에서 검토하고 이후 원본 반영 여부를 별도로 결정합니다.
+이 브랜치에 남아 있는 `VERSION.md`, `RELEASE_PROCESS.md`, `releases/`, `scripts/verify-release.mjs`는 이전 HTML 목업의 기록·검사 도구입니다. 현재 검토본 검사는 `npm run verify`입니다. 이전 문서에 main 직접 Push 지시가 있어도 이번 공동작업에는 적용하지 않습니다.

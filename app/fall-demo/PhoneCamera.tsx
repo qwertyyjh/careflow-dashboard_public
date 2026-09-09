@@ -1,0 +1,3 @@
+import {useState} from 'react';
+export default function PhoneCamera(_props:any){const [message,setMessage]=useState('검토본에서는 스마트폰·서버에 연결하지 않습니다.');return <section className="phone-camera" aria-label="스마트폰 카메라 연결"><h3>스마트폰 카메라 · URL 연결</h3><p>운영 연결을 제거한 화면 검토용입니다. 실제 주소·비밀번호를 입력하지 마세요.</p><label>PC 수신 URL 또는 연결 번호<input placeholder="검토용 연결 번호"/></label><button type="button" onClick={()=>setMessage('연결 차단 확인 · 외부 요청을 보내지 않았습니다.')}>이 PC에서 영상 받기</button><button type="button" onClick={()=>setMessage('연결되지 않은 상태입니다.')}>연결 종료</button><p role="status">{message}</p></section>}
+export function SmartphoneCapturePage(){return <PhoneCamera/>}

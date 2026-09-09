@@ -1,0 +1,23 @@
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import {fileURLToPath} from 'node:url';
+import {createHash} from 'node:crypto';
+import {build} from 'esbuild';
+import postcss from 'postcss';
+import tailwind from '@tailwindcss/postcss';
+const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
+process.chdir(root);
+const assets=new Map();
+async function walk(dir){for(const e of await fs.readdir(dir,{withFileTypes:true})){const p=path.join(dir,e.name);if(e.isDirectory())await walk(p);else if(/\.(png|svg)$/.test(p)){const rel='/'+path.relative(path.join(root,'public'),p).split(path.sep).join('/');const mime=p.endsWith('.png')?'image/png':'image/svg+xml';assets.set(rel,`data:${mime};base64,${(await fs.readFile(p)).toString('base64')}`);}}}
+await walk(path.join(root,'public'));
+const result=await build({entryPoints:['app/main.tsx'],bundle:true,write:false,format:'iife',platform:'browser',target:'es2022',jsx:'automatic',minify:true,metafile:true,define:{'process.env.NODE_ENV':'"production"'},plugins:[{name:'inline-local-images',setup(b){b.onLoad({filter:/\.(tsx?|mjs)$/},async args=>{if(!args.path.startsWith(path.join(root,'app')))return;let contents=await fs.readFile(args.path,'utf8');for(const [url,data]of assets)contents=contents.split(url).join(data);return {contents,loader:args.path.endsWith('.tsx')?'tsx':args.path.endsWith('.ts')?'ts':'js'};});}}]});
+const cssSource=(await fs.readFile('app/globals.css','utf8')).replace('@import "tailwindcss";','@import "tailwindcss" source("./app");')+'\n'+await fs.readFile('app/menu-layout.css','utf8');
+const css=(await postcss([tailwind({base:root})]).process(cssSource,{from:path.join(root,'review.css')})).css;
+const guard=`(()=>{document.documentElement.dataset.blockedRequests='0';const block=(name)=>{document.documentElement.dataset.blockedRequests=String(Number(document.documentElement.dataset.blockedRequests)+1);console.error('OFFLINE_BLOCKED: '+name);throw new Error('오프라인 검토본: 외부 통신 차단');};Object.defineProperty(window,'fetch',{value:async()=>block('fetch'),writable:false,configurable:false});for(const name of ['XMLHttpRequest','WebSocket','EventSource','RTCPeerConnection','Worker','SharedWorker'])Object.defineProperty(window,name,{value:class{constructor(){block(name)}},writable:false,configurable:false});try{Object.defineProperty(navigator,'sendBeacon',{value:()=>{block('sendBeacon');return false;}})}catch{};})();`;
+const script=(guard+'\n'+result.outputFiles[0].text).replace(/<\/script/gi,'<\\/script');
+const hash=createHash('sha256').update(script).digest('base64');
+const csp=`default-src 'none'; script-src 'sha256-${hash}'; style-src 'unsafe-inline'; img-src data: blob:; media-src data: blob:; font-src data:; connect-src 'none'; object-src 'none'; frame-src 'none'; worker-src 'none'; base-uri 'none'; form-action 'none'`;
+const html=`<!doctype html><html lang="ko"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${csp}"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="referrer" content="no-referrer"><title>CareFlow · DB·서버 미연결 검토본</title><link rel="icon" href="${assets.get('/favicon.svg')}"><style>${css}</style></head><body class="antialiased" style="-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale"><div id="root"></div><script>${script}</script></body></html>`;
+await fs.writeFile('index.html',html);
+await fs.writeFile('BUILD_INFO.json',JSON.stringify({sourceCommit:'dc0871a9e9eb3169e1b26759e0f31cbe5c6a3dc5',sourceVersion:193,htmlSha256:createHash('sha256').update(html).digest('hex'),inlineAssets:assets.size,bundledModules:Object.keys(result.metafile.inputs).length,networkPolicy:'connect-src none; no external subresources'},null,2)+'\n');
+console.log('Built self-contained index.html:',Buffer.byteLength(html),'bytes;',assets.size,'local assets.');

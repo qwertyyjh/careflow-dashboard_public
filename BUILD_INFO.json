@@ -1,0 +1,8 @@
+{
+  "sourceCommit": "dc0871a9e9eb3169e1b26759e0f31cbe5c6a3dc5",
+  "sourceVersion": 193,
+  "htmlSha256": "eb14a0cc60322a05082e20e9a7fb6dd7d1cda74900f08a12071adf97fc20884e",
+  "inlineAssets": 14,
+  "bundledModules": 32,
+  "networkPolicy": "connect-src none; no external subresources"
+}

@@ -1,0 +1,5756 @@
+import { localRequest, blockedCamera, resetReviewData } from "./offline-data";
+"use client";
+
+import {
+  FormEvent,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import { supabase } from "./supabase-client";
+import {
+  googleProvider,
+  identityAuth,
+  identityConfigured,
+  type IdentityUser,
+} from "./identity-client";
+import {
+  createUserWithEmailAndPassword,
+  deleteUser,
+  getRedirectResult,
+  onAuthStateChanged,
+  sendEmailVerification,
+  sendPasswordResetEmail,
+  signInWithEmailAndPassword,
+  signInWithPopup,
+  signOut as identitySignOut,
+  updateProfile,
+} from "./identity-client";
+import {
+  createSampleWorkbook,
+  sampleExportFileName,
+  type SampleWorkbookType,
+} from "./sample-xlsx";
+import QrWorkspace, { QrCodePreview, createQrCode, type QrToken } from "./qr";
+import PhoneCamera, { SmartphoneCapturePage } from "./fall-demo/PhoneCamera";
+import VirtualCamera from "./fall-demo/VirtualCamera";
+import {useViewGesture} from "./fall-demo/useViewGesture";
+import {viewAfterDrag} from "./fall-demo/view-gesture.mjs";
+import BedAnalysis, { FallEventList } from "./fall-demo/BedAnalysis";
+import { legacyBirthYear, patientAgeLabel } from "./patient-age";
+
+type Tab =
+  | "main"
+  | "camera"
+  | "overview"
+  | "floor-map"
+  | "patients"
+  | "nurses"
+  | "handoff-board"
+  | "input"
+  | "alarms"
+  | "emr"
+  | "excel"
+  | "settings"
+  | "audit"
+  | "qr"
+  | "account"
+  | "admin";
+type ShiftLabel = "SAMPLE Day" | "SAMPLE Evening" | "SAMPLE Night";
+type InputKind =
+  | "patient"
+  | "staff"
+  | "vital"
+  | "infusion"
+  | "medication"
+  | "handoff"
+  | "alarm";
+type DataKind =
+  "patients" | "vitals" | "infusions" | "medications" | "handoffs" | "alarms";
+type PatientViewMode = "patient" | "room" | "ward";
+type PatientSortOrder =
+  | "name-asc"
+  | "name-desc"
+  | "ward-asc"
+  | "ward-desc"
+  | "room-asc"
+  | "room-desc";
+type Patient = {
+  id: string;
+  patient_code: string;
+  display_name: string;
+  birth_date: string | null;
+  birth_year: number | null;
+  ward: string;
+  room: string;
+  bed: string;
+  status: string;
+  emergency_note: string | null;
+  data_origin: string;
+  display_order: number;
+  deleted_at: string | null;
+};
+type Staff = {
+  id: string;
+  display_name: string;
+  role: string;
+  active: boolean;
+  data_origin: string;
+  display_order: number;
+};
+type Alarm = {
+  id: string;
+  alarm_type: string;
+  message: string;
+  severity: string;
+  occurred_at: string;
+  acknowledged_at: string | null;
+  patient_id: string;
+  data_origin: string;
+};
+type Infusion = {
+  id: string;
+  patient_id: string;
+  fluid_name: string;
+  total_volume_ml: number;
+  remaining_volume_ml: number | null;
+  rate_ml_per_hour: number | null;
+  status: string;
+  note: string | null;
+  created_at: string;
+  data_origin: string;
+};
+type Medication = {
+  id: string;
+  patient_id: string;
+  medication_name: string;
+  dose: string;
+  route: string;
+  schedule_text: string;
+  status: string;
+  note: string | null;
+  created_at: string;
+  data_origin: string;
+};
+type Vital = {
+  id: string;
+  patient_id: string;
+  measured_at: string;
+  temperature_c: number | null;
+  systolic_bp: number | null;
+  diastolic_bp: number | null;
+  pulse: number | null;
+  oxygen_saturation: number | null;
+  note: string | null;
+  data_origin: string;
+};
+type Handoff = {
+  id: string;
+  patient_id: string;
+  shift_name: string;
+  content: string;
+  priority: string;
+  created_at: string;
+  data_origin: string;
+};
+type HandoffDraft = {
+  id: string;
+  patient_id: string;
+  shift_name: ShiftLabel;
+  content: string;
+  updated_at: string;
+  data_origin: string;
+};
+type HandoffShiftState = {
+  id: string;
+  shift_date: string;
+  shift_name: ShiftLabel;
+  status: string;
+  approved_at: string | null;
+  approved_by: string | null;
+  approval_signature: string | null;
+  data_origin: string;
+};
+type TherapyEntry = {
+  id: string;
+  patient_id: string;
+  schedule_date: string;
+  time_slot: string;
+  bed_number: number;
+  therapy_type: string;
+  status: string;
+  note: string;
+  created_at: string;
+  updated_at: string;
+  data_origin: string;
+};
+type BillingRecord = {
+  id: string;
+  patient_id: string;
+  billing_date: string;
+  item_name: string;
+  amount_won: number;
+  payment_status: string;
+  note: string;
+  created_at: string;
+  updated_at: string;
+  data_origin: string;
+};
+type ExportFile = {
+  id: string;
+  file_name: string;
+  export_type: SampleWorkbookType;
+  storage_bucket: string;
+  storage_path: string;
+  file_size_bytes: number;
+  created_at: string;
+  updated_at: string;
+  created_by: string;
+  last_edited_by: string;
+  note: string;
+  workbook_metadata: Record<string, unknown>;
+  data_origin: string;
+};
+type Store = {
+  patients: Patient[];
+  staff: Staff[];
+  alarms: Alarm[];
+  infusions: Infusion[];
+  medications: Medication[];
+  vitals: Vital[];
+  handoffs: Handoff[];
+  handoffDrafts: HandoffDraft[];
+  handoffStates: HandoffShiftState[];
+  therapy: TherapyEntry[];
+  billing: BillingRecord[];
+  exportFiles: ExportFile[];
+  qrTokens: QrToken[];
+};
+
+const emptyStore: Store = {
+  patients: [],
+  staff: [],
+  alarms: [],
+  infusions: [],
+  medications: [],
+  vitals: [],
+  handoffs: [],
+  handoffDrafts: [],
+  handoffStates: [],
+  therapy: [],
+  billing: [],
+  exportFiles: [],
+  qrTokens: [],
+};
+const fallAlertSampleStore: Store = {
+  ...emptyStore,
+  patients: [
+    { id: "sample-patient-101", patient_code: "SAMPLE-101", display_name: "SAMPLE 환자 101", birth_date: null, birth_year: null, ward: "SAMPLE 1병동", room: "SAMPLE 101", bed: "1번", status: "정상", emergency_note: null, data_origin: "SAMPLE", display_order: 1, deleted_at: null },
+    { id: "sample-patient-102", patient_code: "SAMPLE-102", display_name: "SAMPLE 환자 102", birth_date: null, birth_year: null, ward: "SAMPLE 1병동", room: "SAMPLE 102", bed: "1번", status: "낙상 의심", emergency_note: "SAMPLE 확인 필요", data_origin: "SAMPLE", display_order: 2, deleted_at: null },
+    { id: "sample-patient-103", patient_code: "SAMPLE-103", display_name: "SAMPLE 환자 103", birth_date: null, birth_year: null, ward: "SAMPLE 1병동", room: "SAMPLE 103", bed: "1번", status: "오프라인", emergency_note: null, data_origin: "SAMPLE", display_order: 3, deleted_at: null },
+  ],
+  alarms: [{ id: "sample-fall-102", alarm_type: "낙상 의심", message: "SAMPLE 카메라 02에서 낙상 의심 상황이 감지되었습니다.", severity: "높음", occurred_at: new Date().toISOString(), acknowledged_at: null, patient_id: "sample-patient-102", data_origin: "SAMPLE" }],
+};
+const CARE_FLOW_API_URL = "";
+
+function postgresStoreFromPayload(payload: {
+  patients?: Array<Record<string, unknown>>;
+  staff?: Array<Record<string, unknown>>;
+  alarms?: Array<Record<string, unknown>>;
+}): Store {
+  const text = (value: unknown, fallback: string) =>
+    typeof value === "string" && value ? value : fallback;
+  return {
+    ...emptyStore,
+    patients: (payload.patients ?? []).map((row, index) => ({
+      id: text(row.id, `postgres-patient-${index}`),
+      patient_code: text(row.patient_code, `PATIENT-${index + 1}`),
+      display_name: text(row.display_name, "환자 정보 없음"),
+      birth_date: typeof row.birth_date === "string" ? row.birth_date : null,
+      birth_year: typeof row.birth_year === "number" ? row.birth_year : null,
+      ward: text(row.ward, "미지정 병동"),
+      room: text(row.room, "미지정 병실"),
+      bed: text(row.bed, "미지정"),
+      status: text(row.status, "정상"),
+      emergency_note: typeof row.emergency_note === "string" ? row.emergency_note : null,
+      data_origin: text(row.data_origin, "SAMPLE"),
+      display_order: typeof row.display_order === "number" ? row.display_order : index + 1,
+      deleted_at: typeof row.deleted_at === "string" ? row.deleted_at : null,
+    })),
+    staff: (payload.staff ?? []).map((row, index) => ({
+      id: text(row.id, `postgres-staff-${index}`),
+      display_name: text(row.display_name, "근무자 정보 없음"),
+      role: text(row.role, "간호사"),
+      active: row.active !== false,
+      data_origin: text(row.data_origin, "SAMPLE"),
+      display_order: typeof row.display_order === "number" ? row.display_order : index + 1,
+    })),
+    alarms: (payload.alarms ?? []).map((row, index) => ({
+      id: text(row.id, `postgres-alarm-${index}`),
+      alarm_type: text(row.alarm_type || row.alarm_stage, "낙상 의심"),
+      message: text(row.message, "낙상 감지 이벤트가 확인되었습니다."),
+      severity: text(row.severity, "높음"),
+      occurred_at: text(row.occurred_at, new Date().toISOString()),
+      acknowledged_at: typeof row.acknowledged_at === "string" ? row.acknowledged_at : null,
+      patient_id: text(row.patient_id, ""),
+      data_origin: text(row.data_origin, "SAMPLE"),
+    })),
+  };
+}
+const labels: Record<Tab, string> = {
+  main: "병실별 현황",
+  camera: "병실별 현황",
+  overview: "종합 현황",
+  "floor-map": "구역 배치도",
+  patients: "환자카드",
+  nurses: "근무 인력",
+  "handoff-board": "회진·인수인계",
+  input: "데이터 입력",
+  alarms: "알람센터",
+  emr: "모의 EMR",
+  excel: "엑셀 작업공간",
+  settings: "환경설정",
+  audit: "감사로그",
+  qr: "QR 스캔·환자 요약",
+  account: "계정 관리",
+  admin: "관리자 모드",
+};
+const sidebarItems: Array<{ label: string; tab: Tab }> = [
+  { label: "병실별 현황", tab: "main" },
+  { label: "낙상 알림", tab: "alarms" },
+  { label: "알림 기록", tab: "audit" },
+];
+const roomDefinitions = [
+  { room: "SAMPLE 101", beds: 4, label: "SAMPLE 101호 · 4인실" },
+  { room: "SAMPLE 102", beds: 4, label: "SAMPLE 102호 · 4인실" },
+  { room: "SAMPLE 103", beds: 4, label: "SAMPLE 103호 · 4인실" },
+  { room: "SAMPLE 201", beds: 6, label: "SAMPLE 201호 · 6인실" },
+  { room: "SAMPLE 202", beds: 6, label: "SAMPLE 202호 · 6인실" },
+] as const;
+const wardMapDefinitions = [
+  { id: "1병동", label: "SAMPLE 1병동", rooms: ["101호", "102호", "103호"], nurseStation: "1병동 간호사실" },
+  { id: "2병동", label: "SAMPLE 2병동", rooms: ["201호", "202호"], nurseStation: "2병동 간호사실" },
+] as const;
+const sampleContacts = [
+  ["SAMPLE 당직 의사", "SAMPLE 발표용 주치의", "SAMPLE 000-0000-0000"],
+  ["SAMPLE 원무과", "SAMPLE 행정 데스크", "SAMPLE 000-000-0000"],
+  ["SAMPLE 시설/보안팀", "SAMPLE 야간 당직실", "SAMPLE 000-000-0000"],
+  ["SAMPLE 소방/응급", "SAMPLE 인근 소방서", "SAMPLE 119"],
+] as const;
+const icons: Record<string, string> = {
+  alert: "!",
+  settings: "⚙",
+  search: "⌕",
+  moon: "☾",
+  sun: "☼",
+  wifi: "⌁",
+  check: "✓",
+  arrow: "›",
+  home: "⌂",
+  plus: "+",
+  table: "▦",
+  video: "▣",
+};
+
+function I({ n }: { n: string }) {
+  // The patient symbol is a visual-only SVG.  Keeping it out of the text
+  // fallback prevents the internal icon name from leaking into the UI.
+  if (n === "patient") {
+    return (
+      <span className="icon icon-patient" aria-hidden="true">
+        <svg viewBox="0 0 24 24" focusable="false">
+          <path d="M9 3h6v4l2 2v7a4 4 0 0 1-4 4h-2a4 4 0 0 1-4-4V9l2-2V3Z" />
+          <path d="M10 3v2h4V3M9 11h6M12 11v4m0 5v2" />
+        </svg>
+      </span>
+    );
+  }
+  return (
+    <span className={`icon icon-${n}`} aria-hidden="true">
+      {icons[n] ?? "•"}
+    </span>
+  );
+}
+function Logo({ onHomeClick, dark = false }: { onHomeClick?: () => void; dark?: boolean }) {
+  const brandContent = (
+    <>
+      <span className="brand-mark" aria-hidden="true">
+        <img
+          src={dark ? "/brand/careflow-mark-dark-transparent.png" : "/brand/careflow-mark-light-transparent.png"}
+          alt=""
+        />
+      </span>
+      <span className="brand-copy">
+        <b>CareFlow</b>
+        <small>돌봄의 흐름을 잇다</small>
+      </span>
+    </>
+  );
+  return onHomeClick ? (
+    <button
+      className="brand brand-home"
+      type="button"
+      onClick={onHomeClick}
+      aria-label="CareFlow 홈으로 이동"
+    >
+      {brandContent}
+    </button>
+  ) : (
+    <div className="brand">{brandContent}</div>
+  );
+}
+function Title({
+  ey,
+  title,
+  action,
+}: {
+  ey: string;
+  title: React.ReactNode;
+  action?: React.ReactNode;
+}) {
+  return (
+    <div className="panel-head">
+      <div>
+        <span className="section-kicker">{ey}</span>
+        <h2>{title}</h2>
+      </div>
+      {action}
+    </div>
+  );
+}
+function when(value: string) {
+  const minutes = Math.max(
+    0,
+    Math.floor((Date.now() - new Date(value).getTime()) / 60000),
+  );
+  return minutes < 1
+    ? "방금 전"
+    : minutes < 60
+      ? `${minutes}분 전`
+      : `${Math.floor(minutes / 60)}시간 전`;
+}
+function severity(value: string) {
+  return /긴급|high|danger|critical/i.test(value)
+    ? "danger"
+    : /주의|medium|warn/i.test(value)
+      ? "caution"
+      : "normal";
+}
+function patientLabel(id: string, patients: Patient[]) {
+  return (
+    patients.find((patient) => patient.id === id)?.display_name ??
+    "SAMPLE 미지정 환자"
+  );
+}
+
+const patientSortOptions: Record<
+  PatientViewMode,
+  Array<{ value: PatientSortOrder; label: string }>
+> = {
+  patient: [
+    { value: "name-asc", label: "환자 가나다순" },
+    { value: "name-desc", label: "환자 가나다 역순" },
+    { value: "ward-asc", label: "병동순" },
+    { value: "ward-desc", label: "병동 역순" },
+  ],
+  room: [
+    { value: "room-asc", label: "병실순 (1호부터)" },
+    { value: "room-desc", label: "병실 역순 (마지막 호부터)" },
+  ],
+  ward: [
+    { value: "ward-asc", label: "병동순 (1동부터)" },
+    { value: "ward-desc", label: "병동 역순 (마지막 동부터)" },
+  ],
+};
+
+const defaultPatientSort: Record<PatientViewMode, PatientSortOrder> = {
+  patient: "name-asc",
+  room: "room-asc",
+  ward: "ward-asc",
+};
+
+const patientCollator = new Intl.Collator("ko-KR", {
+  numeric: true,
+  sensitivity: "base",
+});
+
+function comparePatientSortValue(
+  first: string,
+  second: string,
+  descending = false,
+) {
+  const result = patientCollator.compare(first, second);
+  return descending ? -result : result;
+}
+
+function comparePatients(
+  first: Patient,
+  second: Patient,
+  order: PatientSortOrder,
+) {
+  const primary =
+    order === "name-asc" || order === "name-desc"
+      ? comparePatientSortValue(
+          first.display_name,
+          second.display_name,
+          order === "name-desc",
+        )
+      : order === "room-asc" || order === "room-desc"
+        ? comparePatientSortValue(
+            first.room,
+            second.room,
+            order === "room-desc",
+          )
+        : comparePatientSortValue(
+            first.ward,
+            second.ward,
+            order === "ward-desc",
+          );
+  if (primary !== 0) return primary;
+
+  const wardTie = comparePatientSortValue(first.ward, second.ward);
+  if (wardTie !== 0) return wardTie;
+  const roomTie = comparePatientSortValue(first.room, second.room);
+  if (roomTie !== 0) return roomTie;
+  const bedTie = comparePatientSortValue(first.bed, second.bed);
+  return bedTie !== 0
+    ? bedTie
+    : comparePatientSortValue(first.display_name, second.display_name);
+}
+
+function sample(text: string) {
+  return text.startsWith("SAMPLE") ? text : `SAMPLE ${text}`;
+}
+type DbErrorLike = {
+  code?: string;
+  message?: string;
+  details?: string;
+  hint?: string;
+};
+const dbErrorLabels: Record<string, string> = {
+  "23505": "중복 데이터 오류",
+  "23514": "데이터 제약조건 위반",
+  "23503": "연결된 데이터가 없어 저장할 수 없음",
+  "42501": "DB 권한 없음",
+  PGRST116: "조회 결과가 없음",
+};
+function formatDbError(error: DbErrorLike | null | undefined) {
+  if (!error) return "알 수 없는 DB 오류";
+  const code = error.code
+    ? `오류 코드 ${error.code}(${dbErrorLabels[error.code] ?? "Supabase DB 오류"})`
+    : "오류 코드 없음(일반 DB 오류)";
+  const constraint = error.message?.includes("patients_status_check")
+    ? "환자 상태 값은 입원·전원·퇴원 중 하나여야 합니다."
+    : "";
+  return `${code}: ${constraint || error.message || "저장할 수 없습니다."}${error.hint ? ` 안내: ${error.hint}` : ""}`;
+}
+
+function Metric({
+  icon,
+  label,
+  value,
+  tone,
+}: {
+  icon: string;
+  label: string;
+  value: string;
+  tone: string;
+}) {
+  return (
+    <article className="metric">
+      <div className={`metric-icon ${tone}`}>
+        <I n={icon} />
+      </div>
+      <div>
+        <span>{label}</span>
+        <strong>{value}</strong>
+        <small>SAMPLE MOCKUP 실시간 집계</small>
+      </div>
+    </article>
+  );
+}
+
+function NoticeList({
+  alarms,
+  patients,
+  onAck,
+  userEmail = "현재 사용자",
+}: {
+  alarms: Alarm[];
+  patients: Patient[];
+  onAck: (id: string) => void;
+  userEmail?: string;
+}) {
+  if (!alarms.length)
+    return <div className="empty">SAMPLE MOCKUP 미조치 알림이 없습니다.</div>;
+  return (
+    <div className="alert-list">
+      {alarms.map((alarm) => (
+        <article
+          className={`notice-card ${severity(alarm.severity)}`}
+          key={alarm.id}
+        >
+          <div className="notice-mark">
+            <I n="alert" />
+          </div>
+          <div className="notice-body">
+            <div>
+              <span className="severity">{sample(alarm.alarm_type)}</span>
+              <time>{when(alarm.occurred_at)}</time>
+            </div>
+            <b>{sample(alarm.message)}</b>
+            <small>
+              {patientLabel(alarm.patient_id, patients)} · SAMPLE 로컬 데이터
+            </small>
+            <small className="notice-meta">
+              확인자: {alarm.acknowledged_at ? userEmail : "미확인"} · 확인
+              시각:{" "}
+              {alarm.acknowledged_at
+                ? new Date(alarm.acknowledged_at).toLocaleString("ko-KR")
+                : "-"}{" "}
+              · 처리 상태: {alarm.acknowledged_at ? "완료" : "미처리"}
+            </small>
+          </div>
+          <button
+            className="ack-btn"
+            disabled={Boolean(alarm.acknowledged_at)}
+            onClick={() => onAck(alarm.id)}
+          >
+            <I n="check" /> {alarm.acknowledged_at ? "확인됨" : "확인"}
+          </button>
+        </article>
+      ))}
+    </div>
+  );
+}
+
+function PatientCard({
+  patient,
+  vital,
+  infusion,
+  medication,
+  handoff,
+  alarms = [],
+  qrToken,
+  showKoreanAge,
+}: {
+  patient: Patient;
+  vital?: Vital;
+  infusion?: Infusion;
+  medication?: Medication;
+  handoff?: Handoff;
+  alarms?: Alarm[];
+  qrToken?: QrToken;
+  showKoreanAge: boolean;
+}) {
+  return (
+    <article className="patient-card">
+      <div className="patient-top">
+        <div>
+          <span className="sample-code">
+            SAMPLE MOCKUP · {patient.patient_code}
+          </span>
+          <h3>{patient.display_name}</h3>
+          <p>
+            {patient.ward} · {patient.room}호 · {patient.bed}번
+          </p>
+        </div>
+        <span className="state good">SAMPLE {patient.status}</span>
+      </div>
+      <div className="patient-values">
+        <div>
+          <span>체온</span>
+          <b>
+            {vital?.temperature_c
+              ? `${vital.temperature_c}°C`
+              : "SAMPLE 미입력"}
+          </b>
+        </div>
+        <div>
+          <span>수액</span>
+          <b>
+            {infusion
+              ? `SAMPLE ${infusion.remaining_volume_ml ?? "-"}/${infusion.total_volume_ml}ml`
+              : "SAMPLE 없음"}
+          </b>
+        </div>
+        <div>
+          <span>복약</span>
+          <b>{medication ? `SAMPLE ${medication.status}` : "SAMPLE 없음"}</b>
+        </div>
+      </div>
+      <div className="patient-focus-grid">
+        <div>
+          <span>환자 기본정보</span>
+          <b>
+            {patient.room}호 · {patient.bed}번 · {patient.status}
+          </b>
+        </div>
+        <div>
+          <span>활력징후</span>
+          <b>
+            {vital
+              ? `${vital.temperature_c ?? "-"}°C · ${vital.systolic_bp ?? "-"}/${vital.diastolic_bp ?? "-"}`
+              : "SAMPLE 미입력"}
+          </b>
+        </div>
+        <div>
+          <span>투약·수액</span>
+          <b>
+            {medication?.medication_name ??
+              infusion?.fluid_name ??
+              "SAMPLE 기록 없음"}
+          </b>
+        </div>
+        <div>
+          <span>알림·조치 이력</span>
+          <b>
+            {alarms.length
+              ? `${alarms.length}건 · ${alarms.some((alarm) => !alarm.acknowledged_at) ? "미처리" : "처리 완료"}`
+              : "SAMPLE 이력 없음"}
+          </b>
+        </div>
+        <div>
+          <span>인수인계</span>
+          <b>{handoff?.content ?? "SAMPLE 미확인 인수인계 없음"}</b>
+        </div>
+      </div>
+      {qrToken ? (
+        <QrCodePreview
+          code={qrToken.token_code}
+          tokenHash={qrToken.token_hash}
+          patientName={patient.display_name}
+          birthDate={patient.birth_date}
+          birthYear={patient.birth_year}
+          showKoreanAge={showKoreanAge}
+          compact
+        />
+      ) : (
+        <div className="qr-inline-empty">SAMPLE QR 식별 코드 준비 중</div>
+      )}
+    </article>
+  );
+}
+
+type PatientEditDraft = {
+  display_name: string;
+  birth_date: string;
+  birth_year: string;
+  ward: string;
+  room: string;
+  bed: string;
+  status: string;
+  emergency_note: string;
+  temperature_c: string;
+  systolic_bp: string;
+  diastolic_bp: string;
+  pulse: string;
+  oxygen_saturation: string;
+  vital_note: string;
+  fluid_name: string;
+  total_volume_ml: string;
+  remaining_volume_ml: string;
+  rate_ml_per_hour: string;
+  infusion_status: string;
+  infusion_note: string;
+  medication_name: string;
+  dose: string;
+  route: string;
+  schedule_text: string;
+  medication_status: string;
+  medication_note: string;
+};
+
+function patientEditDraft(patient: Patient, store: Store): PatientEditDraft {
+  const vital = store.vitals.find((row) => row.patient_id === patient.id);
+  const infusion = store.infusions.find((row) => row.patient_id === patient.id);
+  const medication = store.medications.find(
+    (row) => row.patient_id === patient.id,
+  );
+  const text = (value: string | number | null | undefined) =>
+    value == null ? "" : String(value);
+  return {
+    display_name: patient.display_name.replace(/^SAMPLE\s+/, ""),
+    birth_date: patient.birth_date ?? "",
+    birth_year: text(patient.birth_year),
+    ward: patient.ward.replace(/^SAMPLE\s+/, ""),
+    room: patient.room,
+    bed: patient.bed.replace(/\D/g, ""),
+    status: patient.status,
+    emergency_note: patient.emergency_note?.replace(/^SAMPLE\s+/, "") ?? "",
+    temperature_c: text(vital?.temperature_c),
+    systolic_bp: text(vital?.systolic_bp),
+    diastolic_bp: text(vital?.diastolic_bp),
+    pulse: text(vital?.pulse),
+    oxygen_saturation: text(vital?.oxygen_saturation),
+    vital_note: vital?.note?.replace(/^SAMPLE\s+/, "") ?? "",
+    fluid_name: infusion?.fluid_name?.replace(/^SAMPLE\s+/, "") ?? "",
+    total_volume_ml: text(infusion?.total_volume_ml),
+    remaining_volume_ml: text(infusion?.remaining_volume_ml),
+    rate_ml_per_hour: text(infusion?.rate_ml_per_hour),
+    infusion_status: infusion?.status ?? "",
+    infusion_note: infusion?.note?.replace(/^SAMPLE\s+/, "") ?? "",
+    medication_name:
+      medication?.medication_name?.replace(/^SAMPLE\s+/, "") ?? "",
+    dose: medication?.dose?.replace(/^SAMPLE\s+/, "") ?? "",
+    route: medication?.route ?? "경구",
+    schedule_text: medication?.schedule_text?.replace(/^SAMPLE\s+/, "") ?? "",
+    medication_status: medication?.status ?? "",
+    medication_note: medication?.note?.replace(/^SAMPLE\s+/, "") ?? "",
+  };
+}
+
+function AgeDisplayToggle({
+  checked,
+  onChange,
+}: {
+  checked: boolean;
+  onChange: (checked: boolean) => void;
+}) {
+  return (
+    <label className="age-display-toggle">
+      <input
+        type="checkbox"
+        checked={checked}
+        onChange={(event) => onChange(event.target.checked)}
+      />{" "}
+      한국식 나이 함께 표시
+    </label>
+  );
+}
+
+function PatientWorkspace({
+  patients,
+  allStore,
+  onTab,
+  onSaved,
+  showKoreanAge,
+  setShowKoreanAge,
+}: {
+  patients: Patient[];
+  allStore: Store;
+  onTab: (tab: Tab) => void;
+  onSaved: () => Promise<void>;
+  showKoreanAge: boolean;
+  setShowKoreanAge: (value: boolean) => void;
+}) {
+  const [viewMode, setViewMode] = useState<PatientViewMode>("patient");
+  const [sortOrder, setSortOrder] = useState<PatientSortOrder>("name-asc");
+  const [editing, setEditing] = useState(false);
+  const [reordering, setReordering] = useState(false);
+  const [orderedPatients, setOrderedPatients] = useState<Patient[]>(patients);
+  const [editingPatientId, setEditingPatientId] = useState(
+    patients[0]?.id ?? "",
+  );
+  const [draft, setDraft] = useState<PatientEditDraft | null>(
+    patients[0] ? patientEditDraft(patients[0], allStore) : null,
+  );
+  const [draggedPatientId, setDraggedPatientId] = useState<string | null>(null);
+  const [message, setMessage] = useState("");
+  const [saving, setSaving] = useState(false);
+
+  const updateDraft = (key: keyof PatientEditDraft, value: string) =>
+    setDraft((current) => (current ? { ...current, [key]: value } : current));
+  const numberOrNull = (value: string) =>
+    value.trim() === "" ? null : Number(value);
+  const selectedPatient = patients.find(
+    (patient) => patient.id === editingPatientId,
+  );
+  const displayPatients =
+    orderedPatients.length === patients.length &&
+    orderedPatients.every((patient) =>
+      patients.some((item) => item.id === patient.id),
+    )
+      ? orderedPatients
+      : patients;
+  const activeSortOptions = patientSortOptions[viewMode];
+  const activeSortOrder = activeSortOptions.some(
+    (option) => option.value === sortOrder,
+  )
+    ? sortOrder
+    : defaultPatientSort[viewMode];
+  const sortedPatients = useMemo(
+    () =>
+      [...displayPatients].sort((first, second) =>
+        comparePatients(first, second, activeSortOrder),
+      ),
+    [activeSortOrder, displayPatients],
+  );
+  useEffect(() => {
+    const patient = patients.find((item) => item.id === editingPatientId);
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setDraft(patient ? patientEditDraft(patient, allStore) : null);
+  }, [editingPatientId, patients, allStore]);
+  const patientCard = (patient: Patient) => (
+    <PatientCard
+      key={patient.id}
+      patient={patient}
+      vital={allStore.vitals.find((row) => row.patient_id === patient.id)}
+      infusion={allStore.infusions.find((row) => row.patient_id === patient.id)}
+      medication={allStore.medications.find(
+        (row) => row.patient_id === patient.id,
+      )}
+      handoff={allStore.handoffs.find((row) => row.patient_id === patient.id)}
+      alarms={allStore.alarms.filter(
+        (alarm) => alarm.patient_id === patient.id,
+      )}
+      qrToken={allStore.qrTokens.find(
+        (token) => token.patient_id === patient.id,
+      )}
+      showKoreanAge={showKoreanAge}
+    />
+  );
+  const groups =
+    viewMode === "room"
+      ? Array.from(
+          new Set(
+            sortedPatients.map(
+              (patient) => `${patient.ward} · ${patient.room}호`,
+            ),
+          ),
+        )
+      : Array.from(new Set(sortedPatients.map((patient) => patient.ward)));
+
+  const saveEdit = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!supabase || !selectedPatient || !draft) return;
+    setSaving(true);
+    setMessage("");
+    try {
+      const patientUpdate = await supabase
+        .from("patients")
+        .update({
+          display_name: sample(draft.display_name),
+          birth_date: draft.birth_date || null,
+          birth_year: draft.birth_date
+            ? legacyBirthYear(draft.birth_date)
+            : numberOrNull(draft.birth_year),
+          ward: sample(draft.ward),
+          room: draft.room,
+          bed: sample(draft.bed),
+          status: draft.status,
+          emergency_note: draft.emergency_note.trim()
+            ? sample(draft.emergency_note)
+            : null,
+          updated_at: new Date().toISOString(),
+        })
+        .eq("id", selectedPatient.id)
+        .eq("data_origin", "SAMPLE");
+      if (patientUpdate.error) throw patientUpdate.error;
+      const vital = allStore.vitals.find(
+        (row) => row.patient_id === selectedPatient.id,
+      );
+      const vitalValues = {
+        measured_at: new Date().toISOString(),
+        temperature_c: numberOrNull(draft.temperature_c),
+        systolic_bp: numberOrNull(draft.systolic_bp),
+        diastolic_bp: numberOrNull(draft.diastolic_bp),
+        pulse: numberOrNull(draft.pulse),
+        oxygen_saturation: numberOrNull(draft.oxygen_saturation),
+        note: draft.vital_note.trim() ? sample(draft.vital_note) : null,
+        data_origin: "SAMPLE",
+      };
+      const vitalResult = vital
+        ? await supabase
+            .from("vital_signs")
+            .update(vitalValues)
+            .eq("id", vital.id)
+            .eq("data_origin", "SAMPLE")
+        : await supabase
+            .from("vital_signs")
+            .insert({ patient_id: selectedPatient.id, ...vitalValues });
+      if (vitalResult.error) throw vitalResult.error;
+      const infusion = allStore.infusions.find(
+        (row) => row.patient_id === selectedPatient.id,
+      );
+      if (draft.fluid_name.trim()) {
+        const infusionValues = {
+          fluid_name: sample(draft.fluid_name),
+          total_volume_ml: Number(draft.total_volume_ml || 0),
+          remaining_volume_ml: numberOrNull(draft.remaining_volume_ml),
+          rate_ml_per_hour: numberOrNull(draft.rate_ml_per_hour),
+          ...(draft.infusion_status ? { status: draft.infusion_status } : {}),
+          note: draft.infusion_note.trim() ? sample(draft.infusion_note) : null,
+          data_origin: "SAMPLE",
+        };
+        const infusionResult = infusion
+          ? await supabase
+              .from("infusion_records")
+              .update(infusionValues)
+              .eq("id", infusion.id)
+              .eq("data_origin", "SAMPLE")
+          : await supabase
+              .from("infusion_records")
+              .insert({ patient_id: selectedPatient.id, ...infusionValues });
+        if (infusionResult.error) throw infusionResult.error;
+      }
+      const medication = allStore.medications.find(
+        (row) => row.patient_id === selectedPatient.id,
+      );
+      if (draft.medication_name.trim()) {
+        const medicationValues = {
+          medication_name: sample(draft.medication_name),
+          dose: sample(draft.dose),
+          route: draft.route || "경구",
+          schedule_text: sample(draft.schedule_text),
+          ...(draft.medication_status
+            ? { status: draft.medication_status }
+            : {}),
+          note: draft.medication_note.trim()
+            ? sample(draft.medication_note)
+            : null,
+          data_origin: "SAMPLE",
+        };
+        const medicationResult = medication
+          ? await supabase
+              .from("medication_orders")
+              .update(medicationValues)
+              .eq("id", medication.id)
+              .eq("data_origin", "SAMPLE")
+          : await supabase
+              .from("medication_orders")
+              .insert({ patient_id: selectedPatient.id, ...medicationValues });
+        if (medicationResult.error) throw medicationResult.error;
+      }
+      await onSaved();
+      setMessage("SAMPLE 환자·활력징후·수액·복약 정보가 저장되었습니다.");
+    } catch (error) {
+      setMessage(`저장 실패: ${formatDbError(error as DbErrorLike)}`);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const saveOrder = async () => {
+    if (!supabase) return;
+    setSaving(true);
+    setMessage("");
+    const now = new Date().toISOString();
+    const results = await Promise.all(
+      displayPatients.map((patient, index) =>
+        supabase
+          .from("patients")
+          .update({ display_order: index + 1, updated_at: now })
+          .eq("id", patient.id)
+          .eq("data_origin", "SAMPLE"),
+      ),
+    );
+    const error = results.find((result) => result.error)?.error;
+    if (error) setMessage(`순서 저장 실패: ${formatDbError(error)}`);
+    else {
+      await onSaved();
+      setReordering(false);
+      setMessage("SAMPLE 환자 표시 순서가 저장되었습니다.");
+    }
+    setSaving(false);
+  };
+  const movePatient = (targetId: string) => {
+    if (!draggedPatientId || draggedPatientId === targetId) return;
+    setOrderedPatients((current) => {
+      const source = current.length === patients.length ? current : patients;
+      const next = [...source];
+      const from = next.findIndex((patient) => patient.id === draggedPatientId);
+      const to = next.findIndex((patient) => patient.id === targetId);
+      if (from < 0 || to < 0) return current;
+      const [moved] = next.splice(from, 1);
+      next.splice(to, 0, moved);
+      return next;
+    });
+    setDraggedPatientId(null);
+  };
+  const toggleEditing = () => {
+    setReordering(false);
+    setEditing((current) => !current);
+    setMessage("");
+  };
+  const toggleReordering = () => {
+    setEditing(false);
+    setReordering((current) => !current);
+    setMessage("");
+  };
+  const changeViewMode = (nextMode: PatientViewMode) => {
+    setViewMode(nextMode);
+    setSortOrder(defaultPatientSort[nextMode]);
+  };
+  const actions = (
+    <div className="patient-workspace-actions">
+      <AgeDisplayToggle checked={showKoreanAge} onChange={setShowKoreanAge} />
+      <button
+        className={editing ? "primary-button" : "outline-button"}
+        onClick={toggleEditing}
+      >
+        편집
+      </button>
+      {reordering ? (
+        <>
+          <button
+            className="primary-button"
+            disabled={saving}
+            onClick={() => void saveOrder()}
+          >
+            {saving ? "저장 중…" : "순서 저장"}
+          </button>
+          <button
+            className="outline-button"
+            onClick={() => {
+              setOrderedPatients(patients);
+              setReordering(false);
+            }}
+          >
+            취소
+          </button>
+        </>
+      ) : (
+        <button className="outline-button" onClick={toggleReordering}>
+          순서 변경
+        </button>
+      )}
+      <button className="outline-button" onClick={() => onTab("input")}>
+        + SAMPLE 환자 입력
+      </button>
+    </div>
+  );
+  const editPanel =
+    editing && selectedPatient && draft ? (
+      <section className="panel patient-edit-panel">
+        <Title ey="SAMPLE INLINE EDITOR" title="SAMPLE 환자 정보 바로 수정" />
+        <p className="muted">
+          환자 기본정보, 생체 데이터, 수액, 복약을 한 번에 수정하고 저장합니다.
+          SAMPLE 데이터만 저장됩니다.
+        </p>
+        <form className="data-form patient-edit-form" onSubmit={saveEdit}>
+          <label>
+            환자 선택
+            <select
+              value={editingPatientId}
+              onChange={(event) => setEditingPatientId(event.target.value)}
+            >
+              {patients.map((patient) => (
+                <option key={patient.id} value={patient.id}>
+                  {patient.display_name} · {patient.room}호 · {patient.bed}번
+                </option>
+              ))}
+            </select>
+          </label>
+          <span className="edit-form-spacer" />
+          <label>
+            환자 이름
+            <input
+              value={draft.display_name}
+              onChange={(event) =>
+                updateDraft("display_name", event.target.value)
+              }
+              required
+            />
+          </label>
+          <label>
+            생년월일
+            <input
+              type="date"
+              value={draft.birth_date}
+              onChange={(event) =>
+                updateDraft("birth_date", event.target.value)
+              }
+            />
+          </label>
+          <label>
+            병동
+            <input
+              value={draft.ward}
+              onChange={(event) => updateDraft("ward", event.target.value)}
+              required
+            />
+          </label>
+          <label>
+            병실
+            <select
+              value={draft.room}
+              onChange={(event) => updateDraft("room", event.target.value)}
+            >
+              {roomDefinitions.map((room) => (
+                <option key={room.room} value={room.room}>
+                  {room.label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            침상
+            <input
+              type="number"
+              min="1"
+              max="6"
+              value={draft.bed}
+              onChange={(event) => updateDraft("bed", event.target.value)}
+              required
+            />
+          </label>
+          <label>
+            상태
+            <select
+              value={draft.status}
+              onChange={(event) => updateDraft("status", event.target.value)}
+            >
+              <option>입원</option>
+              <option>전원</option>
+              <option>퇴원</option>
+            </select>
+          </label>
+          <label className="full">
+            특이사항
+            <textarea
+              value={draft.emergency_note}
+              onChange={(event) =>
+                updateDraft("emergency_note", event.target.value)
+              }
+            />
+          </label>
+          <div className="edit-section-label full">활력징후</div>
+          <label>
+            체온(°C)
+            <input
+              type="number"
+              step="0.1"
+              value={draft.temperature_c}
+              onChange={(event) =>
+                updateDraft("temperature_c", event.target.value)
+              }
+            />
+          </label>
+          <label>
+            수축기 혈압
+            <input
+              type="number"
+              value={draft.systolic_bp}
+              onChange={(event) =>
+                updateDraft("systolic_bp", event.target.value)
+              }
+            />
+          </label>
+          <label>
+            이완기 혈압
+            <input
+              type="number"
+              value={draft.diastolic_bp}
+              onChange={(event) =>
+                updateDraft("diastolic_bp", event.target.value)
+              }
+            />
+          </label>
+          <label>
+            맥박
+            <input
+              type="number"
+              value={draft.pulse}
+              onChange={(event) => updateDraft("pulse", event.target.value)}
+            />
+          </label>
+          <label>
+            산소포화도(%)
+            <input
+              type="number"
+              step="0.1"
+              value={draft.oxygen_saturation}
+              onChange={(event) =>
+                updateDraft("oxygen_saturation", event.target.value)
+              }
+            />
+          </label>
+          <label className="full">
+            활력징후 메모
+            <input
+              value={draft.vital_note}
+              onChange={(event) =>
+                updateDraft("vital_note", event.target.value)
+              }
+            />
+          </label>
+          <div className="edit-section-label full">수액</div>
+          <label>
+            수액명
+            <input
+              value={draft.fluid_name}
+              onChange={(event) =>
+                updateDraft("fluid_name", event.target.value)
+              }
+              placeholder="비워 두면 새 수액 기록을 만들지 않습니다."
+            />
+          </label>
+          <label>
+            총 용량(ml)
+            <input
+              type="number"
+              min="0"
+              value={draft.total_volume_ml}
+              onChange={(event) =>
+                updateDraft("total_volume_ml", event.target.value)
+              }
+            />
+          </label>
+          <label>
+            남은 용량(ml)
+            <input
+              type="number"
+              min="0"
+              value={draft.remaining_volume_ml}
+              onChange={(event) =>
+                updateDraft("remaining_volume_ml", event.target.value)
+              }
+            />
+          </label>
+          <label>
+            속도(ml/h)
+            <input
+              type="number"
+              min="0"
+              step="0.1"
+              value={draft.rate_ml_per_hour}
+              onChange={(event) =>
+                updateDraft("rate_ml_per_hour", event.target.value)
+              }
+            />
+          </label>
+          <label>
+            수액 상태
+            <input
+              value={draft.infusion_status}
+              onChange={(event) =>
+                updateDraft("infusion_status", event.target.value)
+              }
+            />
+          </label>
+          <label>
+            수액 메모
+            <input
+              value={draft.infusion_note}
+              onChange={(event) =>
+                updateDraft("infusion_note", event.target.value)
+              }
+            />
+          </label>
+          <div className="edit-section-label full">복약</div>
+          <label>
+            약품명
+            <input
+              value={draft.medication_name}
+              onChange={(event) =>
+                updateDraft("medication_name", event.target.value)
+              }
+              placeholder="비워 두면 새 복약 기록을 만들지 않습니다."
+            />
+          </label>
+          <label>
+            용량
+            <input
+              value={draft.dose}
+              onChange={(event) => updateDraft("dose", event.target.value)}
+            />
+          </label>
+          <label>
+            투여 경로
+            <input
+              value={draft.route}
+              onChange={(event) => updateDraft("route", event.target.value)}
+            />
+          </label>
+          <label>
+            일정
+            <input
+              value={draft.schedule_text}
+              onChange={(event) =>
+                updateDraft("schedule_text", event.target.value)
+              }
+            />
+          </label>
+          <label>
+            복약 상태
+            <input
+              value={draft.medication_status}
+              onChange={(event) =>
+                updateDraft("medication_status", event.target.value)
+              }
+            />
+          </label>
+          <label>
+            복약 메모
+            <input
+              value={draft.medication_note}
+              onChange={(event) =>
+                updateDraft("medication_note", event.target.value)
+              }
+            />
+          </label>
+          <div className="full form-actions">
+            <button className="primary-button" disabled={saving}>
+              {saving ? "저장 중…" : "SAMPLE 정보 저장"}
+            </button>
+            {message && (
+              <span
+                className={
+                  message.includes("실패") ? "form-error" : "form-success"
+                }
+              >
+                {message}
+              </span>
+            )}
+          </div>
+        </form>
+      </section>
+    ) : null;
+  const cards =
+    viewMode === "patient" ? (
+      <section
+        className={`patient-grid patient-mode-grid ${reordering ? "reorder-mode" : ""}`}
+      >
+        {sortedPatients.map((patient) => (
+          <div
+            className={`patient-drag-item ${reordering ? "is-draggable" : ""}`}
+            key={patient.id}
+            draggable={reordering}
+            onDragStart={() => setDraggedPatientId(patient.id)}
+            onDragOver={(event) => {
+              if (reordering) event.preventDefault();
+            }}
+            onDrop={() => movePatient(patient.id)}
+            onDragEnd={() => setDraggedPatientId(null)}
+          >
+            {reordering && (
+              <span className="drag-handle" aria-hidden="true">
+                ☷
+              </span>
+            )}
+            {patientCard(patient)}
+          </div>
+        ))}
+      </section>
+    ) : (
+      groups.map((group) => {
+        const groupPatients = sortedPatients.filter((patient) =>
+          viewMode === "room"
+            ? `${patient.ward} · ${patient.room}호` === group
+            : patient.ward === group,
+        );
+        return (
+          <section className="panel patient-group" key={group}>
+            <Title
+              ey={viewMode === "room" ? "SAMPLE ROOM VIEW" : "SAMPLE WARD VIEW"}
+              title={group}
+            />
+            <div className="patient-grid">{groupPatients.map(patientCard)}</div>
+          </section>
+        );
+      })
+    );
+  return (
+    <section className="patient-workspace">
+      <section className="panel">
+        <Title
+          ey="SAMPLE PATIENT WORKSPACE"
+          title="SAMPLE 환자 중심 작업공간"
+          action={actions}
+        />
+        <p className="muted">
+          기본정보, 활력징후, 투약·수액, 인수인계, 알림·조치 이력을 한 화면에서
+          확인합니다. 총 {patients.length}명
+        </p>
+        <div
+          className="view-mode-switch"
+          role="group"
+          aria-label="환자 표시 기준"
+        >
+          <span>보기 기준</span>
+          {(
+            [
+              ["patient", "환자별"],
+              ["room", "병실별"],
+              ["ward", "병동별"],
+            ] as const
+          ).map(([value, label]) => (
+            <button
+              key={value}
+              className={viewMode === value ? "active" : ""}
+              onClick={() => changeViewMode(value)}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+        <div className="patient-sort-control">
+          <label htmlFor="patient-sort-order">정렬 기준</label>
+          <select
+            id="patient-sort-order"
+            aria-label={`${viewMode === "patient" ? "환자별" : viewMode === "room" ? "병실별" : "병동별"} 정렬 기준`}
+            value={activeSortOrder}
+            onChange={(event) =>
+              setSortOrder(event.target.value as PatientSortOrder)
+            }
+          >
+            {activeSortOptions.map((option) => (
+              <option key={option.value} value={option.value}>
+                {option.label}
+              </option>
+            ))}
+          </select>
+        </div>
+        {reordering && (
+          <p className="reorder-help">
+            환자 카드를 드래그해 표시 순서를 바꾼 뒤 <b>순서 저장</b>을
+            눌러주세요. 정렬 기준을 선택하면 저장된 표시 순서보다 선택한
+            기준이 우선 적용됩니다.
+          </p>
+        )}
+      </section>
+      {editPanel}
+      {message && !editPanel && (
+        <div className="form-success workspace-message">{message}</div>
+      )}
+      {cards}
+    </section>
+  );
+}
+
+function ManagementWorkspace({
+  onTab,
+  fontScale,
+  setFontScale,
+}: {
+  onTab: (tab: Tab) => void;
+  fontScale: number;
+  setFontScale: (value: number) => void;
+}) {
+  return (
+    <section className="management-workspace">
+      <section className="panel">
+        <Title ey="SAMPLE MANAGEMENT WORKSPACE" title="SAMPLE 관리 작업공간" />
+        <p className="muted">
+          환경설정과 데이터 작업 기능을 한곳에 모았습니다. 좌측 메뉴는 웹
+          대시보드와 동일한 초록색 공통 사이드바를 사용합니다.
+        </p>
+        <div className="management-grid">
+          <button className="setting-card" onClick={() => onTab("patients")}>
+            <span className="setting-icon">
+              <I n="patient" />
+            </span>
+            <div>
+              <b>환자 중심 보기</b>
+              <small>환자별·병실별·병동별 표시 기준을 선택합니다.</small>
+            </div>
+          </button>
+          <button className="setting-card" onClick={() => onTab("input")}>
+            <span className="setting-icon">
+              <I n="plus" />
+            </span>
+            <div>
+              <b>데이터 입력</b>
+              <small>환자, 의사·간호사, 활력징후, 수액, 복약, 인수인계를 입력합니다.</small>
+            </div>
+          </button>
+          <button className="setting-card" onClick={() => onTab("excel")}>
+            <span className="setting-icon">▦</span>
+            <div>
+              <b>엑셀 작업공간</b>
+              <small>
+                SAMPLE 데이터를 내보내고 저장된 작업 파일을 관리합니다.
+              </small>
+            </div>
+          </button>
+          <button
+            className="setting-card"
+            onClick={() => onTab("handoff-board")}
+          >
+            <span className="setting-icon">↔</span>
+            <div>
+              <b>교대 인수인계</b>
+              <small>환자별 인수인계와 교대 상태를 확인합니다.</small>
+            </div>
+          </button>
+        </div>
+      </section>
+      <section className="panel accessibility-panel">
+        <Title ey="SAMPLE ACCESSIBILITY" title="접근성 설정" />
+        <p className="muted">
+          글자 크기는 헤더에서 분리해 이곳에서 조정합니다. 데스크톱과 모바일에
+          동일하게 적용됩니다.
+        </p>
+        <label className="font-scale-setting" htmlFor="management-font-scale">
+          <span>글자 크기</span>
+          <output>{fontScale}%</output>
+          <input
+            id="management-font-scale"
+            type="range"
+            min="100"
+            max="140"
+            step="1"
+            value={fontScale}
+            onChange={(event) => setFontScale(Number(event.target.value))}
+          />
+        </label>
+      </section>
+    </section>
+  );
+}
+
+async function ensureQrTokens(patients: Patient[], existing: QrToken[]) {
+  if (!supabase) return existing;
+  const missing = patients.filter(
+    (patient) =>
+      !existing.some(
+        (token) => token.patient_id === patient.id && !token.revoked_at,
+      ),
+  );
+  if (!missing.length) return existing;
+  const rows = await Promise.all(
+    missing.map(async (patient) => {
+      const qr = await createQrCode();
+      return {
+        patient_id: patient.id,
+        token_code: qr.code,
+        token_hash: qr.hash,
+        data_origin: "SAMPLE",
+      };
+    }),
+  );
+  const { error } = await supabase.from("qr_tokens").insert(rows);
+  if (error) return existing;
+  const refreshed = await supabase
+    .from("qr_tokens")
+    .select("id,patient_id,token_code,token_hash,revoked_at,data_origin")
+    .eq("data_origin", "SAMPLE")
+    .is("revoked_at", null);
+  return refreshed.error ? existing : ((refreshed.data ?? []) as QrToken[]);
+}
+
+function DashboardPage({
+  userId,
+  userEmail,
+  userUsername,
+  onSignOut,
+}: {
+  userId: string;
+  userEmail: string;
+  userUsername: string;
+  onSignOut: () => Promise<void>;
+}) {
+  const initialQrCode = useMemo(
+    () =>
+      typeof window === "undefined"
+        ? ""
+        : (new URLSearchParams(window.location.search).get("qr") ?? ""),
+    [],
+  );
+  const [dark, setDark] = useState(false);
+  const [tab, setTab] = useState<Tab>(initialQrCode ? "qr" : "main");
+  const [query, setQuery] = useState("");
+  // 데스크톱에서는 첫 화면부터 왼쪽 메뉴를 펼친다. 좁은 화면만 기존처럼
+  // 접힌 상태로 시작해 콘텐츠 영역을 우선한다.
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(() =>
+    typeof window !== "undefined" &&
+    window.matchMedia("(min-width: 1101px)").matches,
+  );
+  const [currentTime, setCurrentTime] = useState("00시 00분 00초");
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(() =>
+    typeof window === "undefined" ||
+    window.matchMedia("(max-width: 1100px)").matches,
+  );
+  const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
+  const [fontScale, setFontScale] = useState(100);
+  const appRef = useRef<HTMLElement>(null);
+  const headerRef = useRef<HTMLElement>(null);
+  const navRef = useRef<HTMLElement>(null);
+  const [store, setStore] = useState<Store>(emptyStore);
+  const [db, setDb] = useState("오프라인 검토본 · DB·서버 미연결");
+  const [loading, setLoading] = useState(true);
+  const [showKoreanAge, setShowKoreanAge] = useState(false);
+  const [isAdmin, setIsAdmin] = useState(true);
+  const effectiveAdmin =
+    isAdmin ||
+    (userEmail.trim().toLowerCase() === ADMIN_EMAIL &&
+      userUsername.trim().toLowerCase() === ADMIN_USERNAME);
+  useEffect(() => {
+    const updateCurrentTime = () => {
+      const parts = new Intl.DateTimeFormat("ko-KR", {
+        timeZone: "Asia/Seoul",
+        year: "numeric",
+        month: "2-digit",
+        day: "2-digit",
+        hour: "2-digit",
+        minute: "2-digit",
+        second: "2-digit",
+        hourCycle: "h23",
+      }).formatToParts(new Date());
+      const value = (type: Intl.DateTimeFormatPartTypes) =>
+        parts.find((part) => part.type === type)?.value ?? "00";
+      const weekday = new Intl.DateTimeFormat("ko-KR", {
+        timeZone: "Asia/Seoul",
+        weekday: "short",
+      })
+        .format(new Date())
+        .replace("요일", "");
+      setCurrentTime(
+        `${value("year")}년 ${value("month")}월 ${value("day")}일 ${weekday}요일 ${value("hour")}시 ${value("minute")}분 ${value("second")}초`,
+      );
+    };
+
+    updateCurrentTime();
+    const timer = window.setInterval(updateCurrentTime, 1000);
+    return () => window.clearInterval(timer);
+  }, []);
+  useEffect(() => {
+    const header = headerRef.current;
+    if (!header) return;
+    const syncHeaderHeight = () => {
+      appRef.current?.style.setProperty(
+        "--careflow-header-height",
+        `${Math.ceil(header.getBoundingClientRect().height)}px`,
+      );
+    };
+    syncHeaderHeight();
+    const observer = new ResizeObserver(syncHeaderHeight);
+    observer.observe(header);
+    return () => observer.disconnect();
+  }, []);
+  useEffect(() => {
+    const root = appRef.current;
+    if (!root) return;
+    const scale = fontScale / 100;
+    let frame = 0;
+    const applyFontScale = () => {
+      const elements = [
+        root,
+        ...Array.from(root.querySelectorAll<HTMLElement>("*")),
+      ].filter(
+        (element) =>
+          !["SVG", "PATH", "IMG", "VIDEO", "CANVAS"].includes(element.tagName),
+      );
+      elements.forEach((element) => {
+        element.style.removeProperty("font-size");
+        element.style.removeProperty("line-height");
+      });
+      const baseStyles = elements.map((element) => {
+        const computed = window.getComputedStyle(element);
+        const lineHeight = computed.lineHeight.endsWith("px")
+          ? Number.parseFloat(computed.lineHeight)
+          : null;
+        return {
+          element,
+          fontSize: Number.parseFloat(computed.fontSize),
+          lineHeight,
+        };
+      });
+      baseStyles.forEach(({ element, fontSize, lineHeight }) => {
+        if (Number.isFinite(fontSize))
+          element.style.fontSize = `${fontSize * scale}px`;
+        if (lineHeight !== null && Number.isFinite(lineHeight))
+          element.style.lineHeight = `${lineHeight * scale}px`;
+      });
+    };
+    const schedule = () => {
+      window.cancelAnimationFrame(frame);
+      frame = window.requestAnimationFrame(applyFontScale);
+    };
+    applyFontScale();
+    const observer = new MutationObserver(schedule);
+    observer.observe(root, { childList: true, subtree: true });
+    return () => {
+      observer.disconnect();
+      window.cancelAnimationFrame(frame);
+    };
+  }, [fontScale]);
+  const load = useCallback(async () => {
+    if (!supabase) {
+      try {
+        const token = await identityAuth?.currentUser?.getIdToken();
+        if (!token) throw new Error("인증 토큰이 없습니다.");
+        const response = await localRequest(`${CARE_FLOW_API_URL}/api/dashboard`, {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        if (!response.ok) throw new Error("PostgreSQL API 조회에 실패했습니다.");
+        const payload = await response.json();
+        setStore(postgresStoreFromPayload(payload));
+        setDb("PostgreSQL careflow 연결됨");
+      } catch {
+        setStore(fallAlertSampleStore);
+        setDb("SAMPLE MOCKUP · PostgreSQL API 연결 대기");
+      }
+      setLoading(false);
+      return;
+    }
+    const onlySample = <T,>(request: {
+      eq: (column: string, value: string) => T;
+    }): T => request.eq("data_origin", "SAMPLE");
+    const [
+      patients,
+      staff,
+      alarms,
+      infusions,
+      medications,
+      vitals,
+      handoffs,
+      handoffDrafts,
+      handoffStates,
+      therapy,
+      billing,
+      exportFiles,
+      qrTokens,
+    ] = await Promise.all([
+      supabase
+        .from("patients")
+        .select(
+          "id,patient_code,display_name,birth_date,birth_year,ward,room,bed,status,emergency_note,data_origin,display_order,deleted_at",
+        )
+        .eq("data_origin", "SAMPLE")
+        .is("deleted_at", null)
+        .order("display_order", { ascending: true })
+        .order("created_at", { ascending: true }),
+      onlySample(
+        supabase
+          .from("staff")
+          .select("id,display_name,role,active,data_origin,display_order")
+          .order("display_order", { ascending: true })
+          .order("display_name"),
+      ),
+      onlySample(
+        supabase
+          .from("alarm_events")
+          .select(
+            "id,alarm_type,message,severity,occurred_at,acknowledged_at,patient_id,data_origin",
+          )
+          .order("occurred_at", { ascending: false }),
+      ),
+      onlySample(
+        supabase
+          .from("infusion_records")
+          .select(
+            "id,patient_id,fluid_name,total_volume_ml,remaining_volume_ml,rate_ml_per_hour,status,note,created_at,data_origin",
+          )
+          .order("created_at", { ascending: false }),
+      ),
+      onlySample(
+        supabase
+          .from("medication_orders")
+          .select(
+            "id,patient_id,medication_name,dose,route,schedule_text,status,note,created_at,data_origin",
+          )
+          .order("created_at", { ascending: false }),
+      ),
+      onlySample(
+        supabase
+          .from("vital_signs")
+          .select(
+            "id,patient_id,measured_at,temperature_c,systolic_bp,diastolic_bp,pulse,oxygen_saturation,note,data_origin",
+          )
+          .order("measured_at", { ascending: false }),
+      ),
+      onlySample(
+        supabase
+          .from("handoff_notes")
+          .select(
+            "id,patient_id,shift_name,content,priority,created_at,data_origin",
+          )
+          .order("created_at", { ascending: false }),
+      ),
+      onlySample(
+        supabase
+          .from("sample_handoff_drafts")
+          .select("id,patient_id,shift_name,content,updated_at,data_origin")
+          .order("updated_at", { ascending: false }),
+      ),
+      onlySample(
+        supabase
+          .from("sample_handoff_shift_states")
+          .select(
+            "id,shift_date,shift_name,status,approved_at,approved_by,approval_signature,data_origin",
+          )
+          .order("shift_date", { ascending: false }),
+      ),
+      onlySample(
+        supabase
+          .from("sample_therapy_schedule_entries")
+          .select(
+            "id,patient_id,schedule_date,time_slot,bed_number,therapy_type,status,note,created_at,updated_at,data_origin",
+          )
+          .order("schedule_date", { ascending: true }),
+      ),
+      onlySample(
+        supabase
+          .from("sample_billing_records")
+          .select(
+            "id,patient_id,billing_date,item_name,amount_won,payment_status,note,created_at,updated_at,data_origin",
+          )
+          .order("billing_date", { ascending: false }),
+      ),
+      onlySample(
+        supabase
+          .from("sample_export_files")
+          .select(
+            "id,file_name,export_type,storage_bucket,storage_path,file_size_bytes,created_at,updated_at,created_by,last_edited_by,note,workbook_metadata,data_origin",
+          )
+          .order("created_at", { ascending: false }),
+      ),
+      supabase
+        .from("qr_tokens")
+        .select("id,patient_id,token_code,token_hash,revoked_at,data_origin")
+        .eq("data_origin", "SAMPLE")
+        .is("revoked_at", null),
+    ]);
+    if (
+      [
+        patients,
+        staff,
+        alarms,
+        infusions,
+        medications,
+        vitals,
+        handoffs,
+        handoffDrafts,
+        handoffStates,
+        therapy,
+        billing,
+        exportFiles,
+        qrTokens,
+      ].some((result) => result.error)
+    ) {
+      setDb("SAMPLE MOCKUP DB 연결 오류");
+      setLoading(false);
+      return;
+    }
+    const patientRows = (patients.data ?? []) as Patient[];
+    const qrRows = await ensureQrTokens(
+      patientRows,
+      (qrTokens.data ?? []) as QrToken[],
+    );
+    setStore({
+      patients: patientRows,
+      staff: (staff.data ?? []) as Staff[],
+      alarms: (alarms.data ?? []) as Alarm[],
+      infusions: (infusions.data ?? []) as Infusion[],
+      medications: (medications.data ?? []) as Medication[],
+      vitals: (vitals.data ?? []) as Vital[],
+      handoffs: (handoffs.data ?? []) as Handoff[],
+      handoffDrafts: (handoffDrafts.data ?? []) as HandoffDraft[],
+      handoffStates: (handoffStates.data ?? []) as HandoffShiftState[],
+      therapy: (therapy.data ?? []) as TherapyEntry[],
+      billing: (billing.data ?? []) as BillingRecord[],
+      exportFiles: (exportFiles.data ?? []) as ExportFile[],
+      qrTokens: qrRows,
+    });
+    setDb("오프라인 검토본 · DB·서버 미연결");
+    setLoading(false);
+  }, []);
+  useEffect(() => {
+    const timer = window.setTimeout(() => void load(), 0);
+    return () => window.clearTimeout(timer);
+  }, [load]);
+  useEffect(() => {
+    if (!supabase) return;
+    const channel = supabase
+      .channel("careflow-sample-input-live")
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "patients" },
+        load,
+      )
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "staff" },
+        load,
+      )
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "alarm_events" },
+        load,
+      )
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "vital_signs" },
+        load,
+      )
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "infusion_records" },
+        load,
+      )
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "medication_orders" },
+        load,
+      )
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "handoff_notes" },
+        load,
+      )
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "sample_handoff_drafts" },
+        load,
+      )
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "sample_handoff_shift_states" },
+        load,
+      )
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          table: "sample_therapy_schedule_entries",
+        },
+        load,
+      )
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "sample_billing_records" },
+        load,
+      )
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "sample_export_files" },
+        load,
+      )
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "qr_tokens" },
+        load,
+      )
+      .subscribe();
+    return () => {
+      void supabase.removeChannel(channel);
+    };
+  }, [load]);
+  useEffect(() => {
+    let mounted = true;
+    const verifyAdmin = async () => {
+      if (userEmail.trim().toLowerCase() !== ADMIN_EMAIL) {
+        if (mounted) setIsAdmin(false);
+        return;
+      }
+      try {
+        const currentUser = identityAuth?.currentUser;
+        const adminLoginMarker =
+          typeof window !== "undefined"
+            ? window.sessionStorage.getItem("careflow_review_admin_login")
+            : null;
+        const localAdminSession =
+          currentUser?.email?.trim().toLowerCase() === ADMIN_EMAIL &&
+          currentUser.emailVerified === true &&
+          (userUsername.trim().toLowerCase() === ADMIN_USERNAME ||
+            adminLoginMarker === ADMIN_USERNAME);
+        if (mounted && localAdminSession) setIsAdmin(true);
+        if (
+          adminLoginMarker === ADMIN_USERNAME &&
+          currentUser?.email?.trim().toLowerCase() === ADMIN_EMAIL &&
+          currentUser.emailVerified === true &&
+          currentUser.displayName?.trim().toLowerCase() !== ADMIN_USERNAME
+        ) {
+          await updateProfile(currentUser, { displayName: ADMIN_USERNAME });
+          await currentUser.getIdToken(true);
+        }
+        const token = await identityAuth?.currentUser?.getIdToken();
+        if (!token) throw new Error("Missing identity token");
+        const response = await localRequest(`${CARE_FLOW_API_URL}/api/admin/access`, {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        if (mounted) setIsAdmin(response.ok);
+        if (mounted && !response.ok) {
+          setIsAdmin(localAdminSession && response.status !== 403);
+        }
+      } catch {
+        if (mounted) {
+          const currentUser = identityAuth?.currentUser;
+          const adminLoginMarker =
+            typeof window !== "undefined"
+              ? window.sessionStorage.getItem("careflow_review_admin_login")
+              : null;
+          setIsAdmin(
+            currentUser?.email?.trim().toLowerCase() === ADMIN_EMAIL &&
+              currentUser.emailVerified === true &&
+              (userUsername.trim().toLowerCase() === ADMIN_USERNAME ||
+                adminLoginMarker === ADMIN_USERNAME),
+          );
+        }
+      }
+    };
+    void verifyAdmin();
+    return () => {
+      mounted = false;
+    };
+  }, [userId, userEmail, userUsername]);
+  useEffect(() => {
+    navRef.current
+      ?.querySelector("button.active")
+      ?.scrollIntoView({ block: "nearest", inline: "center" });
+  }, [tab]);
+  const activeAlarms = useMemo(
+    () => store.alarms.filter((alarm) => !alarm.acknowledged_at),
+    [store.alarms],
+  );
+  const filteredPatients = useMemo(
+    () =>
+      store.patients.filter((patient) =>
+        `${patient.display_name} ${patient.patient_code} ${patient.ward} ${patient.room}`
+          .toLowerCase()
+          .includes(query.toLowerCase()),
+      ),
+    [store.patients, query],
+  );
+  // A desktop drawer is user-controlled: only its hamburger button can close it.
+  // On narrow screens navigation still closes the overlay so the destination is usable.
+  const go = (next: Tab, preserveDesktopDrawer = true) => {
+    setTab(next);
+    const shouldCloseDrawer =
+      !preserveDesktopDrawer ||
+      window.matchMedia("(max-width: 1100px)").matches;
+    if (shouldCloseDrawer) {
+      setMobileMenuOpen(false);
+      setSidebarCollapsed(true);
+    }
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+  const toggleSidebar = () => {
+    setMobileMenuOpen((open) => {
+      const nextOpen = !open;
+      setSidebarCollapsed(!nextOpen);
+      return nextOpen;
+    });
+  };
+  const closeSidebar = () => {
+    setMobileMenuOpen(false);
+    setSidebarCollapsed(true);
+  };
+  const acknowledge = async (id: string) => {
+    if (!supabase) {
+      try {
+        const token = await identityAuth?.currentUser?.getIdToken();
+        if (!token) return;
+        const response = await localRequest(`${CARE_FLOW_API_URL}/api/alarms/${encodeURIComponent(id)}/acknowledge`, {
+          method: "POST",
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        if (response.ok) await load();
+      } catch {
+        // Keep the alert visible when the server cannot confirm the update.
+      }
+      return;
+    }
+    const { error } = await supabase
+      .from("alarm_events")
+      .update({ acknowledged_at: new Date().toISOString() })
+      .eq("id", id)
+      .eq("data_origin", "SAMPLE");
+    if (!error) await load();
+  };
+  return (
+    <main
+      ref={appRef}
+      className={`${dark ? "app dark" : "app"} scale-${fontScale}${sidebarCollapsed ? " sidebar-collapsed" : ""}${mobileMenuOpen ? " menu-open" : ""}`}
+    >
+      <header
+        ref={headerRef}
+        className={`html-header${mobileMenuOpen ? " menu-open" : ""}${mobileSearchOpen ? " mobile-search-open" : ""}`}
+      >
+        <div className="mobile-brand-row">
+          <button
+            className="circle-btn mobile-menu-button"
+            onClick={toggleSidebar}
+            aria-expanded={mobileMenuOpen}
+            aria-controls="sample-mobile-sidebar"
+            aria-label={
+              mobileMenuOpen
+                ? "메뉴 바 접기"
+                : "메뉴 바 펼치기"
+            }
+          >
+            ☰
+          </button>
+          <Logo dark={dark} onHomeClick={() => go("main")} />
+        </div>
+        <div className="html-actions">
+          <label
+            className={`search ${mobileSearchOpen ? "mobile-search-open" : ""}`}
+          >
+            <I n="search" />
+            <input
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              placeholder="SAMPLE 병실 또는 환자 검색"
+              aria-label="SAMPLE 병실 또는 환자 검색"
+            />
+          </label>
+          <button
+            className="circle-btn mobile-search-toggle"
+            onClick={() => setMobileSearchOpen((open) => !open)}
+            aria-expanded={mobileSearchOpen}
+            aria-label={mobileSearchOpen ? "SAMPLE 검색 닫기" : "SAMPLE 검색 열기"}
+          >
+            <I n="search" />
+          </button>
+          <button
+            className="circle-btn"
+            onClick={() => go("input")}
+            aria-label="SAMPLE 데이터 입력"
+            title="SAMPLE 환자·간호 데이터 입력"
+            data-tooltip="SAMPLE 환자·간호 데이터 입력"
+          >
+            <I n="plus" />
+          </button>
+          <button
+            className="circle-btn theme-toggle"
+            onClick={() => setDark(!dark)}
+            aria-label="테마 전환"
+            title={dark ? "라이트 테마로 전환" : "다크 테마로 전환"}
+            data-tooltip={dark ? "라이트 테마로 전환" : "다크 테마로 전환"}
+          >
+            <I n={dark ? "sun" : "moon"} />
+          </button>
+          <button
+            className="circle-btn bell-button"
+            onClick={() => go("alarms")}
+            aria-label="SAMPLE 데이터 표"
+            title="SAMPLE 알림·데이터 표 보기"
+            data-tooltip="SAMPLE 알림·데이터 표 보기"
+          >
+            <I n="table" />
+            {activeAlarms.length > 0 && <i className="bell-dot" />}
+          </button>
+          <button
+            className="auth-user-chip account-user-button"
+            title="계정 정보 관리"
+            aria-label="계정 정보 관리"
+            onClick={() => go("account")}
+          >
+            {userEmail}
+          </button>
+          <button
+            className="circle-btn auth-logout-button"
+            onClick={() => void onSignOut()}
+            aria-label="로그아웃"
+            title="로그아웃"
+            data-tooltip="로그아웃"
+          >
+            <span className="logout-glyph" aria-hidden="true">⎋</span>
+          </button>
+        </div>
+        <nav ref={navRef} className="html-nav">
+          <button
+            className={tab === "main" ? "active" : ""}
+            onClick={() => go("main")}
+          >
+            웹 대시보드
+          </button>
+          <button
+            className={tab === "camera" ? "active" : ""}
+            onClick={() => go("camera")}
+          >
+            병실별 현황
+          </button>
+        </nav>
+        <nav className="mobile-reference-nav" aria-label="CareFlow 작업공간">
+          {[
+            { label: "Main", tab: "main" as Tab },
+            { label: "Overview", tab: "main" as Tab },
+            { label: "Floor Map", tab: "floor-map" as Tab },
+            { label: "Patients", tab: "patients" as Tab },
+            { label: "Nurses", tab: "nurses" as Tab },
+            { label: "Input", tab: "input" as Tab },
+          ].map((item, index) => (
+            <button
+              key={item.label}
+              className={(index === 1 ? tab === "main" : tab === item.tab) ? "active" : ""}
+              onClick={() => go(item.tab)}
+            >
+              {item.label}
+            </button>
+          ))}
+        </nav>
+        <div className="mobile-mode-banner" role="status">
+          <span aria-hidden="true">●</span> SAMPLE / MOCKUP 모드 실행 중
+        </div>
+      </header>
+      <div className="app-body">
+        <aside
+          id="sample-mobile-sidebar"
+          className={`html-sidebar ${mobileMenuOpen ? "mobile-open" : ""}${sidebarCollapsed ? " sidebar-collapsed" : ""}`}
+        >
+          <div className="sidebar-brand-row">
+            <button
+              className="circle-btn sidebar-menu-toggle"
+              onClick={closeSidebar}
+              aria-label="메뉴 바 닫기"
+              title="메뉴 바 닫기"
+            >
+              ☰
+            </button>
+            <Logo dark={dark} onHomeClick={() => go("main")} />
+          </div>
+          <div
+            className="sidebar-control-actions"
+            aria-label="CareFlow 빠른 작업"
+          >
+            <div className="sidebar-quick-actions-grid">
+              <button
+                className="circle-btn sidebar-input-button"
+                onClick={() => go("input")}
+                aria-label="SAMPLE 데이터 입력"
+                title="SAMPLE 환자·간호 데이터 입력"
+                data-tooltip="SAMPLE 환자·간호 데이터 입력"
+              >
+                <I n="plus" />
+              </button>
+              <button
+                className="circle-btn bell-button"
+                onClick={() => go("alarms")}
+                aria-label="SAMPLE 알람센터"
+                title="SAMPLE 알람센터"
+                data-tooltip="SAMPLE 알람센터"
+              >
+                <I n="table" />
+                {activeAlarms.length > 0 && <i className="bell-dot" />}
+              </button>
+              <button
+                className="circle-btn auth-logout-button"
+                onClick={() => void onSignOut()}
+                aria-label="로그아웃"
+                title="로그아웃"
+                data-tooltip="로그아웃"
+              >
+                <span className="logout-glyph" aria-hidden="true">⎋</span>
+              </button>
+              <button
+                className="circle-btn theme-toggle"
+                onClick={() => setDark(!dark)}
+                aria-label="테마 전환"
+                title={dark ? "라이트 테마로 전환" : "다크 테마로 전환"}
+                data-tooltip={dark ? "라이트 테마로 전환" : "다크 테마로 전환"}
+              >
+                <I n={dark ? "sun" : "moon"} />
+              </button>
+            </div>
+            <button
+              className="auth-user-chip account-user-button sidebar-account-button"
+              title="계정 정보 관리"
+              aria-label="계정 정보 관리"
+              onClick={() => go("account")}
+              style={{ fontSize: `${accountEmailFontSize(userEmail)}px` }}
+            >
+              {userEmail}
+            </button>
+          </div>
+          <nav className="sidebar-top-nav" aria-label="CareFlow 상단 메뉴">
+            <button
+              className={tab === "main" ? "active" : ""}
+              onClick={() => go("main", true)}
+            >
+              웹 대시보드
+            </button>
+            <button
+              className={tab === "camera" ? "active" : ""}
+              onClick={() => go("camera", true)}
+            >
+              병실별 현황
+            </button>
+          </nav>
+          <nav className="sidebar-menu" aria-label="CareFlow 메뉴">
+            {sidebarItems.map((item) => (
+              <button
+                key={item.label}
+                className={tab === item.tab ? "active" : ""}
+                onClick={() => go(item.tab)}
+              >
+                {item.label}
+              </button>
+            ))}
+          </nav>
+          <div className="sidebar-footer">
+            <div className="sample-mode">
+              <span /> SAMPLE / MOCKUP 모드
+            </div>
+            <p>SAMPLE 요양병원 안전·돌봄 모니터링</p>
+          </div>
+        </aside>
+        <section className="content">
+          <div className="page-context">
+            <p className="eyebrow">
+              SAMPLE MOCKUP · <time dateTime={currentTime}>{currentTime}</time>
+            </p>
+            <h1>
+              {tab === "main"
+                ? "SAMPLE 실시간 안전 모니터링"
+                : tab === "excel"
+                  ? "SAMPLE 엑셀 작업공간"
+                  : `SAMPLE ${labels[tab]}`}
+            </h1>
+            <span>{db} · EMR 보조 서비스</span>
+            <span className="page-privacy-note">
+              SAMPLE MOCKUP · 실환자 정보는 저장하지 않습니다.
+            </span>
+          </div>
+          <div className="dashboard">
+            {loading ? (
+              <section className="panel empty">
+                SAMPLE MOCKUP 데이터를 불러오는 중입니다.
+              </section>
+            ) : (
+              <Dashboard
+                tab={tab}
+                store={{ ...store, patients: filteredPatients }}
+                allStore={store}
+                activeAlarms={activeAlarms}
+                onTab={go}
+                onAck={acknowledge}
+                onSaved={load}
+                initialQrCode={initialQrCode}
+                fontScale={fontScale}
+                setFontScale={setFontScale}
+                userEmail={userEmail}
+                userId={userId}
+                onSignOut={onSignOut}
+                showKoreanAge={showKoreanAge}
+                setShowKoreanAge={setShowKoreanAge}
+                isAdmin={effectiveAdmin}
+              />
+            )}
+          </div>
+        </section>
+      </div>
+    </main>
+  );
+}
+
+function FallAlertWorkspace({
+  activeAlarms,
+  onAlerts,
+  onAck,
+}: {
+  activeAlarms: Alarm[];
+  onAlerts: () => void;
+  onAck: (id: string) => void;
+}) {
+  const videoRef = useRef<HTMLVideoElement>(null);
+  const [source, setSource] = useState(() => typeof window !== "undefined" && new URLSearchParams(window.location.search).get("camera") === "receive" ? "스마트폰 카메라" : "SAMPLE 영상");
+  const [facing, setFacing] = useState<"user" | "environment">("environment");
+  const [inputVersion, setInputVersion] = useState(0);
+  const localFileUrl = useRef<string | null>(null);
+  const localHls = useRef<any>(null);
+  const [detectedAlert,setDetectedAlert]=useState(false);
+  const [cameraState, setCameraState] = useState("연결 대기");
+  const [cameraVisible, setCameraVisible] = useState(true);
+  const [virtualView,setVirtualView]=useState<"ceiling"|"side"|"side-reverse">("ceiling");
+  const changeViewByDrag=(dx:number,dy:number)=>{const next=viewAfterDrag(virtualView,dx,dy);if(next!==virtualView){setVirtualView(next);setDetectedAlert(false);}};
+  const cameraGesture=useViewGesture({enabled:source==="SAMPLE 영상"&&cameraVisible,onDrag:changeViewByDrag});
+  const [connectionPanel, setConnectionPanel] = useState<"Aqara 카메라" | "Jetson Nano" | null>(null);
+  const [aqaraConfig, setAqaraConfig] = useState({ rtspUrl: "", username: "", password: "" });
+  const [jetsonConfig, setJetsonConfig] = useState({ host: "", port: "22", username: "", auth: "ssh-key", secret: "" });
+  const [connectionMessage, setConnectionMessage] = useState("");
+  const sources = ["SAMPLE 영상", "웹캠", "스마트폰 카메라", "Aqara 카메라", "Jetson Nano"];
+
+  const stopBrowserCamera = () => {
+    const stream = videoRef.current?.srcObject as MediaStream | null;
+    stream?.getTracks().forEach((track) => track.stop());
+    if (videoRef.current) videoRef.current.srcObject = null;
+  };
+
+  const startBrowserCamera = async (_label: string) => { setCameraState("검토본에서는 실제 카메라를 연결하지 않습니다. SAMPLE 영상을 선택하세요."); };
+
+  useEffect(() => () => {
+    const stream = videoRef.current?.srcObject as MediaStream | null;
+    stream?.getTracks().forEach((track) => track.stop());
+    localHls.current?.destroy();
+    if(localFileUrl.current)URL.revokeObjectURL(localFileUrl.current);
+  }, []);
+
+  const selectSource = (next: string) => {
+    setInputVersion(n=>n+1);
+    if(videoRef.current){videoRef.current.pause();videoRef.current.removeAttribute("src");videoRef.current.load();}
+    localHls.current?.destroy();localHls.current=null;
+    setSource(next);
+    setDetectedAlert(false);
+    setConnectionPanel(null);
+    setConnectionMessage("");
+    if (next === "웹캠") void startBrowserCamera(next);
+    else {
+      stopBrowserCamera();
+      setCameraState(next === "SAMPLE 영상" ? "SAMPLE 영상 준비됨" : "연결 대기");
+      if (next === "Aqara 카메라" || next === "Jetson Nano") setConnectionPanel(next);
+    }
+  };
+
+  const testAqaraConnection = async () => { setConnectionMessage("검토본: 운영 서버·카메라 연결이 차단되어 있습니다. 실제 비밀번호를 입력하지 마세요."); };
+
+  const testJetsonConnection = () => {
+    if (!jetsonConfig.host.trim() || !/^\d+$/.test(jetsonConfig.port) || Number(jetsonConfig.port) < 1 || Number(jetsonConfig.port) > 65535) {
+      setConnectionMessage("Jetson 호스트와 1~65535 사이의 포트를 입력해 주세요.");
+      return;
+    }
+    setCameraState("Jetson 연결 설정 확인됨");
+    setConnectionMessage("설정이 확인되었습니다. 실제 SSH·낙상 감지 서비스 점검은 Jetson 연결 API 연동 후 시작됩니다.");
+  };
+
+  return (
+    <section className="fall-alert-workspace" aria-label="낙상 감지 대시보드">
+      <div className={`fall-alert-banner${detectedAlert ? "" : " is-normal"}`}>
+        <span className="fall-alert-icon" aria-hidden="true">!</span>
+        <div><strong>{detectedAlert ? (source === "SAMPLE 영상" ? "가상 AI 시연 · 낙상 의심 알림" : "낙상 의심 알림") : "이 화면에서 새 낙상 의심 판정 없음"}</strong><small>사람이 확인하기 전까지는 낙상 의심 상태입니다.</small></div>
+        <button onClick={onAlerts}>{detectedAlert ? "확인 필요" : "알림 기록 보기"}</button>
+      </div>
+      <div className="fall-alert-grid">
+        <section className="panel camera-panel">
+          <div className="panel-head"><div><span className="section-kicker">LIVE CAMERA</span><h2>카메라 화면</h2></div><span className="camera-status"><i /> {cameraState}</span></div>
+          <div className={`camera-stage${cameraVisible ? "" : " camera-stage-hidden"}${source === "SAMPLE 영상" && cameraVisible ? " view-draggable" : ""}`} {...cameraGesture}>
+            <video ref={videoRef} muted playsInline aria-label="브라우저 카메라 화면" />
+            {source !== "웹캠" && source !== "SAMPLE 영상" && source !== "시험 MP4" && source !== "스마트폰 수신" && cameraState !== "Aqara 연결됨" && <div className="camera-placeholder"><span>▣</span><strong>{source}</strong><small>{source === "SAMPLE 영상" ? "SAMPLE / MOCKUP 영상" : "장치 연결 후 영상이 표시됩니다"}</small></div>}
+            {!cameraVisible && <div className="camera-hidden-overlay"><strong>카메라 화면 꺼짐</strong><small>영상 연결과 낙상 감지 처리는 유지됩니다.</small></div>}
+            <span className="camera-label">{source}</span>
+          </div>
+          {source === "SAMPLE 영상" && <p className="view-drag-hint">영상이나 침대 미리보기를 마우스·손가락으로 드래그하세요. 좌우: 세 시점 순환 · 위: 천장 · 아래: 측면.</p>}
+          <div className="camera-controls"><button className="outline-button mini" type="button" onClick={() => setCameraVisible((visible) => !visible)}>{cameraVisible ? "화면 끄기" : "화면 켜기"}</button><span className="camera-privacy-note">{cameraVisible ? "화면 표시 중" : "화면만 숨김 · 연결 유지"}</span></div>
+          <div className="camera-source-list" role="group" aria-label="카메라 선택">
+            {sources.map((item) => <button key={item} className={source === item ? "active" : ""} onClick={() => selectSource(item)}>{item}</button>)}
+          </div>
+          <div className="bed-buttons"><label>이 기기 카메라<select value={facing} onChange={e=>{stopBrowserCamera();setFacing(e.target.value as "user"|"environment");setInputVersion(n=>n+1);setCameraState("카메라 선택 후 연결 버튼을 눌러 주세요");}}><option value="environment">후면</option><option value="user">전면</option></select></label><label>시험 영상 열기<input type="file" accept="video/*" onChange={async e=>{const file=e.target.files?.[0];if(!file||!videoRef.current)return;localHls.current?.destroy();localHls.current=null;stopBrowserCamera();if(localFileUrl.current)URL.revokeObjectURL(localFileUrl.current);localFileUrl.current=URL.createObjectURL(file);videoRef.current.src=localFileUrl.current;videoRef.current.loop=false;setSource("시험 MP4");setInputVersion(n=>n+1);try{await videoRef.current.play();setCameraState("미리 촬영한 영상 분석 입력");}catch{setCameraState("영상 재생 실패");}}}/></label></div>
+          <details className="phone-connection-details" open={source === "스마트폰 카메라" || source === "스마트폰 수신"}><summary>스마트폰 카메라 연결 안내</summary><PhoneCamera videoRef={videoRef} source={source} visible={cameraVisible} onBeforeConnect={()=>{localHls.current?.destroy();localHls.current=null;stopBrowserCamera();}} onConnected={()=>{setSource("스마트폰 수신");setCameraState("같은 계정 스마트폰 연결됨");setInputVersion(n=>n+1);}} /></details>
+          {source === "SAMPLE 영상" && <div className="bed-buttons" role="group" aria-label="가상 카메라 시점"><button type="button" aria-pressed={virtualView==="ceiling"} onClick={()=>{setVirtualView("ceiling");setDetectedAlert(false);}}>천장 시점 · 기본</button><button type="button" aria-pressed={virtualView==="side"} onClick={()=>{setVirtualView("side");setDetectedAlert(false);}}>측면 시점 · 정방향</button><button type="button" aria-pressed={virtualView==="side-reverse"} onClick={()=>{setVirtualView("side-reverse");setDetectedAlert(false);}}>측면 시점 · 반대 방향</button><span>시점별로 구역을 따로 저장합니다. 반대 방향은 좌우 반전입니다.</span></div>}
+          <BedAnalysis visible={cameraVisible} videoRef={videoRef} sourceKey={`${source}:${facing}:${inputVersion}:${virtualView}`} simulation={source === "SAMPLE 영상"} simulationView={virtualView} onViewDrag={changeViewByDrag} onAlert={()=>setDetectedAlert(true)}>{source === "SAMPLE 영상" && <VirtualCamera key={virtualView} view={virtualView} videoRef={videoRef} onReady={()=>setCameraState("가상 영상 연결됨")} />}</BedAnalysis>
+          {connectionPanel && <section className="camera-connection-panel" aria-label={`${connectionPanel} 연결 설정`}>
+            <div className="panel-head"><div><span className="section-kicker">DEVICE CONNECTION</span><h3>{connectionPanel} 연결</h3></div><button className="text-button" type="button" onClick={() => setConnectionPanel(null)}>닫기</button></div>
+            {connectionPanel === "Aqara 카메라" ? <div className="connection-form"><label>RTSP 주소<input value={aqaraConfig.rtspUrl} onChange={(event) => setAqaraConfig({ ...aqaraConfig, rtspUrl: event.target.value })} placeholder="rtsp://카메라주소/stream" autoComplete="off" /></label><label>사용자명<input value={aqaraConfig.username} onChange={(event) => setAqaraConfig({ ...aqaraConfig, username: event.target.value })} autoComplete="off" /></label><label>비밀번호<input type="password" value={aqaraConfig.password} onChange={(event) => setAqaraConfig({ ...aqaraConfig, password: event.target.value })} autoComplete="new-password" /></label><p className="camera-note">연결 화면의 배치만 검토할 수 있습니다. 실제 주소·사용자명·비밀번호를 입력하지 마세요.</p><button className="primary-button" type="button" onClick={testAqaraConnection}>연결 테스트</button></div> : <div className="connection-form"><label>Jetson Nano 주소<input value={jetsonConfig.host} onChange={(event) => setJetsonConfig({ ...jetsonConfig, host: event.target.value })} placeholder="192.168.0.10 또는 호스트명" autoComplete="off" /></label><label>SSH 포트<input value={jetsonConfig.port} onChange={(event) => setJetsonConfig({ ...jetsonConfig, port: event.target.value.replace(/\D/g, "").slice(0, 5) })} inputMode="numeric" /></label><label>SSH 사용자명<input value={jetsonConfig.username} onChange={(event) => setJetsonConfig({ ...jetsonConfig, username: event.target.value })} autoComplete="off" /></label><label>인증 방식<select value={jetsonConfig.auth} onChange={(event) => setJetsonConfig({ ...jetsonConfig, auth: event.target.value })}><option value="ssh-key">SSH 개인키</option><option value="password">비밀번호</option></select></label><label>{jetsonConfig.auth === "ssh-key" ? "SSH 개인키" : "SSH 비밀번호"}<textarea className="connection-secret" value={jetsonConfig.secret} onChange={(event) => setJetsonConfig({ ...jetsonConfig, secret: event.target.value })} placeholder={jetsonConfig.auth === "ssh-key" ? "개인키를 붙여 넣으세요" : "비밀번호를 입력하세요"} autoComplete="off" /></label><p className="camera-note">실제 연결이 차단된 검토본입니다. 실제 주소·개인키·비밀번호를 입력하지 마세요.</p><button className="primary-button" type="button" onClick={testJetsonConnection}>연결 테스트</button></div>}
+            {connectionMessage && <p className={connectionMessage.includes("입력") || connectionMessage.includes("형식") ? "form-error" : "form-success"}>{connectionMessage}</p>}
+          </section>}
+          <p className="camera-note">검토본은 운영 서버와 기기에 연결하지 않습니다. SAMPLE 영상으로 화면을 확인하세요.</p>
+        </section>
+        <div className="fall-side-stack">
+          <section className="panel"><div className="panel-head"><div><span className="section-kicker">PATIENT / DEVICE</span><h2>SAMPLE 환자·장치 상태</h2></div></div><div className="device-status-list"><div><b>101호</b><span className="state good">정상</span><small>카메라 01 · 온라인</small></div><div><b>102호</b><span className="state danger">낙상 의심</span><small>카메라 02 · 확인 필요</small></div><div><b>103호</b><span className="state">오프라인</span><small>카메라 03 · 연결 대기</small></div></div></section>
+          <section className="panel"><div className="panel-head"><div><span className="section-kicker">FALL ALERT LOG</span><h2>SAMPLE 낙상 알림 기록</h2></div><button className="text-button" onClick={onAlerts}>전체 보기 <I n="arrow" /></button></div><NoticeList alarms={activeAlarms.slice(0, 4)} patients={[]} onAck={onAck} userEmail="SAMPLE 검토자" /></section>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function AccountWorkspace({
+  userId,
+  userEmail,
+  isAdmin,
+  onSignOut,
+}: {
+  userId: string;
+  userEmail: string;
+  isAdmin: boolean;
+  onSignOut: () => Promise<void>;
+}) {
+  const [displayName, setDisplayName] = useState("");
+  const [username, setUsername] = useState("");
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [message, setMessage] = useState("");
+  const [loading, setLoading] = useState(false);
+  const [savingProfile, setSavingProfile] = useState(false);
+  const [savingPassword, setSavingPassword] = useState(false);
+  const canManageAdmin =
+    isAdmin ||
+    (userEmail.trim().toLowerCase() === ADMIN_EMAIL &&
+      username.trim().toLowerCase() === ADMIN_USERNAME);
+
+  useEffect(() => {
+    let mounted = true;
+    const loadProfile = async () => {
+      const firebaseName = identityAuth?.currentUser?.displayName ?? "";
+      const isConfiguredAdmin = userEmail.trim().toLowerCase() === ADMIN_EMAIL;
+      try {
+        const token = await identityAuth?.currentUser?.getIdToken();
+        if (!token) throw new Error("로그인 세션이 없습니다.");
+        const response = await localRequest(`${CARE_FLOW_API_URL}/api/account/profile`, {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        if (response.status === 404 && isConfiguredAdmin) {
+          setDisplayName(firebaseName || ADMIN_USERNAME);
+          setUsername(ADMIN_USERNAME);
+          return;
+        }
+        const result = (await response.json()) as { profile?: { display_name?: string; username?: string }; error?: string };
+        if (!response.ok || !result.profile) throw new Error(result.error ?? "프로필 조회에 실패했습니다.");
+        if (!mounted) return;
+        setDisplayName(result.profile.display_name ?? firebaseName ?? userEmail.split("@")[0]);
+        setUsername(result.profile.username ?? (isConfiguredAdmin ? ADMIN_USERNAME : firebaseName));
+      } catch (error) {
+        if (mounted) {
+          setMessage(`프로필 조회 실패: ${formatDbError(error)}`);
+          setDisplayName(firebaseName || userEmail.split("@")[0]);
+          setUsername(isConfiguredAdmin ? ADMIN_USERNAME : firebaseName);
+        }
+      } finally {
+        if (mounted) setLoading(false);
+      }
+    };
+    void loadProfile();
+    return () => {
+      mounted = false;
+    };
+  }, [userEmail, userId]);
+
+  const saveProfile = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const normalizedName = displayName.trim();
+    const normalizedUsername = username.trim();
+    if (!normalizedName) {
+      setMessage("표시 이름을 입력해 주세요.");
+      return;
+    }
+    if (!usernamePattern.test(normalizedUsername)) {
+      setMessage("아이디는 영문·숫자·밑줄(_) 4~20자로 입력해 주세요.");
+      return;
+    }
+    setSavingProfile(true);
+    setMessage("");
+    try {
+      const token = await identityAuth?.currentUser?.getIdToken();
+      if (!token) throw new Error("로그인 세션이 없습니다.");
+      const response = await localRequest(`${CARE_FLOW_API_URL}/api/account/profile`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+        body: JSON.stringify({ displayName: normalizedName, username: normalizedUsername }),
+      });
+      const result = (await response.json()) as { ok?: boolean; error?: string };
+      if (!response.ok || !result.ok) throw new Error(result.error ?? "프로필 저장에 실패했습니다.");
+      if (typeof window !== "undefined" && userEmail.trim().toLowerCase() === ADMIN_EMAIL && normalizedUsername.toLowerCase() === ADMIN_USERNAME) {
+        window.sessionStorage.setItem("careflow_review_admin_login", ADMIN_USERNAME);
+      }
+      setMessage("가상 계정 정보가 이 브라우저에 저장되었습니다.");
+    } catch (error) {
+      setMessage(`프로필 저장 실패: ${formatAuthError(error as DbErrorLike)}`);
+    } finally {
+      setSavingProfile(false);
+    }
+  };
+
+  const savePassword = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (newPassword.length < 8) {
+      setMessage("새 비밀번호는 8자 이상 입력해 주세요.");
+      return;
+    }
+    if (newPassword !== confirmPassword) {
+      setMessage("새 비밀번호가 서로 일치하지 않습니다.");
+      return;
+    }
+    setSavingPassword(true);
+    setMessage("");
+    const { error } = await supabase.auth.updateUser({ password: newPassword });
+    setSavingPassword(false);
+    if (error) {
+      setMessage(`비밀번호 변경 실패: ${formatAuthError(error)}`);
+      return;
+    }
+    setNewPassword("");
+    setConfirmPassword("");
+    setMessage("비밀번호가 변경되었습니다.");
+  };
+
+  return (
+    <section className="account-workspace">
+      <section className="panel">
+        <Title ey="SAMPLE ACCOUNT" title="SAMPLE 계정 관리" />
+        <p className="muted">
+          Dashboard2 전용 계정 정보와 보안 설정을 관리합니다. 원본 CareFlow
+          사이트와 계정·DB를 공유하지 않습니다.
+        </p>
+      </section>
+      {loading ? (
+        <section className="panel empty">
+          계정 정보를 불러오는 중입니다.
+        </section>
+      ) : (
+        <div className="account-grid">
+          <section className="panel">
+            <Title ey="SAMPLE PROFILE" title="기본 정보" />
+            <form className="data-form account-form" onSubmit={saveProfile}>
+              <label>
+                이메일 주소
+                <input type="email" value={userEmail} readOnly disabled />
+                <small className="account-field-help">
+                  이메일 주소는 로그인 계정 식별 정보이며 이 화면에서는 읽기
+                  전용입니다.
+                </small>
+              </label>
+              <label>
+                표시 이름
+                <input
+                  value={displayName}
+                  onChange={(event) => setDisplayName(event.target.value)}
+                  maxLength={80}
+                  required
+                />
+              </label>
+              <label>
+                아이디
+                <input
+                  value={username}
+                  onChange={(event) => setUsername(event.target.value)}
+                  minLength={4}
+                  maxLength={20}
+                  pattern="[A-Za-z0-9_]{4,20}"
+                  required
+                />
+                <small className="account-field-help">
+                  영문·숫자·밑줄(_) 4~20자
+                </small>
+              </label>
+              <div className="form-actions">
+                <button className="primary-button" disabled={savingProfile}>
+                  {savingProfile ? "저장 중…" : "기본 정보 저장"}
+                </button>
+              </div>
+            </form>
+          </section>
+          <section className="panel">
+            <Title ey="SAMPLE SECURITY" title="비밀번호 변경" />
+            <p className="muted">검토본에서는 비밀번호를 변경하지 않습니다. 실제 비밀번호를 입력하지 마세요.</p>
+            <form className="data-form account-form" onSubmit={savePassword}>
+              <label>
+                새 비밀번호
+                <input
+                  type="password"
+                  autoComplete="new-password"
+                  value={newPassword}
+                  onChange={(event) => setNewPassword(event.target.value)}
+                  minLength={8}
+                  required
+                />
+              </label>
+              <label>
+                새 비밀번호 확인
+                <input
+                  type="password"
+                  autoComplete="new-password"
+                  value={confirmPassword}
+                  onChange={(event) => setConfirmPassword(event.target.value)}
+                  minLength={8}
+                  required
+                />
+              </label>
+              <div className="form-actions">
+                <button className="primary-button" disabled={savingPassword}>
+                  {savingPassword ? "변경 중…" : "비밀번호 변경"}
+                </button>
+              </div>
+            </form>
+          </section>
+        </div>
+      )}
+      {message && (
+        <p
+          className={
+            message.includes("실패")
+              ? "form-error account-message"
+              : "form-success account-message"
+          }
+          role="status"
+          aria-live="polite"
+        >
+          {message}
+        </p>
+      )}
+      {isAdmin && <AdminWorkspace userId={userId} />}
+      {!isAdmin && canManageAdmin && <AdminWorkspace userId={userId} />}
+      <section className="panel account-danger-zone">
+        <Title ey="SAMPLE SESSION" title="세션 관리" />
+        <p className="muted">
+          현재 브라우저의 Dashboard2 로그인 세션을 종료합니다.
+        </p>
+        <button
+          className="outline-button account-signout-button"
+          onClick={() => void onSignOut()}
+        >
+          로그아웃
+        </button>
+      </section>
+    </section>
+  );
+}
+
+type AllowlistEntry = {
+  id: string;
+  email: string;
+  active: boolean;
+  created_at: string;
+};
+
+type ManagedAccount = {
+  id: string;
+  email: string;
+  email_confirmed_at: string | null;
+  created_at: string;
+  last_sign_in_at: string | null;
+  banned_until: string | null;
+  username: string;
+  display_name: string;
+  role: string;
+  banned: boolean;
+};
+
+async function careFlowAdminFetch(path: string, init: RequestInit = {}) {
+  const token = await identityAuth?.currentUser?.getIdToken();
+  if (!token) throw new Error("관리자 인증 세션이 없습니다.");
+  return localRequest(`${CARE_FLOW_API_URL}${path}`, {
+    ...init,
+    headers: {
+      "Content-Type": "application/json",
+      ...(init.headers ?? {}),
+      Authorization: `Bearer ${token}`,
+    },
+  });
+}
+
+function AdminWorkspace({ userId }: { userId: string }) {
+  const [entries, setEntries] = useState<AllowlistEntry[]>([]);
+  const [accounts, setAccounts] = useState<ManagedAccount[]>([]);
+  const [email, setEmail] = useState("");
+  const [message, setMessage] = useState("");
+  const [accountMessage, setAccountMessage] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [accountBusy, setAccountBusy] = useState(false);
+  const load = useCallback(async () => {
+    try {
+      const response = await careFlowAdminFetch("/api/admin/signup-allowlist");
+      const data = (await response.json()) as { entries?: AllowlistEntry[]; error?: string };
+      if (!response.ok) throw new Error(data.error ?? "허용 목록을 조회하지 못했습니다.");
+      setEntries(data.entries ?? []);
+    } catch (error) {
+      setMessage(`허용 목록 조회 실패: ${error instanceof Error ? error.message : "요청을 처리하지 못했습니다."}`);
+    }
+  }, []);
+  const loadAccounts = useCallback(async () => {
+    try {
+      const response = await careFlowAdminFetch("/api/admin/accounts");
+      const data = (await response.json()) as { accounts?: ManagedAccount[]; error?: string };
+      if (!response.ok) throw new Error(data.error ?? "계정 현황을 조회하지 못했습니다.");
+      setAccounts(data.accounts ?? []);
+    } catch (error) {
+      setAccountMessage(`계정 현황 조회 실패: ${error instanceof Error ? error.message : "요청을 처리하지 못했습니다."}`);
+    }
+  }, []);
+  useEffect(() => {
+    const timer = window.setTimeout(() => void load(), 0);
+    return () => window.clearTimeout(timer);
+  }, [load]);
+  useEffect(() => {
+    const timer = window.setTimeout(() => void loadAccounts(), 0);
+    return () => window.clearTimeout(timer);
+  }, [loadAccounts]);
+  const add = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const normalized = email.trim().toLowerCase();
+    if (!emailPattern.test(normalized)) {
+      setMessage("유효한 이메일 주소를 입력해 주세요.");
+      return;
+    }
+    setBusy(true);
+    setMessage("");
+    try {
+      const response = await careFlowAdminFetch("/api/admin/signup-allowlist", {
+        method: "POST",
+        body: JSON.stringify({ email: normalized }),
+      });
+      const data = (await response.json()) as { error?: string };
+      if (!response.ok) throw new Error(data.error ?? "허용 목록을 변경하지 못했습니다.");
+    } catch (error) {
+      setMessage(`추가 실패: ${error instanceof Error ? error.message : "요청을 처리하지 못했습니다."}`);
+      return;
+    } finally {
+      setBusy(false);
+    }
+    setEmail("");
+    setMessage("회원가입 허용 이메일을 추가했습니다.");
+    await load();
+  };
+  const toggle = async (entry: AllowlistEntry) => {
+    setBusy(true);
+    setMessage("");
+    try {
+      const response = await careFlowAdminFetch(`/api/admin/signup-allowlist/${entry.id}`, {
+        method: "PATCH",
+        body: JSON.stringify({ active: !entry.active }),
+      });
+      const data = (await response.json()) as { error?: string };
+      if (!response.ok) throw new Error(data.error ?? "허용 목록을 변경하지 못했습니다.");
+    } catch (error) {
+      setMessage(`변경 실패: ${error instanceof Error ? error.message : "요청을 처리하지 못했습니다."}`);
+      return;
+    } finally {
+      setBusy(false);
+    }
+    await load();
+  };
+  const edit = async (entry: AllowlistEntry) => {
+    if (entry.email.toLowerCase() === ADMIN_EMAIL) return;
+    const nextEmail = window.prompt(
+      "변경할 이메일 주소를 입력해 주세요.",
+      entry.email,
+    )
+      ?.trim()
+      .toLowerCase();
+    if (!nextEmail || nextEmail === entry.email.toLowerCase()) return;
+    if (!emailPattern.test(nextEmail)) {
+      setMessage("유효한 이메일 주소를 입력해 주세요.");
+      return;
+    }
+    setBusy(true);
+    setMessage("");
+    try {
+      const response = await careFlowAdminFetch(
+        `/api/admin/signup-allowlist/${entry.id}`,
+        {
+          method: "PATCH",
+          body: JSON.stringify({ email: nextEmail }),
+        },
+      );
+      const data = (await response.json()) as { error?: string };
+      if (!response.ok)
+        throw new Error(data.error ?? "허용 이메일을 변경하지 못했습니다.");
+      setMessage("회원가입 허용 이메일을 변경했습니다.");
+      await load();
+    } catch (error) {
+      setMessage(
+        `편집 실패: ${error instanceof Error ? error.message : "요청을 처리하지 못했습니다."}`,
+      );
+    } finally {
+      setBusy(false);
+    }
+  };
+  const remove = async (entry: AllowlistEntry) => {
+    if (
+      !window.confirm(`${entry.email}을(를) 가입 허용 목록에서 삭제할까요?`)
+    )
+      return;
+    setBusy(true);
+    setMessage("");
+    try {
+      const response = await careFlowAdminFetch(`/api/admin/signup-allowlist/${entry.id}`, { method: "DELETE" });
+      const data = (await response.json()) as { error?: string };
+      if (!response.ok) throw new Error(data.error ?? "허용 목록을 삭제하지 못했습니다.");
+    } catch (error) {
+      setMessage(`삭제 실패: ${error instanceof Error ? error.message : "요청을 처리하지 못했습니다."}`);
+      return;
+    } finally {
+      setBusy(false);
+    }
+    setMessage("회원가입 허용 이메일을 삭제했습니다.");
+    await load();
+  };
+  const accountAction = async (account: ManagedAccount, action: "set_ban" | "delete") => {
+    if (account.id === userId || account.role === "admin") return;
+    if (action === "delete" && !window.confirm(`${account.email} 계정을 삭제할까요?`)) return;
+    setAccountBusy(true);
+    setAccountMessage("");
+    try {
+      const response = await careFlowAdminFetch(`/api/admin/accounts/${account.id}`, {
+        method: action === "delete" ? "DELETE" : "PATCH",
+        ...(action === "set_ban" ? { body: JSON.stringify({ banned: !account.banned }) } : {}),
+      });
+      const data = (await response.json()) as { ok?: boolean; message?: string; error?: string };
+      if (!response.ok || !data.ok) throw new Error(data.message ?? data.error ?? "요청을 처리하지 못했습니다.");
+      setAccountMessage(data.message ?? "계정 정보를 변경했습니다.");
+    } catch (error) {
+      setAccountMessage(`계정 작업 실패: ${error instanceof Error ? error.message : "요청을 처리하지 못했습니다."}`);
+      return;
+    } finally {
+      setAccountBusy(false);
+    }
+    await loadAccounts();
+  };
+  return (
+    <section className="admin-workspace">
+      <section className="panel">
+        <Title ey="CAREFLOW ADMIN" title="관리자 모드" />
+        <p className="muted">
+          관리자 계정으로 로그인한 경우에만 이 화면이 표시됩니다. 승인 목록에
+          등록된 이메일만 회원가입할 수 있습니다.
+        </p>
+      </section>
+      <section className="panel">
+        <Title ey="SIGNUP ALLOWLIST" title="회원가입 허용 이메일 관리" />
+        <form className="data-form admin-allowlist-form" onSubmit={add}>
+          <label>
+            허용할 이메일 주소
+            <input
+              type="email"
+              value={email}
+              onChange={(event) => setEmail(event.target.value)}
+              placeholder="name@example.com"
+              required
+            />
+          </label>
+          <div className="form-actions">
+            <button className="primary-button" disabled={busy}>
+              허용 목록에 추가
+            </button>
+          </div>
+        </form>
+        {message && (
+          <p
+            className={message.includes("실패") ? "form-error" : "form-success"}
+            role="status"
+          >
+            {message}
+          </p>
+        )}
+        <div className="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>이메일</th>
+                <th>상태</th>
+                <th>관리</th>
+              </tr>
+            </thead>
+            <tbody>
+              {entries.map((entry) => (
+                <tr key={entry.id}>
+                  <td>{entry.email}</td>
+                  <td>
+                    <span className={`state ${entry.active ? "good" : "warn"}`}>
+                      {entry.active ? "가입 허용" : "일시 중지"}
+                    </span>
+                  </td>
+                  <td>
+                    <div className="row-actions">
+                      <button
+                        className="outline-button"
+                        disabled={
+                          busy || entry.email.toLowerCase() === ADMIN_EMAIL
+                        }
+                        onClick={() => void toggle(entry)}
+                      >
+                        {entry.active ? "중지" : "허용"}
+                      </button>
+                      <button
+                        className="outline-button"
+                        disabled={
+                          busy || entry.email.toLowerCase() === ADMIN_EMAIL
+                        }
+                        onClick={() => void edit(entry)}
+                      >
+                        이메일 편집
+                      </button>
+                      <button
+                        className="danger-button"
+                        disabled={
+                          busy ||
+                          entry.email.toLowerCase() ===
+                            "review@example.invalid"
+                        }
+                        onClick={() => void remove(entry)}
+                      >
+                        삭제
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              ))}
+              {entries.length === 0 && (
+                <tr>
+                  <td colSpan={3}>등록된 허용 이메일이 없습니다.</td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      </section>
+      <section className="panel">
+        <Title ey="REGISTERED ACCOUNTS" title="회원가입 계정 현황" />
+        <p className="muted">
+          인증 완료 여부, 아이디, 권한, 최근 로그인 상태를 확인하고 일반 계정을 정지하거나 삭제할 수 있습니다.
+          관리자 계정은 이 화면에서 변경할 수 없습니다.
+        </p>
+        {accountMessage && (
+          <p className={accountMessage.includes("실패") ? "form-error" : "form-success"} role="status">
+            {accountMessage}
+          </p>
+        )}
+        <div className="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>이메일</th>
+                <th>아이디</th>
+                <th>상태</th>
+                <th>최근 로그인</th>
+                <th>관리</th>
+              </tr>
+            </thead>
+            <tbody>
+              {accounts.map((account) => {
+                const protectedAccount = account.id === userId || account.role === "admin";
+                return (
+                  <tr key={account.id}>
+                    <td>{account.email}</td>
+                    <td>{account.username || "-"}</td>
+                    <td>
+                      <div className="row-actions">
+                        <span className={`state ${account.email_confirmed_at ? "good" : "warn"}`}>
+                          {account.email_confirmed_at ? "인증 완료" : "인증 대기"}
+                        </span>
+                        {account.banned && <span className="state warn">로그인 정지</span>}
+                      </div>
+                    </td>
+                    <td>{account.last_sign_in_at ? new Date(account.last_sign_in_at).toLocaleString("ko-KR") : "로그인 기록 없음"}</td>
+                    <td>
+                      <div className="row-actions">
+                        <button
+                          className="outline-button"
+                          disabled={accountBusy || protectedAccount}
+                          onClick={() => void accountAction(account, "set_ban")}
+                        >
+                          {account.banned ? "정지 해제" : "로그인 정지"}
+                        </button>
+                        <button
+                          className="danger-button"
+                          disabled={accountBusy || protectedAccount}
+                          onClick={() => void accountAction(account, "delete")}
+                        >
+                          삭제
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
+              {accounts.length === 0 && (
+                <tr><td colSpan={5}>등록된 계정이 없습니다.</td></tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </section>
+  );
+}
+
+function Dashboard({
+  tab,
+  store,
+  allStore,
+  activeAlarms,
+  onTab,
+  onAck,
+  onSaved,
+  initialQrCode,
+  fontScale,
+  setFontScale,
+  userEmail,
+  userId,
+  onSignOut,
+  showKoreanAge,
+  setShowKoreanAge,
+  isAdmin = false,
+}: {
+  tab: Tab;
+  store: Store;
+  allStore: Store;
+  activeAlarms: Alarm[];
+  onTab: (tab: Tab) => void;
+  onAck: (id: string) => void;
+  onSaved: () => Promise<void>;
+  initialQrCode?: string;
+  fontScale: number;
+  setFontScale: (value: number) => void;
+  userEmail: string;
+  userId: string;
+  onSignOut: () => Promise<void>;
+  showKoreanAge: boolean;
+  setShowKoreanAge: (value: boolean) => void;
+  isAdmin?: boolean;
+}) {
+  const [inputKind, setInputKind] = useState<InputKind>("patient");
+  const [dataKind, setDataKind] = useState<DataKind>("patients");
+  const [selectedWardMap, setSelectedWardMap] = useState("1병동");
+  const latest = <T extends { patient_id: string }>(
+    rows: T[],
+    patientId: string,
+  ) => rows.find((row) => row.patient_id === patientId);
+  const rooms = roomDefinitions.map((definition) => ({
+    ...definition,
+    count: allStore.patients.filter(
+      (patient) => patient.room === definition.room,
+    ).length,
+    risk: activeAlarms.some(
+      (alarm) =>
+        allStore.patients.find((patient) => patient.id === alarm.patient_id)
+          ?.room === definition.room,
+    )
+      ? "danger"
+      : "good",
+  }));
+  const activeWardMap = wardMapDefinitions.find((ward) => ward.id === selectedWardMap) ?? wardMapDefinitions[0];
+  const roomCards = (
+    <div className="zone-grid">
+      {rooms.map((room) => (
+        <button
+          type="button"
+          className="zone-card"
+          key={room.room}
+          onClick={() => onTab("emr")}
+        >
+          <span className={`zone-icon ${room.risk}`}>
+            <I n="home" />
+          </span>
+          <div>
+            <b>{room.label}</b>
+            <small className="zone-card-detail">
+              <span>SAMPLE 환자 {room.count}/{room.beds}명</span>
+              <span>MOCKUP 센서</span>
+            </small>
+          </div>
+          <span className={`state ${room.risk}`}>
+            {room.risk === "danger" ? "SAMPLE 주의" : "SAMPLE 정상"}
+          </span>
+        </button>
+      ))}
+    </div>
+  );
+  const floorMap = (
+    <section className="panel floor-map">
+      <Title ey="SAMPLE FLOOR MAP" title="SAMPLE 2D 병동 지도" />
+      <p className="muted">
+        SAMPLE 병동을 선택하면 해당 병동의 2D 배치와 병실 상태를 확인할 수 있습니다.
+      </p>
+      <p className="ward-map-summary">4인실 3개 · 6인실 2개 · 총 24병상</p>
+      <div className="ward-map-tabs" role="tablist" aria-label="SAMPLE 병동 지도 선택">
+        {wardMapDefinitions.map((ward) => (
+          <button
+            key={ward.id}
+            type="button"
+            role="tab"
+            aria-selected={activeWardMap.id === ward.id}
+            className={activeWardMap.id === ward.id ? "active" : ""}
+            onClick={() => setSelectedWardMap(ward.id)}
+          >
+            {ward.label}
+          </button>
+        ))}
+      </div>
+      <div className="map-legend">
+        <span>
+          <i className="legend-dot good" />
+          SAMPLE 정상
+        </span>
+        <span>
+          <i className="legend-dot warn" />
+          SAMPLE 주의
+        </span>
+        <span>
+          <i className="legend-dot danger" />
+          SAMPLE 낙상위험
+        </span>
+      </div>
+      <div className="ward-map-canvas" aria-label={`${activeWardMap.label} SAMPLE 2D 지도`}>
+        <div className="ward-map-corridor" aria-hidden="true" />
+        <div className="ward-map-room-grid">
+          {activeWardMap.rooms.map((room) => {
+            const roomInfo = rooms.find((item) => item.room.endsWith(room.replace("호", "")));
+            return (
+              <button
+                key={room}
+                type="button"
+                className={`ward-map-room ${roomInfo?.risk === "danger" ? "danger" : ""}`}
+                onClick={() => onTab("emr")}
+                aria-label={`${activeWardMap.label} ${room} SAMPLE 병실 보기`}
+              >
+                <b>{room}</b>
+                <small>{roomInfo ? `SAMPLE ${roomInfo.count}/${roomInfo.beds}명` : "SAMPLE 상태 확인"}</small>
+              </button>
+            );
+          })}
+        </div>
+        <div className="ward-map-service nurse-station">{activeWardMap.nurseStation}</div>
+        <div className="ward-map-service">SAMPLE 공용 휴게실</div>
+        <div className="ward-map-entrance">입구 · SAMPLE 엘리베이터</div>
+      </div>
+      <p className="map-footnote">실제 도면·위치 기반 인터랙션은 SAMPLE 발표 범위에서 제외됩니다.</p>
+    </section>
+  );
+  if (tab === "qr")
+    return (
+      <QrWorkspace
+        patients={allStore.patients}
+        tokens={allStore.qrTokens}
+        vitals={allStore.vitals}
+        infusions={allStore.infusions}
+        medications={allStore.medications}
+        handoffs={allStore.handoffs}
+        onSaved={onSaved}
+        initialCode={initialQrCode}
+        showKoreanAge={showKoreanAge}
+      />
+    );
+  if (tab === "account")
+    return (
+      <AccountWorkspace
+        userId={userId}
+        userEmail={userEmail}
+        isAdmin={isAdmin}
+        onSignOut={onSignOut}
+      />
+    );
+  if (
+    tab === "admin" &&
+    isAdmin
+  )
+    return <AdminWorkspace userId={userId} />;
+  if (tab === "camera")
+    return <FallAlertWorkspace activeAlarms={activeAlarms} onAlerts={() => onTab("alarms")} onAck={onAck} />;
+  if (tab === "main")
+    return <FallAlertWorkspace activeAlarms={activeAlarms} onAlerts={() => onTab("alarms")} onAck={onAck} />;
+  if (tab === "main")
+    return (
+      <>
+        <div className="kpi-grid">
+          <Metric
+            icon="alert"
+            label="SAMPLE 활성 안전 알림"
+            value={String(activeAlarms.length)}
+            tone="red"
+          />
+          <Metric
+            icon="patient"
+            label="SAMPLE 모니터링 환자"
+            value={`SAMPLE ${allStore.patients.length}`}
+            tone="blue"
+          />
+          <Metric
+            icon="wifi"
+            label="SAMPLE 연결 데이터"
+            value={`SAMPLE ${allStore.patients.length}/SAMPLE`}
+            tone="mint"
+          />
+          <Metric
+            icon="check"
+            label="SAMPLE 조치 완료"
+            value={`SAMPLE ${Math.max(0, 100 - activeAlarms.length * 10)}%`}
+            tone="amber"
+          />
+        </div>
+        <div className="main-grid">
+          <section className="panel">
+            <Title
+              ey="SAMPLE 실시간 감지"
+              title={
+                <>
+                  SAMPLE 알림 센터{" "}
+                  <b className="count-badge">{activeAlarms.length}</b>
+                </>
+              }
+              action={
+                <button
+                  className="text-button"
+                  onClick={() => onTab("patients")}
+                >
+                  환자별 이력 보기 <I n="arrow" />
+                </button>
+              }
+            />
+            <NoticeList
+              alarms={allStore.alarms.slice(0, 8)}
+              patients={allStore.patients}
+              onAck={onAck}
+              userEmail={userEmail}
+            />
+          </section>
+          <section className="panel">
+            <Title ey="SAMPLE 현재 근무자" title="SAMPLE 간호 스테이션" />
+            <div className="staff-mini">
+              {allStore.staff.map((person) => (
+                <div className="staff-row" key={person.id}>
+                  <span className="avatar">
+                    {person.display_name.slice(-1)}
+                  </span>
+                  <div>
+                    <b>{person.display_name}</b>
+                    <small>SAMPLE {person.role} · MOCKUP 병동</small>
+                  </div>
+                  <span className={`duty ${person.active ? "on" : "break"}`}>
+                    {person.active ? "SAMPLE 근무중" : "SAMPLE 휴게"}
+                  </span>
+                </div>
+              ))}
+            </div>
+            <button className="wide-soft-button" onClick={() => onTab("input")}>
+              SAMPLE 정보 입력 <I n="arrow" />
+            </button>
+          </section>
+        </div>
+        <section className="panel">
+          <Title
+            ey="SAMPLE 병동 현황"
+            title="SAMPLE 구역별 안전 상태"
+            action={
+              <button
+                className="outline-button"
+                onClick={() => onTab("floor-map")}
+              >
+                SAMPLE 병동 지도
+              </button>
+            }
+          />
+          {roomCards}
+        </section>
+        <section className="panel">
+          <Title
+            ey="SAMPLE 환자 정보"
+            title="SAMPLE 환자별 핵심 정보"
+            action={
+              <button
+                className="outline-button"
+                onClick={() => onTab("patients")}
+              >
+                환자 작업공간 <I n="arrow" />
+              </button>
+            }
+          />
+          <div className="patient-grid">
+            {allStore.patients.map((patient) => (
+              <PatientCard
+                key={patient.id}
+                patient={patient}
+                vital={latest(allStore.vitals, patient.id)}
+                infusion={latest(allStore.infusions, patient.id)}
+                medication={latest(allStore.medications, patient.id)}
+                handoff={latest(allStore.handoffs, patient.id)}
+                alarms={allStore.alarms.filter(
+                  (alarm) => alarm.patient_id === patient.id,
+                )}
+                qrToken={allStore.qrTokens.find(
+                  (token) => token.patient_id === patient.id,
+                )}
+                showKoreanAge={showKoreanAge}
+              />
+            ))}
+          </div>
+        </section>
+      </>
+    );
+  if (tab === "overview")
+    return (
+      <>
+        <div className="overview-cards">
+          <section className="panel summary-card">
+            <span className="section-kicker">SAMPLE 병동 전체 종합 현황</span>
+            <b className="summary-number">{allStore.patients.length}명</b>
+            <small>SAMPLE 총 환자 수 / 24병상</small>
+            <div className="summary-lines">
+              <span>
+                SAMPLE 재원율{" "}
+                <b>{Math.round((allStore.patients.length / 24) * 100)}%</b>
+              </span>
+              <span>
+                SAMPLE 주의 환자 <b>{activeAlarms.length}명</b>
+              </span>
+            </div>
+          </section>
+          <section className="panel summary-card">
+            <span className="section-kicker">SAMPLE 실시간 안전 상태</span>
+            <b className="summary-number">{activeAlarms.length}건</b>
+            <small>SAMPLE 미조치 알림</small>
+            <div className="summary-lines">
+              <span>
+                SAMPLE 수액 기록 <b>{allStore.infusions.length}건</b>
+              </span>
+              <span>
+                SAMPLE 복약 기록 <b>{allStore.medications.length}건</b>
+              </span>
+            </div>
+          </section>
+          <section className="panel summary-card">
+            <span className="section-kicker">SAMPLE 구역별 가동률</span>
+            <b className="summary-number">
+              {allStore.staff.filter((person) => person.active).length}명
+            </b>
+            <small>SAMPLE 현재 근무 인력</small>
+            <div className="summary-lines">
+              {rooms.map((room) => (
+                <span key={room.room}>
+                  {room.label}{" "}
+                  <b>{Math.round((room.count / room.beds) * 100)}%</b>
+                </span>
+              ))}
+            </div>
+          </section>
+          <section className="panel summary-card">
+            <span className="section-kicker">SAMPLE 긴급 상황 링크</span>
+            <b className="summary-number">{activeAlarms.length}건</b>
+            <small>SAMPLE 확인 필요 알림</small>
+            <button
+              className="wide-soft-button"
+              onClick={() => onTab("floor-map")}
+            >
+              SAMPLE 병동 지도 열기 <I n="arrow" />
+            </button>
+          </section>
+        </div>
+        <section className="panel">
+          <Title
+            ey="SAMPLE 구역별 현황 요약"
+            title="SAMPLE 5개 병실 가동 현황"
+          />
+          {roomCards}
+        </section>
+      </>
+    );
+  if (tab === "floor-map")
+    return (
+      <div className="floor-layout">
+        <div>{floorMap}</div>
+        <section className="panel">
+          <Title
+            ey="SAMPLE 실시간 알림"
+            title={
+              <>
+                SAMPLE 미조치 알림{" "}
+                <b className="count-badge">{activeAlarms.length}</b>
+              </>
+            }
+          />
+          <NoticeList
+            alarms={activeAlarms}
+            patients={allStore.patients}
+            onAck={onAck}
+            userEmail={userEmail}
+          />
+        </section>
+      </div>
+    );
+  if (tab === "handoff-board") return <ShiftHandoffBoard store={allStore} />;
+  if (tab === "patients")
+    return (
+      <PatientWorkspace
+        patients={store.patients}
+        allStore={allStore}
+        onTab={onTab}
+        onSaved={onSaved}
+        showKoreanAge={showKoreanAge}
+        setShowKoreanAge={setShowKoreanAge}
+      />
+    );
+  if (tab === "nurses")
+    return (
+      <div className="floor-layout">
+        <section className="panel">
+          <Title
+            ey="SAMPLE STAFF"
+            title={`SAMPLE 전체 간호 인력 (${allStore.staff.length}명)`}
+          />
+          <div className="staff-list">
+            {allStore.staff.map((person) => (
+              <div className="staff-row large" key={person.id}>
+                <span className="avatar">{person.display_name.slice(-1)}</span>
+                <div>
+                  <b>{person.display_name}</b>
+                  <small>SAMPLE {person.role} · MOCKUP 담당 병실</small>
+                </div>
+                <span className={`duty ${person.active ? "on" : "break"}`}>
+                  {person.active ? "SAMPLE 근무중" : "SAMPLE 휴게"}
+                </span>
+              </div>
+            ))}
+          </div>
+        </section>
+        <div>
+          <section className="panel">
+            <Title ey="SAMPLE INFO DESK" title="SAMPLE 층별 인포데스크" />
+            {[
+              ["SAMPLE 1층", "SAMPLE 101·102·103호"],
+              ["SAMPLE 2층", "SAMPLE 201·202호"],
+            ].map(([floor, ward]) => (
+              <div className="contact info-desk-contact" key={floor}>
+                <div>
+                  <b>
+                    <span>{floor}</span>
+                    <span>{ward}</span>
+                  </b>
+                  <small>SAMPLE 담당 간호사</small>
+                </div>
+                <strong>SAMPLE 내선</strong>
+              </div>
+            ))}
+          </section>
+          <section className="panel">
+            <Title ey="SAMPLE EMERGENCY" title="SAMPLE 비상 연락망" />
+            {sampleContacts.map(([department, name, phone]) => (
+              <div className="contact emergency-contact" key={department}>
+                <div className="emergency-contact-details">
+                  <b>
+                    <span>{department}</span>
+                    <span>{name}</span>
+                  </b>
+                  <small>SAMPLE 발표용 연락 정보</small>
+                </div>
+                <strong className="emergency-contact-phone">
+                  <span>SAMPLE</span>
+                  <span>{phone.replace(/^SAMPLE\s+/, "")}</span>
+                </strong>
+              </div>
+            ))}
+          </section>
+        </div>
+      </div>
+    );
+  if (tab === "input")
+    return (
+      <>
+        <InputPanel
+          patients={allStore.patients}
+          staff={allStore.staff}
+          kind={inputKind}
+          setKind={setInputKind}
+          onSaved={onSaved}
+        />
+        <StaffManagement staff={allStore.staff} onSaved={onSaved} />
+        <PatientManagement patients={allStore.patients} onSaved={onSaved} />
+      </>
+    );
+  if (tab === "alarms")
+    return <><FallEventList /><DataPanel store={allStore} kind={dataKind} setKind={setDataKind} /></>;
+  if (tab === "emr")
+    return <DataPanel store={allStore} kind="patients" setKind={setDataKind} />;
+  if (tab === "audit")
+    return (
+      <section className="panel">
+        <Title ey="SAMPLE AUDIT LOG" title="SAMPLE 감사로그" />
+        <p className="muted">
+          SAMPLE/MOCKUP 작업 이력은 이 화면에서 확인합니다.
+        </p>
+        <div className="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>시각</th>
+                <th>작업</th>
+                <th>상태</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>{when(new Date().toISOString())}</td>
+                <td>SAMPLE Dashboard2 메뉴 라우팅</td>
+                <td>SAMPLE 정상</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    );
+  if (tab === "excel")
+    return <ExcelWorkspace store={allStore} onSaved={onSaved} />;
+  return (
+    <ManagementWorkspace
+      onTab={onTab}
+      fontScale={fontScale}
+      setFontScale={setFontScale}
+    />
+  );
+}
+
+const shiftInfo = {
+  Day: { label: "Day", icon: "☀️", time: "07:00–15:00", className: "day" },
+  Evening: {
+    label: "Evening",
+    icon: "⛅",
+    time: "15:00–23:00",
+    className: "evening",
+  },
+  Night: {
+    label: "Night",
+    icon: "🌙",
+    time: "23:00–07:00",
+    className: "night",
+  },
+} as const;
+type ShiftName = keyof typeof shiftInfo;
+
+function autoShift(): ShiftName {
+  const hour = Number(
+    new Intl.DateTimeFormat("en-US", {
+      hour: "2-digit",
+      hour12: false,
+      timeZone: "Asia/Seoul",
+    }).format(new Date()),
+  );
+  return hour >= 7 && hour < 15
+    ? "Day"
+    : hour >= 15 && hour < 23
+      ? "Evening"
+      : "Night";
+}
+
+function ShiftHandoffBoard({ store }: { store: Store }) {
+  const [shift, setShift] = useState<ShiftName>(autoShift());
+  const [quickFilter, setQuickFilter] = useState("전체");
+  const [drafts, setDrafts] = useState<Record<string, string>>(() => {
+    const fromDb = Object.fromEntries(
+      store.handoffDrafts.map((draft) => [
+        `${draft.shift_name.replace("SAMPLE ", "")}:${draft.patient_id}`,
+        draft.content,
+      ]),
+    );
+    if (typeof window === "undefined") return fromDb;
+    try {
+      return {
+        ...fromDb,
+        ...JSON.parse(
+          window.localStorage.getItem("careflow-sample-handoff-drafts") ?? "{}",
+        ),
+      };
+    } catch {
+      return fromDb;
+    }
+  });
+  const [locked, setLocked] = useState<Record<ShiftName, boolean>>(() => {
+    const fromDb = Object.fromEntries(
+      store.handoffStates
+        .filter(
+          (state) => state.shift_date === new Date().toISOString().slice(0, 10),
+        )
+        .map((state) => [
+          state.shift_name.replace("SAMPLE ", ""),
+          state.status === "SAMPLE 잠금",
+        ]),
+    );
+    if (typeof window === "undefined")
+      return { Day: false, Evening: false, Night: false, ...fromDb };
+    try {
+      return {
+        Day: false,
+        Evening: false,
+        Night: false,
+        ...fromDb,
+        ...JSON.parse(
+          window.localStorage.getItem("careflow-sample-handoff-locks") ?? "{}",
+        ),
+      };
+    } catch {
+      return { Day: false, Evening: false, Night: false, ...fromDb };
+    }
+  });
+  const [message, setMessage] = useState("");
+  const info = shiftInfo[shift];
+
+  const setDraft = (patientId: string, content: string) => {
+    const next = { ...drafts, [`${shift}:${patientId}`]: content };
+    setDrafts(next);
+    window.localStorage.setItem(
+      "careflow-sample-handoff-drafts",
+      JSON.stringify(next),
+    );
+  };
+  const saveDraft = async (patient: Patient) => {
+    if (locked[shift] || !supabase) return;
+    const content = drafts[`${shift}:${patient.id}`]?.trim();
+    if (!content) return;
+    await supabase
+      .from("sample_handoff_drafts")
+      .upsert(
+        {
+          patient_id: patient.id,
+          shift_name: `SAMPLE ${shift}`,
+          content: sample(content),
+          updated_at: new Date().toISOString(),
+          data_origin: "SAMPLE",
+        },
+        { onConflict: "patient_id,shift_name" },
+      );
+  };
+  const noteFor = (patientId: string, selectedShift: ShiftName) =>
+    store.handoffs.find(
+      (note) =>
+        note.patient_id === patientId &&
+        new RegExp(
+          selectedShift === "Day"
+            ? "Day|주간|오전"
+            : selectedShift === "Evening"
+              ? "Evening|오후"
+              : "Night|야간",
+          "i",
+        ).test(note.shift_name),
+    );
+  const filteredPatients = store.patients.filter((patient) => {
+    const text = `${patient.emergency_note ?? ""} ${store.medications.find((item) => item.patient_id === patient.id)?.status ?? ""}`;
+    return (
+      quickFilter === "전체" ||
+      (quickFilter === "식사 미수행" && /식사|미수행/i.test(text)) ||
+      (quickFilter === "배변 체크 필요" && /배변|체크 필요/i.test(text)) ||
+      (quickFilter === "투약 예정" && /예정|복약/i.test(text))
+    );
+  });
+  const saveNote = async (patient: Patient) => {
+    if (locked[shift] || !supabase) return;
+    const content = drafts[`${shift}:${patient.id}`]?.trim();
+    if (!content) {
+      setMessage("SAMPLE 인계 내용을 입력한 뒤 저장하세요.");
+      return;
+    }
+    const { error } = await supabase
+      .from("handoff_notes")
+      .insert({
+        patient_id: patient.id,
+        shift_name: `SAMPLE ${shift}`,
+        content: sample(content),
+        priority: /낙상|응급|위험/i.test(content) ? "긴급" : "일반",
+        data_origin: "SAMPLE",
+      });
+    setMessage(
+      error
+        ? `SAMPLE 저장 실패: ${formatDbError(error)}`
+        : "SAMPLE 인계 내용이 기존 CareFlow 브라우저에 저장되었습니다.",
+    );
+  };
+  const signOff = async () => {
+    if (!supabase) return;
+    const next = { ...locked, [shift]: true };
+    setLocked(next);
+    window.localStorage.setItem(
+      "careflow-sample-handoff-locks",
+      JSON.stringify(next),
+    );
+    const { error } = await supabase
+      .from("sample_handoff_shift_states")
+      .upsert(
+        {
+          shift_date: new Date().toISOString().slice(0, 10),
+          shift_name: `SAMPLE ${shift}`,
+          status: "SAMPLE 잠금",
+          approved_at: new Date().toISOString(),
+          approved_by: "SAMPLE 간호사",
+          approval_signature: "SAMPLE 디지털 승인",
+          data_origin: "SAMPLE",
+        },
+        { onConflict: "shift_date,shift_name" },
+      );
+    setMessage(
+      error
+        ? `SAMPLE 잠금 저장 실패: ${formatDbError(error)}`
+        : `SAMPLE ${shift} 근무 인수인계가 기존 DB에 잠금 저장되었습니다. 최종 승인 시각: ${new Date().toLocaleString("ko-KR")}`,
+    );
+  };
+  const downloadXlsx = async () => {
+    const blob = await createSampleWorkbook({
+      exportType: "shift_handoff",
+      createdAt: new Date().toISOString(),
+      lastEditedAt: new Date().toISOString(),
+      patients: store.patients,
+      vitals: store.vitals,
+      infusions: store.infusions,
+      medications: store.medications,
+      therapy: store.therapy,
+      billing: store.billing,
+      handoffs: store.handoffs,
+    });
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = `SAMPLE_CareFlow_${shift}_인수인계장.xlsx`;
+    anchor.click();
+    URL.revokeObjectURL(url);
+    setMessage("SAMPLE 교대 인수인계장 XLSX 다운로드를 시작했습니다.");
+  };
+  return (
+    <div className="handoff-workspace">
+      <section className={`panel shift-banner ${info.className}`}>
+        <div>
+          <span className="section-kicker">SAMPLE SHIFT HANDOFF BOARD</span>
+          <h2>
+            {info.icon} {info.label} 인수인계 보드
+          </h2>
+          <p>
+            {info.time} · 현재 시간에 맞춰 자동 선택됨 ·{" "}
+            {locked[shift] ? "최종 승인 잠금" : "작성 가능"}
+          </p>
+        </div>
+        <div className="font-handoff-actions">
+          <button className="outline-button" onClick={() => window.print()}>
+            🖨 인쇄
+          </button>
+          <button
+            className="outline-button"
+            onClick={() => void downloadXlsx()}
+          >
+            📊 XLSX 다운로드
+          </button>
+        </div>
+      </section>
+      <section className="panel">
+        <div className="shift-selector">
+          {(Object.keys(shiftInfo) as ShiftName[]).map((item) => (
+            <button
+              key={item}
+              className={
+                shift === item ? `active ${shiftInfo[item].className}` : ""
+              }
+              onClick={() => setShift(item)}
+            >
+              {shiftInfo[item].icon} {item}
+              <small>{shiftInfo[item].time}</small>
+            </button>
+          ))}
+        </div>
+        <div className="handoff-controls">
+          <div className="segmented">
+            {["전체", "식사 미수행", "배변 체크 필요", "투약 예정"].map(
+              (item) => (
+                <button
+                  key={item}
+                  className={quickFilter === item ? "active" : ""}
+                  onClick={() => setQuickFilter(item)}
+                >
+                  {item}
+                </button>
+              ),
+            )}
+          </div>
+          <button
+            className="primary-button"
+            disabled={locked[shift]}
+            onClick={() => void signOff()}
+          >
+            {locked[shift]
+              ? "🔒 인수인계 잠금 완료"
+              : `✅ ${shift} 근무 인수인계 완료 승인`}
+          </button>
+        </div>
+        {message && (
+          <p
+            className={message.includes("실패") ? "form-error" : "form-success"}
+          >
+            {message}
+          </p>
+        )}
+        <div className="table-wrap handoff-table">
+          <table>
+            <thead>
+              <tr>
+                <th>병실</th>
+                <th>환자명</th>
+                <th>중증도</th>
+                <th className="shift-col day">
+                  ☀️ Day
+                  <br />
+                  <small>07:00–15:00</small>
+                </th>
+                <th className="shift-col evening">
+                  ⛅ Evening
+                  <br />
+                  <small>15:00–23:00</small>
+                </th>
+                <th className="shift-col night">
+                  🌙 Night
+                  <br />
+                  <small>23:00–07:00</small>
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {filteredPatients.map((patient) => {
+                const key = `${shift}:${patient.id}`;
+                return (
+                  <tr key={patient.id}>
+                    <td>
+                      <b>{patient.room}호</b>
+                      <small>{patient.bed}번</small>
+                    </td>
+                    <td>
+                      <b>{patient.display_name}</b>
+                      <small>{patient.patient_code}</small>
+                    </td>
+                    <td>
+                      <span
+                        className={`state ${patient.emergency_note && /낙상|위험|응급/i.test(patient.emergency_note) ? "danger" : "good"}`}
+                      >
+                        {patient.emergency_note &&
+                        /낙상|위험|응급/i.test(patient.emergency_note)
+                          ? "주의⚠️"
+                          : "안정"}
+                      </span>
+                    </td>
+                    {(["Day", "Evening", "Night"] as ShiftName[]).map(
+                      (column) => {
+                        const columnNote = noteFor(patient.id, column);
+                        return (
+                          <td
+                            key={column}
+                            className={`shift-cell ${column.toLowerCase()} ${column === shift ? "current" : ""}`}
+                          >
+                            {column === shift ? (
+                              <>
+                                <textarea
+                                  value={drafts[key] ?? ""}
+                                  onChange={(event) =>
+                                    setDraft(patient.id, event.target.value)
+                                  }
+                                  onBlur={() => void saveDraft(patient)}
+                                  placeholder={
+                                    locked[shift]
+                                      ? "잠금된 인계입니다"
+                                      : "SAMPLE 특이사항을 입력하세요"
+                                  }
+                                  disabled={locked[shift]}
+                                  aria-label={`${patient.display_name} ${column} 인계`}
+                                />
+                                <button
+                                  className="outline-button mini"
+                                  onClick={() => void saveNote(patient)}
+                                  disabled={locked[shift]}
+                                >
+                                  저장
+                                </button>
+                              </>
+                            ) : (
+                              <span>
+                                {columnNote?.content ?? "SAMPLE 특이사항 없음"}
+                              </span>
+                            )}
+                          </td>
+                        );
+                      },
+                    )}
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+        <div className="handoff-summary">
+          <span>
+            금일 총원: <b>{store.patients.length}명</b>
+          </span>
+          <span>
+            현재 필터: <b>{quickFilter}</b>
+          </span>
+          <span>
+            미입력 병실:{" "}
+            <b>
+              {
+                filteredPatients.filter(
+                  (patient) =>
+                    !noteFor(patient.id, shift) &&
+                    !drafts[`${shift}:${patient.id}`],
+                ).length
+              }
+              개
+            </b>
+          </span>
+        </div>
+      </section>
+    </div>
+  );
+}
+
+const exportLabels: Record<SampleWorkbookType, string> = {
+  physical_therapy: "SAMPLE 물리치료 시간표",
+  billing: "SAMPLE 환자별 수납 현황",
+  patient_status: "SAMPLE 환자 상태·활력징후",
+  medication_infusion: "SAMPLE 복약·수액 시간표",
+  shift_handoff: "SAMPLE 교대 인수인계장",
+};
+const therapyTimes = [
+  "08:30",
+  "09:20",
+  "10:10",
+  "11:00",
+  "13:00",
+  "13:50",
+  "14:40",
+  "15:30",
+];
+const koreaDate = (value: string) =>
+  new Intl.DateTimeFormat("ko-KR", {
+    dateStyle: "medium",
+    timeStyle: "short",
+    timeZone: "Asia/Seoul",
+  }).format(new Date(value));
+const localDate = () =>
+  new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Seoul" }).format(
+    new Date(),
+  );
+
+function ExcelWorkspace({
+  store,
+  onSaved,
+}: {
+  store: Store;
+  onSaved: () => Promise<void>;
+}) {
+  const [kind, setKind] = useState<SampleWorkbookType>("physical_therapy");
+  const [saving, setSaving] = useState(false);
+  const [message, setMessage] = useState("");
+  const [therapyDate, setTherapyDate] = useState(localDate());
+  const [therapyTime, setTherapyTime] = useState(therapyTimes[0]);
+  const [therapyBed, setTherapyBed] = useState("1");
+  const [therapyPatient, setTherapyPatient] = useState("");
+  const [billingDate, setBillingDate] = useState(localDate());
+  const [billingPatient, setBillingPatient] = useState("");
+  const occupied = store.therapy.filter(
+    (entry) => entry.schedule_date === therapyDate,
+  ).length;
+  const saveTherapy = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!supabase || !therapyPatient) return;
+    const bedNumber = Number(therapyBed);
+    if (!/^\d{2}:\d{2}$/.test(therapyTime)) {
+      setMessage("SAMPLE 치료 시간은 24시간 형식으로 직접 입력하세요.");
+      return;
+    }
+    if (!Number.isInteger(bedNumber) || bedNumber < 1 || bedNumber > 6) {
+      setMessage("SAMPLE 치료 베드는 1부터 6 사이의 숫자로 입력하세요.");
+      return;
+    }
+    setSaving(true);
+    setMessage("");
+    const selected = store.therapy.some(
+      (entry) =>
+        entry.schedule_date === therapyDate &&
+        entry.time_slot.slice(0, 5) === therapyTime &&
+        entry.bed_number === bedNumber,
+    );
+    if (selected) {
+      setSaving(false);
+      setMessage("SAMPLE 같은 날짜·시간·치료베드는 이미 배정되어 있습니다.");
+      return;
+    }
+    const weekday = new Date(`${therapyDate}T12:00:00`).getDay();
+    if (weekday === 0 || weekday === 6) {
+      setSaving(false);
+      setMessage(
+        "SAMPLE 치료 시간표는 월요일부터 금요일까지만 입력할 수 있습니다.",
+      );
+      return;
+    }
+    const { error } = await supabase
+      .from("sample_therapy_schedule_entries")
+      .insert({
+        patient_id: therapyPatient,
+        schedule_date: therapyDate,
+        time_slot: therapyTime,
+        bed_number: bedNumber,
+        therapy_type: "SAMPLE 물리치료",
+        status: "SAMPLE 예정",
+        note: "SAMPLE MOCKUP 웹 치료 일정",
+        data_origin: "SAMPLE",
+      });
+    setSaving(false);
+    if (error) {
+      setMessage(`저장 실패: ${formatDbError(error)}`);
+      return;
+    }
+    setMessage("SAMPLE 치료 일정이 브라우저에 저장되었습니다.");
+    await onSaved();
+  };
+  const saveBilling = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!supabase || !billingPatient) return;
+    const formElement = event.currentTarget;
+    const form = new FormData(formElement);
+    setSaving(true);
+    setMessage("");
+    const { error } = await supabase
+      .from("sample_billing_records")
+      .insert({
+        patient_id: billingPatient,
+        billing_date: billingDate,
+        item_name: sample(String(form.get("item_name") ?? "")),
+        amount_won: Number(form.get("amount_won") ?? 0),
+        payment_status: "SAMPLE 수납완료",
+        note: sample(String(form.get("note") ?? "MOCKUP 수납 기록")),
+        data_origin: "SAMPLE",
+      });
+    setSaving(false);
+    if (error) {
+      setMessage(`저장 실패: ${formatDbError(error)}`);
+      return;
+    }
+    formElement.reset();
+    setMessage("SAMPLE 수납 기록이 브라우저에 저장되었습니다.");
+    await onSaved();
+  };
+  const downloadBlob = (blob: Blob, fileName: string) => {
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = fileName;
+    anchor.rel = "noopener";
+    document.body.appendChild(anchor);
+    anchor.click();
+    anchor.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1500);
+  };
+  const createAndStore = async () => {
+    if (!supabase) return;
+    setSaving(true);
+    setMessage("");
+    const now = new Date().toISOString();
+    const fileName = sampleExportFileName(kind, now);
+    try {
+      const blob = await createSampleWorkbook({
+        exportType: kind,
+        createdAt: now,
+        lastEditedAt: now,
+        patients: store.patients,
+        vitals: store.vitals,
+        infusions: store.infusions,
+        medications: store.medications,
+        therapy: store.therapy,
+        billing: store.billing,
+      });
+      downloadBlob(blob, fileName);
+      const path = `SAMPLE/${kind}/${fileName}`;
+      const file = new File([blob], fileName, {
+        type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      });
+      const uploaded = await supabase.storage
+        .from("sample-exports")
+        .upload(path, file, { contentType: file.type, upsert: false });
+      if (uploaded.error) throw uploaded.error;
+      const saved = await supabase
+        .from("sample_export_files")
+        .insert({
+          data_origin: "SAMPLE",
+          file_name: fileName,
+          export_type: kind,
+          storage_bucket: "sample-exports",
+          storage_path: path,
+          file_size_bytes: file.size,
+          created_at: now,
+          updated_at: now,
+          created_by: "SAMPLE CareFlow 엑셀 작업공간",
+          last_edited_by: "SAMPLE CareFlow 엑셀 작업공간",
+          note: "SAMPLE MOCKUP 엑셀 파일",
+          workbook_metadata: {
+            data_origin: "SAMPLE",
+            created_at: now,
+            last_edited_at: now,
+            template: exportLabels[kind],
+          },
+        });
+      if (saved.error) throw saved.error;
+      setMessage(
+        "SAMPLE XLSX가 생성되어 기기 로컬과 비공개 Supabase Storage·DB 보관함에 저장되었습니다.",
+      );
+      await onSaved();
+    } catch (error) {
+      setMessage(
+        `생성 실패: ${error instanceof Error ? error.message : "SAMPLE XLSX 생성 오류"}`,
+      );
+    } finally {
+      setSaving(false);
+    }
+  };
+  const download = async (file: ExportFile) => {
+    if (!supabase) return;
+    const result = await supabase.storage
+      .from(file.storage_bucket)
+      .download(file.storage_path);
+    if (result.error) {
+      setMessage(`다운로드 실패: ${formatDbError(result.error)}`);
+      return;
+    }
+    downloadBlob(result.data, file.file_name);
+    setMessage("SAMPLE XLSX 다운로드를 시작했습니다.");
+  };
+  return (
+    <div className="excel-workspace">
+      <section className="panel">
+        <Title ey="SAMPLE EXCEL WORKSPACE" title="SAMPLE 엑셀 작업공간" />
+        <p className="muted">
+          실제 환자·수납 정보는 입력하지 않습니다. 생성하는 모든 XLSX에는 SAMPLE
+          / MOCKUP 표시와 생성 일시·마지막 편집 일시가 포함됩니다.
+        </p>
+        <div className="export-type-grid">
+          {(Object.keys(exportLabels) as SampleWorkbookType[]).map((type) => (
+            <button
+              key={type}
+              className={kind === type ? "export-type active" : "export-type"}
+              onClick={() => setKind(type)}
+            >
+              <b>{exportLabels[type]}</b>
+              <small>
+                {type === "physical_therapy"
+                  ? "SAMPLE 월~금 · 6베드 · 8타임 · 중복 확인"
+                  : type === "billing"
+                    ? "SAMPLE 환자별 수납 항목·금액 표"
+                    : type === "patient_status"
+                      ? "SAMPLE 상태·활력징후 요약 표"
+                      : "SAMPLE 복약·수액 일정 표"}
+              </small>
+            </button>
+          ))}
+        </div>
+        <div className="excel-create-row">
+          <div>
+            <b>{exportLabels[kind]}</b>
+            <small>
+              생성일시 및 마지막 편집일시는 같은 시각으로 기록되며, 이후 새로
+              만들면 새 SAMPLE 파일 버전으로 보관됩니다.
+            </small>
+          </div>
+          <button
+            className="primary-button"
+            disabled={saving}
+            onClick={() => void createAndStore()}
+          >
+            {saving ? "SAMPLE 생성·저장 중…" : "SAMPLE XLSX 생성·저장"}
+          </button>
+        </div>
+        {message && (
+          <p
+            className={message.includes("실패") ? "form-error" : "form-success"}
+          >
+            {message}
+          </p>
+        )}
+      </section>
+      <div className="two-col">
+        <section className="panel">
+          <Title
+            ey="SAMPLE THERAPY SCHEDULE"
+            title="SAMPLE 물리치료 일정 입력"
+          />
+          <p className="muted">
+            치료 시간과 치료 베드 번호는 키보드로 직접 입력합니다. 월~금,
+            1~6베드 기준이며 같은 날짜·시간·치료베드는 중복 저장되지 않습니다.
+          </p>
+          <form className="data-form" onSubmit={saveTherapy}>
+            <label>
+              SAMPLE 치료 날짜
+              <input
+                type="date"
+                value={therapyDate}
+                onChange={(event) => setTherapyDate(event.target.value)}
+                required
+              />
+            </label>
+            <label>
+              SAMPLE 치료 시간
+              <input
+                type="time"
+                value={therapyTime}
+                onChange={(event) => setTherapyTime(event.target.value)}
+                required
+              />
+            </label>
+            <label>
+              SAMPLE 치료 베드
+              <input
+                type="number"
+                min="1"
+                max="6"
+                step="1"
+                inputMode="numeric"
+                value={therapyBed}
+                onChange={(event) => setTherapyBed(event.target.value)}
+                required
+              />
+            </label>
+            <label>
+              SAMPLE 환자
+              <select
+                value={therapyPatient}
+                onChange={(event) => setTherapyPatient(event.target.value)}
+                required
+              >
+                <option value="">SAMPLE 환자 선택</option>
+                {store.patients.map((patient) => (
+                  <option key={patient.id} value={patient.id}>
+                    {patient.display_name} · {patient.room}호
+                  </option>
+                ))}
+              </select>
+            </label>
+            <div className="full form-actions">
+              <button className="primary-button" disabled={saving}>
+                {saving ? "SAMPLE 저장 중…" : "SAMPLE 치료 일정 저장"}
+              </button>
+              <span className="table-note">
+                SAMPLE {therapyDate} 배정 {occupied}/48칸
+              </span>
+            </div>
+          </form>
+        </section>
+        <section className="panel">
+          <Title ey="SAMPLE BILLING INPUT" title="SAMPLE 수납 기록 입력" />
+          <p className="muted">
+            발표용 SAMPLE 수납 항목만 저장하며, 생성한 수납 현황 XLSX에
+            반영됩니다.
+          </p>
+          <form className="data-form" onSubmit={saveBilling}>
+            <label>
+              SAMPLE 수납 날짜
+              <input
+                type="date"
+                value={billingDate}
+                onChange={(event) => setBillingDate(event.target.value)}
+                required
+              />
+            </label>
+            <label>
+              SAMPLE 환자
+              <select
+                value={billingPatient}
+                onChange={(event) => setBillingPatient(event.target.value)}
+                required
+              >
+                <option value="">SAMPLE 환자 선택</option>
+                {store.patients.map((patient) => (
+                  <option key={patient.id} value={patient.id}>
+                    {patient.display_name} · {patient.room}호
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              SAMPLE 수납 항목
+              <input
+                required
+                name="item_name"
+                placeholder="예: SAMPLE 물리치료"
+              />
+            </label>
+            <label>
+              SAMPLE 금액(원)
+              <input
+                required
+                name="amount_won"
+                type="number"
+                min="0"
+                step="1"
+                inputMode="numeric"
+                placeholder="예: 30000"
+              />
+            </label>
+            <label className="full">
+              SAMPLE 메모
+              <input name="note" placeholder="예: SAMPLE MOCKUP 수납 완료" />
+            </label>
+            <div className="full form-actions">
+              <button className="primary-button" disabled={saving}>
+                {saving ? "SAMPLE 저장 중…" : "SAMPLE 수납 기록 저장"}
+              </button>
+            </div>
+          </form>
+        </section>
+      </div>
+      <section className="panel">
+        <Title
+          ey="SAMPLE EXCEL ARCHIVE"
+          title={`SAMPLE 엑셀 보관함 (${store.exportFiles.length}개)`}
+        />
+        <p className="muted">
+          파일은 비공개 `sample-exports` 보관함에 저장되고, 이 화면에서만 SAMPLE
+          파일 목록과 다운로드를 제공합니다.
+        </p>
+        <div className="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>SAMPLE 파일명</th>
+                <th>SAMPLE 종류</th>
+                <th>SAMPLE 생성 일시</th>
+                <th>SAMPLE 마지막 편집 일시</th>
+                <th>크기</th>
+                <th>다운로드</th>
+              </tr>
+            </thead>
+            <tbody>
+              {store.exportFiles.length ? (
+                store.exportFiles.map((file) => (
+                  <tr key={file.id}>
+                    <td>
+                      <b>{file.file_name}</b>
+                      <small>{file.note}</small>
+                    </td>
+                    <td>{exportLabels[file.export_type]}</td>
+                    <td>
+                      {koreaDate(file.created_at)}
+                      <small>{file.created_by}</small>
+                    </td>
+                    <td>
+                      {koreaDate(file.updated_at)}
+                      <small>{file.last_edited_by}</small>
+                    </td>
+                    <td>
+                      {Math.max(1, Math.ceil(file.file_size_bytes / 1024))} KB
+                    </td>
+                    <td>
+                      <button
+                        className="outline-button"
+                        onClick={() => void download(file)}
+                      >
+                        SAMPLE 다운로드
+                      </button>
+                    </td>
+                  </tr>
+                ))
+              ) : (
+                <tr>
+                  <td colSpan={6}>SAMPLE MOCKUP 생성 파일이 없습니다.</td>
+                </tr>
+              )}
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+  );
+}
+
+function InputPanel({
+  patients,
+  staff,
+  kind,
+  setKind,
+  onSaved,
+}: {
+  patients: Patient[];
+  staff: Staff[];
+  kind: InputKind;
+  setKind: (kind: InputKind) => void;
+  onSaved: () => Promise<void>;
+}) {
+  const [message, setMessage] = useState("");
+  const [saving, setSaving] = useState(false);
+  const patientOptions = (
+    <select name="patient_id" required>
+      <option value="">SAMPLE 환자 선택</option>
+      {patients.map((patient) => (
+        <option value={patient.id} key={patient.id}>
+          {patient.display_name} · {patient.room}호
+        </option>
+      ))}
+    </select>
+  );
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!supabase) return;
+    const formElement = event.currentTarget;
+    const form = new FormData(formElement);
+    const value = (name: string) => String(form.get(name) ?? "").trim();
+    const number = (name: string) => {
+      const raw = value(name);
+      return raw ? Number(raw) : null;
+    };
+    setSaving(true);
+    setMessage("");
+    let error: Error | null = null;
+    if (kind === "patient")
+      ({ error } = await supabase
+        .from("patients")
+        .insert({
+          patient_code: sample(value("patient_code")),
+          display_name: sample(value("display_name")),
+          birth_date: value("birth_date") || null,
+          birth_year: value("birth_date")
+            ? legacyBirthYear(value("birth_date"))
+            : number("birth_year"),
+          ward: sample(value("ward")),
+          room: sample(value("room")),
+          bed: sample(value("bed")),
+          status: "입원",
+          display_order:
+            Math.max(
+              0,
+              ...patients.map((patient) => patient.display_order || 0),
+            ) + 1,
+          emergency_note: value("emergency_note")
+            ? sample(value("emergency_note"))
+            : null,
+          data_origin: "SAMPLE",
+        }));
+    if (kind === "staff")
+      ({ error } = await supabase.from("staff").insert({
+        display_name: sample(value("display_name")),
+        role: value("role") || "간호사",
+        active: value("active") !== "false",
+        display_order:
+          Math.max(0, ...staff.map((person) => person.display_order || 0)) + 1,
+        data_origin: "SAMPLE",
+      }));
+    if (kind === "vital")
+      ({ error } = await supabase
+        .from("vital_signs")
+        .insert({
+          patient_id: value("patient_id"),
+          temperature_c: number("temperature_c"),
+          systolic_bp: number("systolic_bp"),
+          diastolic_bp: number("diastolic_bp"),
+          pulse: number("pulse"),
+          oxygen_saturation: number("oxygen_saturation"),
+          note: sample(value("note") || "활력징후 입력"),
+          data_origin: "SAMPLE",
+        }));
+    if (kind === "infusion")
+      ({ error } = await supabase
+        .from("infusion_records")
+        .insert({
+          patient_id: value("patient_id"),
+          fluid_name: sample(value("fluid_name")),
+          total_volume_ml: number("total_volume_ml"),
+          remaining_volume_ml: number("remaining_volume_ml"),
+          rate_ml_per_hour: number("rate_ml_per_hour"),
+          note: sample(value("note") || "수액 입력"),
+          data_origin: "SAMPLE",
+        }));
+    if (kind === "medication")
+      ({ error } = await supabase
+        .from("medication_orders")
+        .insert({
+          patient_id: value("patient_id"),
+          medication_name: sample(value("medication_name")),
+          dose: sample(value("dose")),
+          route: value("route") || "경구",
+          schedule_text: sample(value("schedule_text")),
+          note: sample(value("note") || "복약 입력"),
+          data_origin: "SAMPLE",
+        }));
+    if (kind === "handoff")
+      ({ error } = await supabase
+        .from("handoff_notes")
+        .insert({
+          patient_id: value("patient_id"),
+          shift_name: sample(value("shift_name")),
+          content: sample(value("content")),
+          priority: "일반",
+          data_origin: "SAMPLE",
+        }));
+    if (kind === "alarm")
+      ({ error } = await supabase
+        .from("alarm_events")
+        .insert({
+          patient_id: value("patient_id"),
+          alarm_type: sample(value("alarm_type")),
+          message: sample(value("message")),
+          severity: value("severity"),
+          data_origin: "SAMPLE",
+        }));
+    setSaving(false);
+    if (error) {
+      setMessage(`저장 실패: ${formatDbError(error)}`);
+      return;
+    }
+    formElement.reset();
+    setMessage("SAMPLE MOCKUP 데이터가 Supabase 브라우저에 저장되었습니다.");
+    await onSaved();
+  }
+  const fields =
+    kind === "patient" ? (
+      <>
+        <label>
+          SAMPLE 환자 코드
+          <input required name="patient_code" placeholder="예: SAMPLE-P-004" />
+        </label>
+        <label>
+          SAMPLE 표시 이름
+          <input
+            required
+            name="display_name"
+            placeholder="예: SAMPLE 샘플환자 D"
+          />
+        </label>
+        <label>
+          생년월일
+          <input name="birth_date" type="date" />
+        </label>
+        <label>
+          SAMPLE 병동
+          <input required name="ward" defaultValue="SAMPLE 요양병동" />
+        </label>
+        <label>
+          SAMPLE 병실
+          <select required name="room">
+            {roomDefinitions.map((room) => (
+              <option key={room.room} value={room.room}>
+                {room.label}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          SAMPLE 침상 번호
+          <input
+            required
+            name="bed"
+            type="number"
+            min="1"
+            max="6"
+            step="1"
+            inputMode="numeric"
+            defaultValue="1"
+          />
+        </label>
+        <label>
+          SAMPLE 특이사항
+          <input name="emergency_note" placeholder="예: SAMPLE 특이사항 없음" />
+        </label>
+      </>
+    ) : kind === "staff" ? (
+      <>
+        <label>
+          SAMPLE 의료진 이름
+          <input required name="display_name" placeholder="예: SAMPLE 홍길동" />
+        </label>
+        <label>
+          직무
+          <select required name="role" defaultValue="간호사">
+            <option value="간호사">간호사</option>
+            <option value="의사">의사</option>
+          </select>
+        </label>
+        <label>
+          근무 상태
+          <select required name="active" defaultValue="true">
+            <option value="true">근무중</option>
+            <option value="false">휴무</option>
+          </select>
+        </label>
+        <p className="muted full sample-form-note">
+          의사와 간호사 모두 SAMPLE/MOCKUP 의료진 목록으로 관리됩니다.
+        </p>
+      </>
+    ) : kind === "vital" ? (
+      <>
+        <label>대상 환자{patientOptions}</label>
+        <label>
+          체온(°C)
+          <input
+            name="temperature_c"
+            type="number"
+            step="0.1"
+            inputMode="decimal"
+            required
+          />
+        </label>
+        <label>
+          수축기 혈압
+          <input
+            name="systolic_bp"
+            type="number"
+            step="1"
+            inputMode="numeric"
+            required
+          />
+        </label>
+        <label>
+          이완기 혈압
+          <input
+            name="diastolic_bp"
+            type="number"
+            step="1"
+            inputMode="numeric"
+            required
+          />
+        </label>
+        <label>
+          맥박
+          <input
+            name="pulse"
+            type="number"
+            step="1"
+            inputMode="numeric"
+            required
+          />
+        </label>
+        <label>
+          산소포화도(%)
+          <input
+            name="oxygen_saturation"
+            type="number"
+            step="0.1"
+            inputMode="decimal"
+            required
+          />
+        </label>
+        <label className="full">
+          SAMPLE 메모
+          <input name="note" placeholder="예: SAMPLE 측정 기록" />
+        </label>
+      </>
+    ) : kind === "infusion" ? (
+      <>
+        <label>대상 환자{patientOptions}</label>
+        <label>
+          SAMPLE 수액명
+          <input
+            required
+            name="fluid_name"
+            placeholder="예: SAMPLE 생리식염수"
+          />
+        </label>
+        <label>
+          총 용량(ml)
+          <input
+            required
+            name="total_volume_ml"
+            type="number"
+            min="0"
+            step="1"
+            inputMode="numeric"
+          />
+        </label>
+        <label>
+          남은 용량(ml)
+          <input
+            required
+            name="remaining_volume_ml"
+            type="number"
+            min="0"
+            step="1"
+            inputMode="numeric"
+          />
+        </label>
+        <label>
+          속도(ml/h)
+          <input
+            required
+            name="rate_ml_per_hour"
+            type="number"
+            min="0"
+            step="0.1"
+            inputMode="decimal"
+          />
+        </label>
+        <label>
+          SAMPLE 메모
+          <input name="note" placeholder="예: SAMPLE 수액 시작" />
+        </label>
+      </>
+    ) : kind === "medication" ? (
+      <>
+        <label>대상 환자{patientOptions}</label>
+        <label>
+          SAMPLE 약품명
+          <input
+            required
+            name="medication_name"
+            placeholder="예: SAMPLE 발표용 약품"
+          />
+        </label>
+        <label>
+          SAMPLE 용량
+          <input required name="dose" placeholder="예: SAMPLE 1정" />
+        </label>
+        <label>
+          투여 경로
+          <input name="route" placeholder="예: 경구" />
+        </label>
+        <label>
+          SAMPLE 일정
+          <input required name="schedule_text" placeholder="예: SAMPLE 09:00" />
+        </label>
+        <label>
+          SAMPLE 메모
+          <input name="note" placeholder="예: SAMPLE 복약 예정" />
+        </label>
+      </>
+    ) : kind === "handoff" ? (
+      <>
+        <label>대상 환자{patientOptions}</label>
+        <label>
+          SAMPLE 근무 교대
+          <input
+            required
+            name="shift_name"
+            placeholder="예: SAMPLE 오전 인수인계"
+          />
+        </label>
+        <label className="full">
+          SAMPLE 인수인계 내용
+          <textarea
+            required
+            name="content"
+            placeholder="예: SAMPLE 활력징후 확인 필요"
+          />
+        </label>
+      </>
+    ) : (
+      <>
+        <label>대상 환자{patientOptions}</label>
+        <label>
+          SAMPLE 알림 종류
+          <input
+            required
+            name="alarm_type"
+            placeholder="예: SAMPLE 체온 주의"
+          />
+        </label>
+        <label>
+          심각도
+          <select name="severity">
+            <option>정보</option>
+            <option>주의</option>
+            <option>긴급</option>
+          </select>
+        </label>
+        <label className="full">
+          SAMPLE 알림 내용
+          <textarea
+            required
+            name="message"
+            placeholder="예: SAMPLE 체온 상태를 확인하세요."
+          />
+        </label>
+      </>
+    );
+  return (
+    <section className="panel">
+      <Title ey="SAMPLE INPUT" title="SAMPLE 데이터 입력" />
+      <p className="muted">
+        환자와 의사·간호사 정보를 포함한 SAMPLE / MOCKUP 전용 데이터가 저장되고,
+        모든 화면의 표와 카드에 반영됩니다.
+      </p>
+      <div className="segmented">
+        {(
+          [
+            "patient",
+            "staff",
+            "vital",
+            "infusion",
+            "medication",
+            "handoff",
+            "alarm",
+          ] as InputKind[]
+        ).map((item) => (
+          <button
+            key={item}
+            className={kind === item ? "active" : ""}
+            onClick={() => setKind(item)}
+          >
+            {
+              (
+                {
+                  patient: "환자",
+                  staff: "의사·간호사",
+                  vital: "활력징후",
+                  infusion: "수액",
+                  medication: "복약",
+                  handoff: "인수인계",
+                  alarm: "알림",
+                } as Record<InputKind, string>
+              )[item]
+            }
+          </button>
+        ))}
+      </div>
+      <form className="data-form" onSubmit={submit}>
+        {fields}
+        <div className="full form-actions">
+          <button className="primary-button" disabled={saving}>
+            {saving ? "SAMPLE 저장 중…" : "이 브라우저에 저장"}
+          </button>
+          {message && (
+            <span
+              className={
+                message.startsWith("저장 실패") ? "form-error" : "form-success"
+              }
+            >
+              {message}
+            </span>
+          )}
+        </div>
+      </form>
+    </section>
+  );
+}
+
+function StaffManagement({
+  staff,
+  onSaved,
+}: {
+  staff: Staff[];
+  onSaved: () => Promise<void>;
+}) {
+  const [orderedStaff, setOrderedStaff] = useState<Staff[]>([]);
+  const [editingId, setEditingId] = useState("");
+  const [draftName, setDraftName] = useState("");
+  const [draftRole, setDraftRole] = useState("간호사");
+  const [draftActive, setDraftActive] = useState(true);
+  const [busyId, setBusyId] = useState("");
+  const [message, setMessage] = useState("");
+  const displayedStaff =
+    orderedStaff.length === staff.length &&
+    orderedStaff.every((person, index) => person.id === staff[index]?.id)
+      ? orderedStaff
+      : staff;
+
+  const startEditing = (person: Staff) => {
+    setEditingId(person.id);
+    setDraftName(person.display_name.replace(/^SAMPLE\s*/, ""));
+    setDraftRole(person.role);
+    setDraftActive(person.active);
+    setMessage("");
+  };
+  const saveStaff = async (event: FormEvent<HTMLFormElement>, person: Staff) => {
+    event.preventDefault();
+    if (!supabase || !draftName.trim()) return;
+    setBusyId(person.id);
+    setMessage("");
+    const { error } = await supabase
+      .from("staff")
+      .update({
+        display_name: sample(draftName.trim()),
+        role: draftRole,
+        active: draftActive,
+        updated_at: new Date().toISOString(),
+      })
+      .eq("id", person.id)
+      .eq("data_origin", "SAMPLE");
+    setBusyId("");
+    if (error) {
+      setMessage(`저장 실패: ${formatDbError(error)}`);
+      return;
+    }
+    setEditingId("");
+    setOrderedStaff([]);
+    setMessage("SAMPLE 의료진 정보가 브라우저에 저장되었습니다.");
+    await onSaved();
+  };
+  const moveStaff = (index: number, direction: -1 | 1) => {
+    const next = [...displayedStaff];
+    const target = index + direction;
+    if (!next[target]) return;
+    [next[index], next[target]] = [next[target], next[index]];
+    setOrderedStaff(next);
+    setMessage("순서가 변경되었습니다. 아래 저장 버튼을 눌러 반영하세요.");
+  };
+  const saveStaffOrder = async () => {
+    if (!supabase) return;
+    setBusyId("order");
+    setMessage("");
+    const results = await Promise.all(
+      displayedStaff.map((person, index) =>
+        supabase
+          .from("staff")
+          .update({
+            display_order: index + 1,
+            updated_at: new Date().toISOString(),
+          })
+          .eq("id", person.id)
+          .eq("data_origin", "SAMPLE"),
+      ),
+    );
+    setBusyId("");
+    const error = results.find((result) => result.error)?.error;
+    if (error) {
+      setMessage(`순서 저장 실패: ${formatDbError(error)}`);
+      return;
+    }
+    setOrderedStaff([]);
+    setMessage("SAMPLE 의료진 표시 순서가 브라우저에 저장되었습니다.");
+    await onSaved();
+  };
+  return (
+    <section className="panel staff-manager">
+      <Title ey="SAMPLE STAFF MANAGER" title="SAMPLE 의사·간호사 관리" />
+      <p className="muted">
+        SAMPLE 의료진의 이름·직무·근무 상태를 수정하고, 위·아래 버튼으로 표시 순서를 변경할 수 있습니다.
+      </p>
+      <div className="staff-manager-list">
+        {displayedStaff.map((person, index) => (
+          <article className="staff-manager-row" key={person.id}>
+            <div className="staff-manager-summary">
+              <span className="staff-manager-index">{index + 1}</span>
+              <div>
+                <b>{person.display_name}</b>
+                <small>
+                  {person.role} · {person.active ? "근무중" : "휴무"}
+                </small>
+              </div>
+            </div>
+            <div className="row-actions staff-manager-actions">
+              <button
+                className="outline-button"
+                aria-label={`${person.display_name} 수정`}
+                onClick={() => startEditing(person)}
+              >
+                수정
+              </button>
+              <button
+                className="outline-button"
+                aria-label={`${person.display_name} 위로`}
+                disabled={index === 0 || busyId !== ""}
+                onClick={() => moveStaff(index, -1)}
+              >
+                ↑
+              </button>
+              <button
+                className="outline-button"
+                aria-label={`${person.display_name} 아래로`}
+                disabled={index === displayedStaff.length - 1 || busyId !== ""}
+                onClick={() => moveStaff(index, 1)}
+              >
+                ↓
+              </button>
+            </div>
+            {editingId === person.id && (
+              <form className="staff-edit-form" onSubmit={(event) => void saveStaff(event, person)}>
+                <label>
+                  이름
+                  <input value={draftName} onChange={(event) => setDraftName(event.target.value)} required />
+                </label>
+                <label>
+                  직무
+                  <select value={draftRole} onChange={(event) => setDraftRole(event.target.value)}>
+                    <option value="간호사">간호사</option>
+                    <option value="의사">의사</option>
+                  </select>
+                </label>
+                <label>
+                  상태
+                  <select value={draftActive ? "true" : "false"} onChange={(event) => setDraftActive(event.target.value === "true")}>
+                    <option value="true">근무중</option>
+                    <option value="false">휴무</option>
+                  </select>
+                </label>
+                <button className="primary-button" disabled={busyId === person.id}>
+                  {busyId === person.id ? "저장 중…" : "수정 저장"}
+                </button>
+              </form>
+            )}
+          </article>
+        ))}
+      </div>
+      <div className="form-actions staff-order-actions">
+        <button className="primary-button" disabled={busyId !== "" || displayedStaff.length < 2} onClick={() => void saveStaffOrder()}>
+          SAMPLE 의료진 순서 저장
+        </button>
+        {message && (
+          <span className={message.includes("실패") ? "form-error" : "form-success"}>{message}</span>
+        )}
+      </div>
+    </section>
+  );
+}
+
+function PatientManagement({
+  patients,
+  onSaved,
+}: {
+  patients: Patient[];
+  onSaved: () => Promise<void>;
+}) {
+  const [message, setMessage] = useState("");
+  const [busyId, setBusyId] = useState("");
+  const ordered = useMemo(
+    () =>
+      [...patients].sort(
+        (a, b) =>
+          a.display_order - b.display_order ||
+          a.room.localeCompare(b.room) ||
+          a.bed.localeCompare(b.bed),
+      ),
+    [patients],
+  );
+  const roomBed = (roomValue: string, bedValue: string) => {
+    const room = sample(roomValue);
+    const roomDefinition = roomDefinitions.find((item) => item.room === room);
+    const bedNumber = Number(bedValue);
+    if (
+      !roomDefinition ||
+      !Number.isInteger(bedNumber) ||
+      bedNumber < 1 ||
+      bedNumber > roomDefinition.beds
+    )
+      return null;
+    return { room, bed: sample(String(bedNumber)) };
+  };
+  const setResult = async (text: string) => {
+    setMessage(text);
+    await onSaved();
+  };
+  const addPatient = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!supabase) return;
+    const formElement = event.currentTarget;
+    const form = new FormData(formElement);
+    const value = (name: string) => String(form.get(name) ?? "").trim();
+    const placement = roomBed(value("room"), value("bed"));
+    if (!placement) {
+      setMessage(
+        "SAMPLE 병실별 침상 수를 확인하세요. 101~103호는 1~4번, 201~202호는 1~6번입니다.",
+      );
+      return;
+    }
+    if (
+      patients.some(
+        (patient) =>
+          patient.room === placement.room && patient.bed === placement.bed,
+      )
+    ) {
+      setMessage("SAMPLE 해당 병실·침상에는 이미 환자가 있습니다.");
+      return;
+    }
+    setBusyId("add");
+    setMessage("");
+    const { error } = await supabase
+      .from("patients")
+      .insert({
+        patient_code: sample(value("patient_code")),
+        display_name: sample(value("display_name")),
+        birth_date: value("birth_date") || null,
+        birth_year: value("birth_date")
+          ? legacyBirthYear(value("birth_date"))
+          : null,
+        ward: sample(value("ward") || "요양병동"),
+        room: placement.room,
+        bed: placement.bed,
+        status: "입원",
+        emergency_note: value("emergency_note")
+          ? sample(value("emergency_note"))
+          : "SAMPLE MOCKUP 특이사항 없음",
+        data_origin: "SAMPLE",
+        display_order:
+          Math.max(0, ...ordered.map((patient) => patient.display_order || 0)) +
+          1,
+      });
+    setBusyId("");
+    if (error) {
+      setMessage(`저장 실패: ${formatDbError(error)}`);
+      return;
+    }
+    formElement.reset();
+    await setResult("SAMPLE MOCKUP 환자가 DB에 추가되었습니다.");
+  };
+  const savePlacement = async (
+    event: FormEvent<HTMLFormElement>,
+    patient: Patient,
+  ) => {
+    event.preventDefault();
+    if (!supabase) return;
+    const formElement = event.currentTarget;
+    const form = new FormData(formElement);
+    const placement = roomBed(
+      String(form.get("room") ?? ""),
+      String(form.get("bed") ?? ""),
+    );
+    if (!placement) {
+      setMessage("SAMPLE 병실별 침상 수를 확인하세요.");
+      return;
+    }
+    if (
+      patients.some(
+        (item) =>
+          item.id !== patient.id &&
+          item.room === placement.room &&
+          item.bed === placement.bed,
+      )
+    ) {
+      setMessage("SAMPLE 해당 병실·침상에는 이미 환자가 있습니다.");
+      return;
+    }
+    setBusyId(patient.id);
+    setMessage("");
+    const { error } = await supabase
+      .from("patients")
+      .update({ ...placement, updated_at: new Date().toISOString() })
+      .eq("id", patient.id)
+      .eq("data_origin", "SAMPLE")
+      .is("deleted_at", null);
+    setBusyId("");
+    if (error) {
+      setMessage(`저장 실패: ${formatDbError(error)}`);
+      return;
+    }
+    await setResult("SAMPLE 병실·침상 변경이 브라우저에 저장되었습니다.");
+  };
+  const movePatient = async (patient: Patient, direction: -1 | 1) => {
+    if (!supabase) return;
+    const index = ordered.findIndex((item) => item.id === patient.id);
+    const other = ordered[index + direction];
+    if (!other) return;
+    setBusyId(patient.id);
+    setMessage("");
+    const now = new Date().toISOString();
+    const [first, second] = await Promise.all([
+      supabase
+        .from("patients")
+        .update({ display_order: other.display_order, updated_at: now })
+        .eq("id", patient.id)
+        .eq("data_origin", "SAMPLE"),
+      supabase
+        .from("patients")
+        .update({ display_order: patient.display_order, updated_at: now })
+        .eq("id", other.id)
+        .eq("data_origin", "SAMPLE"),
+    ]);
+    setBusyId("");
+    if (first.error || second.error) {
+      setMessage(
+        `순서 변경 실패: ${formatDbError(first.error ?? second.error)}`,
+      );
+      return;
+    }
+    await setResult("SAMPLE 환자 표시 순서가 브라우저에 저장되었습니다.");
+  };
+  const removePatient = async (patient: Patient) => {
+    if (
+      !supabase ||
+      !window.confirm(
+        `${patient.display_name} 환자를 SAMPLE 목록에서 삭제할까요?\n기존 SAMPLE 기록은 보존되고 목록에서만 숨겨집니다.`,
+      )
+    )
+      return;
+    setBusyId(patient.id);
+    setMessage("");
+    const { error } = await supabase
+      .from("patients")
+      .update({
+        deleted_at: new Date().toISOString(),
+        emergency_note: "SAMPLE MOCKUP 목록에서 삭제됨",
+        updated_at: new Date().toISOString(),
+      })
+      .eq("id", patient.id)
+      .eq("data_origin", "SAMPLE")
+      .is("deleted_at", null);
+    setBusyId("");
+    if (error) {
+      setMessage(`삭제 실패: ${formatDbError(error)}`);
+      return;
+    }
+    await setResult(
+      "SAMPLE 환자를 목록에서 삭제했습니다. 기존 SAMPLE 기록은 보존됩니다.",
+    );
+  };
+  return (
+    <section className="panel patient-manager">
+      <Title ey="SAMPLE PATIENT MANAGER" title="SAMPLE 환자·병실 순서 관리" />
+      <p className="muted">
+        SAMPLE/MOCKUP 환자만 추가·이동·순서 변경할 수 있습니다. 삭제는 기록을
+        지우지 않는 SAMPLE 논리 삭제입니다.
+      </p>
+      <form className="data-form patient-add-form" onSubmit={addPatient}>
+        <label>
+          SAMPLE 환자 코드
+          <input required name="patient_code" placeholder="예: SAMPLE-P-005" />
+        </label>
+        <label>
+          SAMPLE 표시 이름
+          <input
+            required
+            name="display_name"
+            placeholder="예: SAMPLE 샘플환자 E"
+          />
+        </label>
+        <label>
+          생년월일
+          <input name="birth_date" type="date" />
+        </label>
+        <label>
+          SAMPLE 병동
+          <input name="ward" defaultValue="SAMPLE 요양병동" />
+        </label>
+        <label>
+          SAMPLE 병실
+          <select required name="room">
+            {roomDefinitions.map((room) => (
+              <option key={room.room} value={room.room}>
+                {room.label}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          SAMPLE 침상 번호
+          <input
+            required
+            name="bed"
+            type="number"
+            min="1"
+            max="6"
+            step="1"
+            inputMode="numeric"
+            defaultValue="1"
+          />
+        </label>
+        <label>
+          SAMPLE 특이사항
+          <input
+            name="emergency_note"
+            placeholder="예: SAMPLE MOCKUP 특이사항 없음"
+          />
+        </label>
+        <div className="full form-actions">
+          <button className="primary-button" disabled={busyId === "add"}>
+            {busyId === "add" ? "SAMPLE 추가 중…" : "+ SAMPLE 환자 추가"}
+          </button>
+          {message && (
+            <span
+              className={
+                message.includes("실패") ? "form-error" : "form-success"
+              }
+            >
+              {message}
+            </span>
+          )}
+        </div>
+      </form>
+      <div className="table-wrap patient-manager-table">
+        <table>
+          <thead>
+            <tr>
+              <th>순서</th>
+              <th>SAMPLE 환자</th>
+              <th>SAMPLE 병실·침상</th>
+              <th>SAMPLE 병실 변경</th>
+              <th>SAMPLE 순서</th>
+              <th>SAMPLE 삭제</th>
+            </tr>
+          </thead>
+          <tbody>
+            {ordered.map((patient, index) => (
+              <tr key={patient.id}>
+                <td data-label="SAMPLE 순서">
+                  <b>{index + 1}</b>
+                  <small>DB {patient.display_order}</small>
+                </td>
+                <td data-label="SAMPLE 환자">
+                  <b>{patient.display_name}</b>
+                  <small>
+                    {patient.patient_code} ·{" "}
+                    {patientAgeLabel({
+                      birth_date: patient.birth_date,
+                      birth_year: patient.birth_year,
+                    })}
+                  </small>
+                </td>
+                <td data-label="SAMPLE 현재 병실">
+                  {patient.room}호 · {patient.bed}번
+                </td>
+                <td data-label="SAMPLE 병실 변경">
+                  <form
+                    className="placement-form"
+                    onSubmit={(event) => void savePlacement(event, patient)}
+                  >
+                    <select
+                      name="room"
+                      defaultValue={patient.room}
+                      aria-label={`${patient.display_name} 병실`}
+                    >
+                      {roomDefinitions.map((room) => (
+                        <option key={room.room} value={room.room}>
+                          {room.label}
+                        </option>
+                      ))}
+                    </select>
+                    <input
+                      name="bed"
+                      type="number"
+                      min="1"
+                      max="6"
+                      step="1"
+                      inputMode="numeric"
+                      defaultValue={Number(patient.bed.replace(/\D/g, "")) || 1}
+                      aria-label={`${patient.display_name} 침상`}
+                    />
+                    <button
+                      className="outline-button"
+                      disabled={busyId === patient.id}
+                    >
+                      저장
+                    </button>
+                  </form>
+                </td>
+                <td data-label="SAMPLE 순서">
+                  <div className="row-actions">
+                    <button
+                      className="outline-button"
+                      disabled={index === 0 || busyId === patient.id}
+                      onClick={() => void movePatient(patient, -1)}
+                    >
+                      ↑ 위로
+                    </button>
+                    <button
+                      className="outline-button"
+                      disabled={
+                        index === ordered.length - 1 || busyId === patient.id
+                      }
+                      onClick={() => void movePatient(patient, 1)}
+                    >
+                      ↓ 아래
+                    </button>
+                  </div>
+                </td>
+                <td data-label="SAMPLE 삭제">
+                  <button
+                    className="danger-button"
+                    disabled={busyId === patient.id}
+                    onClick={() => void removePatient(patient)}
+                  >
+                    SAMPLE 삭제
+                  </button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </section>
+  );
+}
+
+function DataPanel({
+  store,
+  kind,
+  setKind,
+}: {
+  store: Store;
+  kind: DataKind;
+  setKind: (kind: DataKind) => void;
+}) {
+  const patient = (id: string) => patientLabel(id, store.patients);
+  const tabs: [DataKind, string][] = [
+    ["patients", "환자"],
+    ["alarms", "알림"],
+  ];
+  const table =
+    kind === "patients" ? (
+      <table>
+        <thead>
+          <tr>
+            <th>SAMPLE 코드</th>
+            <th>SAMPLE 환자</th>
+            <th>SAMPLE 병실</th>
+            <th>SAMPLE 상태</th>
+            <th>SAMPLE 비고</th>
+          </tr>
+        </thead>
+        <tbody>
+          {store.patients.map((row) => (
+            <tr key={row.id}>
+              <td>{row.patient_code}</td>
+              <td>{row.display_name}</td>
+              <td>
+                {row.ward} · {row.room}호 · {row.bed}번
+              </td>
+              <td>{row.status}</td>
+              <td>{row.emergency_note ?? "SAMPLE 없음"}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    ) : kind === "vitals" ? (
+      <table>
+        <thead>
+          <tr>
+            <th>SAMPLE 환자</th>
+            <th>체온</th>
+            <th>혈압</th>
+            <th>맥박</th>
+            <th>산소포화도</th>
+            <th>SAMPLE 메모</th>
+          </tr>
+        </thead>
+        <tbody>
+          {store.vitals.map((row) => (
+            <tr key={row.id}>
+              <td>{patient(row.patient_id)}</td>
+              <td>{row.temperature_c ?? "-"}°C</td>
+              <td>
+                {row.systolic_bp ?? "-"}/{row.diastolic_bp ?? "-"}
+              </td>
+              <td>{row.pulse ?? "-"}</td>
+              <td>{row.oxygen_saturation ?? "-"}%</td>
+              <td>{row.note ?? "SAMPLE 없음"}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    ) : kind === "infusions" ? (
+      <table>
+        <thead>
+          <tr>
+            <th>SAMPLE 환자</th>
+            <th>SAMPLE 수액</th>
+            <th>총/남은 용량</th>
+            <th>속도</th>
+            <th>상태</th>
+          </tr>
+        </thead>
+        <tbody>
+          {store.infusions.map((row) => (
+            <tr key={row.id}>
+              <td>{patient(row.patient_id)}</td>
+              <td>{row.fluid_name}</td>
+              <td>
+                {row.total_volume_ml}/{row.remaining_volume_ml ?? "-"}ml
+              </td>
+              <td>{row.rate_ml_per_hour ?? "-"}ml/h</td>
+              <td>{row.status}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    ) : kind === "medications" ? (
+      <table>
+        <thead>
+          <tr>
+            <th>SAMPLE 환자</th>
+            <th>SAMPLE 약품</th>
+            <th>용량</th>
+            <th>경로</th>
+            <th>일정</th>
+            <th>상태</th>
+          </tr>
+        </thead>
+        <tbody>
+          {store.medications.map((row) => (
+            <tr key={row.id}>
+              <td>{patient(row.patient_id)}</td>
+              <td>{row.medication_name}</td>
+              <td>{row.dose}</td>
+              <td>{row.route}</td>
+              <td>{row.schedule_text}</td>
+              <td>{row.status}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    ) : kind === "handoffs" ? (
+      <table>
+        <thead>
+          <tr>
+            <th>SAMPLE 환자</th>
+            <th>교대</th>
+            <th>SAMPLE 인수인계</th>
+            <th>우선순위</th>
+            <th>기록 시각</th>
+          </tr>
+        </thead>
+        <tbody>
+          {store.handoffs.map((row) => (
+            <tr key={row.id}>
+              <td>{patient(row.patient_id)}</td>
+              <td>{row.shift_name}</td>
+              <td>{row.content}</td>
+              <td>{row.priority}</td>
+              <td>{when(row.created_at)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    ) : (
+      <table>
+        <thead>
+          <tr>
+            <th>SAMPLE 환자</th>
+            <th>알림</th>
+            <th>내용</th>
+            <th>심각도</th>
+            <th>확인 상태</th>
+          </tr>
+        </thead>
+        <tbody>
+          {store.alarms.map((row) => (
+            <tr key={row.id}>
+              <td>{patient(row.patient_id)}</td>
+              <td>{row.alarm_type}</td>
+              <td>{row.message}</td>
+              <td>{row.severity}</td>
+              <td>{row.acknowledged_at ? "SAMPLE 확인됨" : "SAMPLE 미확인"}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    );
+  return (
+    <section className="panel">
+      <Title ey="SAMPLE DATA TABLE" title="SAMPLE 환자·낙상 알림 표" />
+      <p className="muted">
+        환자 정보와 낙상 알림 확인에 필요한 SAMPLE / MOCKUP 데이터만 표시합니다.
+      </p>
+      <div className="segmented">
+        {tabs.map(([value, label]) => (
+          <button
+            key={value}
+            className={kind === value ? "active" : ""}
+            onClick={() => setKind(value)}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+      <div className="table-wrap">
+        <div className="table-note">SAMPLE / MOCKUP 데이터만 표시</div>
+        {table}
+      </div>
+    </section>
+  );
+}
+
+type AuthMode = "login" | "signup" | "reset";
+type ResetKind = "password" | "username" | "both";
+
+const usernamePattern = /^[A-Za-z0-9_]{4,20}$/;
+const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const ADMIN_EMAIL = "review@example.invalid";
+const ADMIN_USERNAME = "admin";
+const referenceAccountEmailLength = 23;
+
+function accountEmailFontSize(email: string) {
+  const length = Array.from(email.trim()).length;
+  if (length <= referenceAccountEmailLength) return 13;
+  return Math.max(
+    7,
+    Math.round(((13 * referenceAccountEmailLength) / length) * 10) / 10,
+  );
+}
+
+function formatAuthError(error: DbErrorLike | null | undefined) {
+  const message = error?.message ?? "";
+  if (/invalid api key/i.test(message))
+        return "Identity Platform 인증 설정 오류입니다. 관리자에게 설정 확인을 요청해 주세요.";
+  if (/invalid login credentials/i.test(message))
+    return "아이디 또는 비밀번호가 올바르지 않습니다.";
+  if (/아이디 또는 비밀번호가 올바르지 않습니다/.test(message))
+    return "아이디 또는 비밀번호가 올바르지 않습니다.";
+  if (/user already registered/i.test(message))
+    return "이미 가입된 이메일입니다. 로그인 탭을 이용해 주세요.";
+  if (/password should be at least/i.test(message))
+    return "비밀번호는 8자 이상 입력해 주세요.";
+  if (/email rate limit exceeded|rate limit/i.test(message))
+    return "무료 인증 메일 발송 한도를 초과했습니다. 잠시 후 다시 시도해 주세요.";
+  if (/token.*(expired|invalid)|otp.*(expired|invalid)/i.test(message))
+    return "인증코드가 만료되었거나 올바르지 않습니다.";
+  if (
+    error?.code === "23505" ||
+    /profiles_username_lower_unique/i.test(message)
+  )
+    return "이미 사용 중인 아이디입니다.";
+  if (/database error saving new user/i.test(message))
+    return "회원가입 정보를 저장하지 못했습니다. 아이디가 이미 사용 중이면 다른 아이디를 입력해 주세요. 계속되면 관리자에게 DB 설정 확인을 요청해 주세요.";
+  if (/SIGNUP_EMAIL_NOT_ALLOWED|not allowed/i.test(message))
+    return "관리자가 승인한 이메일 주소만 회원가입할 수 있습니다.";
+  return formatDbError(error);
+}
+
+async function ensureProfile(
+  user: { id: string; email?: string | null },
+  displayName = "",
+  username?: string,
+) {
+  if (!supabase) return;
+  const fallbackName =
+    displayName.trim() || user.email?.split("@")[0] || "CareFlow 사용자";
+  const profile: { id: string; display_name: string; username?: string } = {
+    id: user.id,
+    display_name: fallbackName,
+  };
+  if (username?.trim()) profile.username = username.trim();
+  const { error } = await supabase
+    .from("profiles")
+    .upsert(profile, { onConflict: "id" });
+  if (error) throw error;
+}
+
+export default function Home() {
+  const [signedIn,setSignedIn]=useState(true);
+  if(!signedIn) return <main className="auth-shell"><section className="auth-card"><Logo/><h1>CareFlow 검토본</h1><p>DB·서버·실제 로그인에 연결하지 않습니다.</p><button className="primary-button" onClick={()=>setSignedIn(true)}>가상 계정으로 화면 열기</button><button className="outline-button" onClick={()=>{resetReviewData();setSignedIn(true);}}>가상 데이터 초기화 후 열기</button></section></main>;
+  return <DashboardPage userId="offline-review-user" userEmail="review@example.invalid" userUsername="admin" onSignOut={async()=>setSignedIn(false)}/>;
+}
