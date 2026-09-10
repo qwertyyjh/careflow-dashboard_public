@@ -36,13 +36,14 @@ test("allow-list and username helper functions are not executable by public role
   }
 });
 
-test("admin visibility is gated by the exact email and username pair", async () => {
+test("admin visibility is gated by the exact verified email and server UID", async () => {
   const page=await readFile(pagePath,'utf8');
   const backend=await readFile(new URL('../careflow-backend/src/global-admin.js',import.meta.url),'utf8');
   assert.match(page,/const ADMIN_USERNAME = "admin";/);
   assert.match(page,/api\/admin\/access/);
-  assert.match(backend,/!user.emailVerified/);
-  assert.match(backend,/auth_subject=\$1 AND username_normalized=\$2 AND lower\(email\)=\$3/);
+  assert.match(backend,/user\.uid === uid/);
+  assert.match(backend,/user\.emailVerified/);
+  assert.match(backend,/toLowerCase\(\) === email/);
   assert.doesNotMatch(backend,/displayName|profile.role/);
 });
 
@@ -64,14 +65,14 @@ test("admin controls are embedded in account management instead of sidebar navig
   assert.ok(hospitals.includes('r.use(requireAdminIdentity)'));
 });
 
-test("registered accounts render each Identity Platform email with its PostgreSQL username", async () => {
+test("registered accounts render each Firebase email with its server-managed username claim", async () => {
   const page=await readFile(pagePath,'utf8');
   const accounts=await readFile(new URL('../careflow-backend/src/staff-accounts.js',import.meta.url),'utf8');
   assert.match(page,/<td>\{account.email\}<\/td>/);
   assert.match(page,/account.username \|\| "-"/);
-  assert.match(accounts,/SELECT auth_subject,username,hospital_domain_id/);
-  assert.match(accounts,/WHERE auth_subject=ANY\(\$1::text\[\]\)/);
-  assert.match(accounts,/username:s\?\.username\|\|''/);
+  assert.match(accounts,/customClaims\?\.careflowUsername/);
+  assert.match(accounts,/hospital_domain_id:claims\.careflowHospitalId/);
+  assert.doesNotMatch(accounts,/SELECT auth_subject|public\.staff/);
 });
 
 test("password reset renders one resend action", async () => {
@@ -79,12 +80,13 @@ test("password reset renders one resend action", async () => {
   assert.equal(page.match(/재설정 링크 다시 보내기/g)?.length, 1);
 });
 
-test("PostgreSQL username mappings are normalized and profiles bootstrap without Supabase", async () => {
+test("Firebase username claims are checked for uniqueness without PostgreSQL", async () => {
   const schema=await readFile(new URL('../db/six-table-consolidation.sql',import.meta.url),'utf8');
   const accounts=await readFile(new URL('../careflow-backend/src/staff-accounts.js',import.meta.url),'utf8');
   assert.match(schema,/GENERATED ALWAYS AS \(lower\(btrim\(username\)\)\) STORED/);
   assert.match(schema,/UNIQUE\(username_normalized\)/);
   assert.match(schema,/jsonb_build_object\('profile',to_jsonb\(p\)/);
-  assert.match(accounts,/UPDATE public.staff SET auth_subject=\$1,username=\$2/);
+  assert.match(accounts,/usernameAvailable\(auth/);
+  assert.match(accounts,/careflowUsername:req\.body\.username/);
   assert.doesNotMatch(accounts,/public\.(profiles|auth_usernames|signup_allowlist)/);
 });

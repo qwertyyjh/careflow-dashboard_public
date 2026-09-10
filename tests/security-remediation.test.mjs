@@ -25,13 +25,10 @@ test('business guard blocks unapproved, unverified, revoked, deleted and disable
     return {uid:token,email:'stale-approved@example.test'};
   },getUser:async(uid)=>{
     if(uid==='deleted')throw Error();
-    return {uid,email:`${uid}@example.test`,emailVerified:uid!=='unverified',disabled:uid==='disabled',displayName:uid};
+    return {uid,email:`${uid}@example.test`,emailVerified:uid!=='unverified',disabled:uid==='disabled',displayName:uid,
+      customClaims:uid==='allowed'?{careflowActive:true,careflowHospitalId:'hospital-a',careflowRole:'간호사'}:{}};
   }};
-  const pool={query:async(_sql,args)=>{
-    if(args[0]==='db-error')throw Error();
-    return {rowCount:args[0]==='allowed'?1:0,rows:args[0]==='allowed'?[{id:'staff-a',hospital_domain_id:'hospital-a'}]:[]};
-  }};
-  const guards=createIdentityGuards({auth,pool,isFallbackAdmin:u=>u.emailVerified&&u.email==='admin@example.test'&&u.displayName==='admin',isApprovedAdmin:async u=>u.email==='mapped-admin@example.test'});
+  const guards=createIdentityGuards({auth,isApprovedAdmin:async u=>u.email==='mapped-admin@example.test'});
   const app=express();app.get('/data',guards.requireBusinessIdentity,(req,res)=>res.json({email:req.identity.email}));
   app.get('/claim',guards.requireIdentity,(_req,res)=>res.sendStatus(200));
   const f=await serve(app);
@@ -40,7 +37,6 @@ test('business guard blocks unapproved, unverified, revoked, deleted and disable
     assert.equal((await get()).status,401);
     for(const uid of ['revoked','invalid','deleted','disabled'])assert.equal((await get(uid)).status,401,uid);
     for(const uid of ['outsider','unverified'])assert.equal((await get(uid)).status,403,uid);
-    assert.equal((await get('db-error')).status,503);
     assert.equal((await get('admin')).status,403);
     assert.equal((await get('mapped-admin')).status,200);
     assert.deepEqual(await (await get('allowed')).json(),{email:'allowed@example.test'});
@@ -48,17 +44,17 @@ test('business guard blocks unapproved, unverified, revoked, deleted and disable
     assert.ok(calls.length>0&&calls.every(v=>v===true));
   } finally {await f.close();}
 });
-test('all general business entry points use the approval gate and registration keeps its own allowlist',async()=>{
+test('all general business entry points use Firebase hospital claims and registration keeps its own approval',async()=>{
   const source=await readFile(new URL('../careflow-backend/src/server.js',import.meta.url),'utf8');
   for(const [method,url] of [['get','/api/dashboard'],['post','/api/alarms/:id/acknowledge'],['post','/api/cameras/aqara/session']]) {
     assert.ok(source.includes(`app.${method}('${url}', requireBusinessIdentity,`));
   }
   const accounts=await readFile(new URL('../careflow-backend/src/staff-accounts.js',import.meta.url),'utf8');
   assert.ok(accounts.includes("router.post('/auth/claim-username',requireIdentity"));
-  assert.ok(accounts.includes('signup_allowed=true'));
+  assert.ok(accounts.includes('careflowSignupAllowed'));
   assert.ok(accounts.includes("router.get('/account/profile',requireIdentity"));
-  assert.match(accounts,/WHERE auth_subject=\$1/);
-  assert.ok(source.includes('createIdentityGuards({auth, pool, isApprovedAdmin})'));
+  assert.doesNotMatch(accounts,/public\.staff|WHERE auth_subject/);
+  assert.ok(source.includes('createIdentityGuards({auth, isApprovedAdmin})'));
 
 });
 test('TLS verifies certificates even with URL and PGSSLMODE bypass options; explicit non-TLS remains explicit',()=>{

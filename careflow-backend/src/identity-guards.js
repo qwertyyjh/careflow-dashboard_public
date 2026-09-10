@@ -2,7 +2,7 @@
 // email verification, but must never grant access to patient or profile data.
 import {createHospitalAccess} from './hospital-access.js';
 
-export function createIdentityGuards({auth, pool, isApprovedAdmin}) {
+export function createIdentityGuards({auth, isApprovedAdmin}) {
   const requireIdentity = async (req, res, next) => {
     const header = req.get('authorization') || '';
     const token = header.startsWith('Bearer ') ? header.slice(7) : '';
@@ -18,7 +18,7 @@ export function createIdentityGuards({auth, pool, isApprovedAdmin}) {
     }
     return next();
   };
-  const hospitalAccess = createHospitalAccess({pool, isApprovedAdmin});
+  const hospitalAccess = createHospitalAccess({auth, isApprovedAdmin});
   const requireBusinessIdentity = (req, res, next) =>
     requireIdentity(req, res, () => hospitalAccess(req, res, next));
   return {requireIdentity, requireBusinessIdentity};

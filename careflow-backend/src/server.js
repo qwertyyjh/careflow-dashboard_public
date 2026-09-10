@@ -44,11 +44,12 @@ const auth = getAuth(firebaseApp);
 
 const ADMIN_EMAIL = String(process.env.CAREFLOW_ADMIN_EMAIL || 'yangjeehoo0925@gmail.com').trim().toLowerCase();
 const ADMIN_USERNAME = String(process.env.CAREFLOW_ADMIN_USERNAME || 'admin').trim().toLowerCase();
+const ADMIN_UID = String(process.env.CAREFLOW_ADMIN_UID || '').trim();
 const FIREBASE_WEB_API_KEY = String(process.env.FIREBASE_WEB_API_KEY || 'AIzaSyDe5N7Q7GvVYRJZwsnJkD8A8NRgQLo-Rcc').trim();
 const usernameLookupAttempts = new Map();
 const USERNAME_LOOKUP_WINDOW_MS = 60_000;
 const USERNAME_LOOKUP_LIMIT = 20;
-const isApprovedAdmin = createGlobalAdminCheck({pool,email:ADMIN_EMAIL,username:ADMIN_USERNAME});
+const isApprovedAdmin = createGlobalAdminCheck({email:ADMIN_EMAIL,uid:ADMIN_UID});
 
 const requireAdminIdentity = async (req, res, next) => {
   await requireIdentity(req, res, async () => {
@@ -73,10 +74,10 @@ const isUsernameLookupAllowed = (ip) => {
   return true;
 };
 
-const {requireIdentity, requireBusinessIdentity} = createIdentityGuards({auth, pool, isApprovedAdmin});
+const {requireIdentity, requireBusinessIdentity} = createIdentityGuards({auth, isApprovedAdmin});
 
-app.use('/api', createStaffAccountsRouter({pool,auth,requireIdentity,requireAdminIdentity,isApprovedAdmin,adminEmail:ADMIN_EMAIL,adminUsername:ADMIN_USERNAME}));
-app.use('/api/admin', createHospitalAdminRouter({pool,auth,requireAdminIdentity,isApprovedAdmin}));
+app.use('/api', createStaffAccountsRouter({auth,requireIdentity,requireAdminIdentity,isApprovedAdmin,adminEmail:ADMIN_EMAIL,adminUsername:ADMIN_USERNAME}));
+app.use('/api/admin', createHospitalAdminRouter({auth,requireAdminIdentity,isApprovedAdmin}));
 
 app.use('/api/camera-pair', requireBusinessIdentity, createCameraPairRouter({ pool, requireIdentity, auth }));
 app.use('/api/jetson-pair', requireBusinessIdentity, createJetsonPairRouter({ pool, auth }));
@@ -148,14 +149,17 @@ app.post('/api/auth/resolve-username', async (req, res) => {
   if (!/^[A-Za-z0-9_]{4,20}$/.test(username) || password.length < 8 || !FIREBASE_WEB_API_KEY) {
     return res.status(400).json({ ok: false, error: 'Invalid credentials' });
   }
-  if (!pool) return res.status(503).json({ ok: false, error: 'Authentication service unavailable' });
-
   try {
-    const result = await pool.query(
-      'SELECT email FROM public.staff WHERE username_normalized = lower($1) LIMIT 1',
-      [username],
-    );
-    const email = String(result.rows[0]?.email || '').trim().toLowerCase();
+    let email='';
+    if(username.toLowerCase()===ADMIN_USERNAME&&ADMIN_UID) {
+      const admin=await auth.getUser(ADMIN_UID);
+      if(await isApprovedAdmin(admin))email=ADMIN_EMAIL;
+    } else {
+      const users=[];let pageToken;
+      do{const page=await auth.listUsers(1000,pageToken);users.push(...page.users);pageToken=page.pageToken;}while(pageToken&&users.length<5000);
+      const match=users.find(user=>String(user.customClaims?.careflowUsername||'').trim().toLowerCase()===username.toLowerCase());
+      email=String(match?.email||'').trim().toLowerCase();
+    }
     if (!email) return res.status(401).json({ ok: false, error: 'Invalid credentials' });
     const identityResponse = await fetch(
       `https://identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=${encodeURIComponent(FIREBASE_WEB_API_KEY)}`,
@@ -184,13 +188,16 @@ app.post('/api/auth/lookup-username', async (req, res) => {
   if (!/^\S+@\S+\.\S+$/.test(email)) {
     return res.status(400).json({ ok: false, error: 'Invalid credentials' });
   }
-  if (!pool) return res.status(503).json({ ok: false, error: 'Authentication service unavailable' });
   try {
-    const result = await pool.query(
-      'SELECT username FROM public.staff WHERE lower(email) = $1 ORDER BY username_normalized LIMIT 1',
-      [email],
-    );
-    if (result.rows[0]?.username) return res.json({ ok: true, username: result.rows[0].username });
+    if(email===ADMIN_EMAIL&&ADMIN_UID) {
+      const admin=await auth.getUser(ADMIN_UID);
+      if(await isApprovedAdmin(admin))return res.json({ok:true,username:ADMIN_USERNAME});
+    }
+    const users=[];let pageToken;
+    do{const page=await auth.listUsers(1000,pageToken);users.push(...page.users);pageToken=page.pageToken;}while(pageToken&&users.length<5000);
+    const match=users.find(user=>String(user.email||'').trim().toLowerCase()===email);
+    const username=String(match?.customClaims?.careflowUsername||'');
+    if(username)return res.json({ok:true,username});
   } catch {
     return res.status(503).json({ ok: false, error: 'Authentication service unavailable' });
   }
