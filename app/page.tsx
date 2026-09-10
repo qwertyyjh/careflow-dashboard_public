@@ -9,6 +9,7 @@ import {
   useState,
 } from "react";
 import { supabase } from "./supabase-client";
+import HospitalAssignments from "./HospitalAssignments";
 import {
   googleProvider,
   identityAuth,
@@ -1768,6 +1769,13 @@ function DashboardPage({
         const response = await fetch(`${CARE_FLOW_API_URL}/api/dashboard`, {
           headers: { Authorization: `Bearer ${token}` },
         });
+        if (response.status === 401 || response.status === 403) {
+          const denied = await response.json();
+          setStore(emptyStore);
+          setDb(denied.error || "관리자에게 소속 요양병원 지정을 요청해 주세요.");
+          setLoading(false);
+          return;
+        }
         if (!response.ok) throw new Error("PostgreSQL API 조회에 실패했습니다.");
         const payload = await response.json();
         setStore(postgresStoreFromPayload(payload));
@@ -2787,6 +2795,9 @@ type ManagedAccount = {
   display_name: string;
   role: string;
   banned: boolean;
+  hospital_domain_id?: string | null;
+  hospital_name?: string | null;
+  staff_role?: string | null;
 };
 
 async function careFlowAdminFetch(path: string, init: RequestInit = {}) {
@@ -2961,6 +2972,7 @@ function AdminWorkspace({ userId }: { userId: string }) {
   };
   return (
     <section className="admin-workspace">
+      <HospitalAssignments accounts={accounts} request={careFlowAdminFetch} reload={loadAccounts} />
       <section className="panel">
         <Title ey="CAREFLOW ADMIN" title="관리자 모드" />
         <p className="muted">

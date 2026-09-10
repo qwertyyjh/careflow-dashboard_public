@@ -1,4 +1,5 @@
 import express from 'express';
+import {scopeValues} from './hospital-access.js';
 export const EVENT_KEYS=['eventId','sourceId','startedAt','detectedAt','eventType','ruleVersion'];
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 export function validEvent(b, now=Date.now()) {
@@ -34,22 +35,23 @@ export function createFallRouter({pool,requireIdentity,auth,env=process.env}) {
       client=await pool.connect();await client.query('BEGIN');
       // Serializes retry and daily-limit checks across Cloud Run instances.
       await client.query("SELECT pg_advisory_xact_lock(hashtext('careflow-browser-demo-events'))");
-      const old=await client.query('SELECT event_id,owner_uid FROM public.browser_fall_alerts WHERE event_id=$1',[req.body.eventId]);
-      if(old.rowCount){await client.query('COMMIT');return old.rows[0].owner_uid===req.identity.uid?res.json({ok:true,eventId:req.body.eventId,duplicate:true}):res.status(409).json({error:'다른 사건 번호를 사용해야 합니다.'});}
+      const [admin,hospital]=scopeValues(req);
+      const old=await client.query('SELECT event_id,owner_uid,hospital_domain_id FROM public.browser_fall_alerts WHERE event_id=$1',[req.body.eventId]);
+      if(old.rowCount){await client.query('COMMIT');return old.rows[0].owner_uid===req.identity.uid&&(admin || old.rows[0].hospital_domain_id===hospital)?res.json({ok:true,eventId:req.body.eventId,duplicate:true}):res.status(409).json({error:'다른 사건 번호를 사용해야 합니다.'});}
       const count=await client.query("SELECT count(*)::int AS n FROM public.browser_fall_alerts WHERE created_at >= date_trunc('day',now())");
       if(count.rows[0].n>=200){await client.query('ROLLBACK');return res.status(429).json({error:'하루 발표용 알림 저장 한도에 도달했습니다.'});}
-      await client.query('INSERT INTO public.browser_fall_alerts(event_id,owner_uid,source_id,started_at,detected_at,rule_version) VALUES($1,$2,$3,$4,$5,$6)',[req.body.eventId,req.identity.uid,req.body.sourceId,req.body.startedAt,req.body.detectedAt,req.body.ruleVersion]);
+      await client.query('INSERT INTO public.browser_fall_alerts(event_id,owner_uid,source_id,started_at,detected_at,rule_version,hospital_domain_id) VALUES($1,$2,$3,$4,$5,$6,$7)',[req.body.eventId,req.identity.uid,req.body.sourceId,req.body.startedAt,req.body.detectedAt,req.body.ruleVersion,hospital]);
       await client.query('COMMIT');return res.status(201).json({ok:true,eventId:req.body.eventId});
     }catch{if(client)await client.query('ROLLBACK').catch(()=>{});return res.status(503).json({error:'careflow DB에 저장하지 못했습니다. 같은 사건으로 다시 시도하세요.'});}
     finally{client?.release();}
   });
   router.get('/events',async(req,res)=>{
-    try{const rows=await pool.query('SELECT event_id,source_id,started_at,detected_at,acknowledged_at FROM public.browser_fall_alerts WHERE owner_uid=$1 ORDER BY detected_at DESC LIMIT 50',[req.identity.uid]);res.json({events:rows.rows});}
+    try{const rows=await pool.query('SELECT event_id,source_id,started_at,detected_at,acknowledged_at FROM public.browser_fall_alerts WHERE owner_uid=$1 AND ($2::boolean OR hospital_domain_id=$3) ORDER BY detected_at DESC LIMIT 50',[req.identity.uid,...scopeValues(req)]);res.json({events:rows.rows});}
     catch{res.status(503).json({error:'알림 기록을 읽지 못했습니다.'});}
   });
   router.post('/events/:id/acknowledge',async(req,res)=>{
     if(Object.keys(req.body||{}).length||!uuid.test(req.params.id))return res.status(400).json({error:'잘못된 사건 번호입니다.'});
-    try{const result=await pool.query('UPDATE public.browser_fall_alerts SET acknowledged_at=COALESCE(acknowledged_at,now()),acknowledged_by=COALESCE(acknowledged_by,$2) WHERE event_id=$1 AND owner_uid=$2 RETURNING event_id,acknowledged_at',[req.params.id,req.identity.uid]);return result.rowCount?res.json({ok:true,event:result.rows[0]}):res.status(404).json({error:'알림을 찾을 수 없습니다.'});}
+    try{const result=await pool.query('UPDATE public.browser_fall_alerts SET acknowledged_at=COALESCE(acknowledged_at,now()),acknowledged_by=COALESCE(acknowledged_by,$2) WHERE event_id=$1 AND owner_uid=$2 AND ($3::boolean OR hospital_domain_id=$4) RETURNING event_id,acknowledged_at',[req.params.id,req.identity.uid,...scopeValues(req)]);return result.rowCount?res.json({ok:true,event:result.rows[0]}):res.status(403).json({error:'이 알림을 확인할 권한이 없습니다.'});}
     catch{return res.status(503).json({error:'확인 상태를 저장하지 못했습니다.'});}
   });
   return router;

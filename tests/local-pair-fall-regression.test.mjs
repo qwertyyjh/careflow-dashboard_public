@@ -87,15 +87,15 @@ async function fallFixture(options = {}) {
     if (sql.startsWith('SELECT count(*)')) return result([{n: options.existingCount ?? data.size}]);
     if (sql.startsWith('INSERT INTO public.browser_fall_alerts')) {
       if (failInsert) {failInsert = false; throw new Error('fixture write failure');}
-      const [event_id,owner_uid,source_id,started_at,detected_at,rule_version] = args;
+      const [event_id,owner_uid,source_id,started_at,detected_at,rule_version,hospital_domain_id] = args;
       assert.equal(data.has(event_id), false, 'duplicate insert must not reach the DB fixture');
-      data.set(event_id, {event_id,owner_uid,source_id,started_at,detected_at,rule_version,acknowledged_at:null,acknowledged_by:null});
+      data.set(event_id, {event_id,owner_uid,source_id,started_at,detected_at,rule_version,hospital_domain_id,acknowledged_at:null,acknowledged_by:null});
       return result([]);
     }
-    if (sql.startsWith('SELECT event_id,source_id')) return result([...data.values()].filter(e => e.owner_uid === args[0]));
+    if (sql.startsWith('SELECT event_id,source_id')) return result([...data.values()].filter(e => e.owner_uid === args[0] && (args[1] || e.hospital_domain_id===args[2])));
     if (sql.startsWith('UPDATE public.browser_fall_alerts')) {
       const row = data.get(args[0]);
-      if (!row || row.owner_uid !== args[1]) return result([]);
+      if (!row || row.owner_uid !== args[1] || (!args[2] && row.hospital_domain_id!==args[3])) return result([]);
       row.acknowledged_at ??= new Date().toISOString();
       row.acknowledged_by ??= args[1];
       return result([{event_id:row.event_id,acknowledged_at:row.acknowledged_at}]);
@@ -113,7 +113,7 @@ async function fallFixture(options = {}) {
     requireIdentity: (req,res,next) => {
       const uid = req.get('authorization')?.replace('Bearer ', '');
       if (!uid) return res.status(401).json({error:'fixture authentication required'});
-      req.identity = {uid}; next();
+      req.identity = {uid}; req.access={isAdmin:false,hospitalId:'hospital-a'}; next();
     },
     auth: {getUser: async () => ({disabled:options.disabled || false,emailVerified:true})},
     env: {FALL_DEMO_ENABLED:'true',FALL_DEMO_ALLOWED_UIDS:'owner,other'},
@@ -157,7 +157,7 @@ test('HTTP listing and acknowledgement isolate owners and retain the first ackno
   try {
     await f.request('/fall/events', 'owner', e);
     assert.deepEqual((await f.request('/fall/events', 'other')).body.events, []);
-    assert.equal((await f.request(`/fall/events/${e.eventId}/acknowledge`, 'other', {})).status, 404);
+    assert.equal((await f.request(`/fall/events/${e.eventId}/acknowledge`, 'other', {})).status, 403);
     const first = await f.request(`/fall/events/${e.eventId}/acknowledge`, 'owner', {});
     assert.equal(first.status, 200);
     assert.equal((await f.request(`/fall/events/${e.eventId}/acknowledge`, 'owner', {})).body.event.acknowledged_at, first.body.event.acknowledged_at);

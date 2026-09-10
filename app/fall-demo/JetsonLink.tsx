@@ -5,15 +5,14 @@ import {onAuthStateChanged} from 'firebase/auth';
 import {iceReady} from './PhoneCamera';
 import {cameraApiOrigin} from './api';
 import {jetsonLink} from './jetson-links.mjs';
+import {readPairResponse} from './pair-response.mjs';
 import {announceFall,receiveFalls,type FallNotice} from './FallWarning';
 
 async function exchange(action:string,body:unknown) {
   const token=await identityAuth?.currentUser?.getIdToken();
   if(!token)throw Error('두 기기에서 같은 계정으로 로그인하세요.');
   const response=await fetch(`${cameraApiOrigin()}/api/jetson-pair/${action}`,{method:'POST',headers:{Authorization:`Bearer ${token}`,'Content-Type':'application/json'},body:JSON.stringify(body),signal:AbortSignal.timeout(12000)});
-  const result=await response.json();
-  if(!response.ok)throw Object.assign(new Error(result.error||'연결 실패'),{status:response.status,retryAt:result.retryAt});
-  return result;
+  return readPairResponse(response);
 }
 type Receiver={id:string;receiverToken:string};
 const formatCode=(value:string)=>{const digits=value.replace(/\D/g,'').slice(0,8);return digits.length>4?`${digits.slice(0,4)}-${digits.slice(4)}`:digits;};

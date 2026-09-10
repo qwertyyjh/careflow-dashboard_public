@@ -2,16 +2,19 @@ import express from 'express';
 import {pairingTransition} from './jetson-pair-state.js';
 
 export function postgresPairStore(pool) {
-  return async (uid,action,body) => {
+  return async (uid,action,body,access) => {
     const client=await pool.connect();
     try {
       await client.query('BEGIN');
       await client.query("SELECT pg_advisory_xact_lock(hashtext('careflow-jetson-code'),hashtext($1))",[uid]);
       const clock=await client.query('SELECT extract(epoch from clock_timestamp()) * 1000 AS now');
-      const current=await client.query('SELECT state FROM public.jetson_pair_codes WHERE owner_uid=$1 FOR UPDATE',[uid]);
-      const result=pairingTransition(current.rows[0]?.state,action,body,Number(clock.rows[0].now));
+      if (!access || (!access.isAdmin && !access.hospitalId)) throw Error('Hospital access required');
+      const current=await client.query('SELECT state,hospital_domain_id FROM public.jetson_pair_codes WHERE owner_uid=$1 FOR UPDATE',[uid]);
+      const sameHospital=!current.rowCount || access.isAdmin || current.rows[0].hospital_domain_id===access.hospitalId;
+      if(!sameHospital && action!=='create'){await client.query('ROLLBACK');return {status:403,body:{error:'다른 병원의 연결은 사용할 수 없습니다.'}};}
+      const result=pairingTransition(sameHospital?current.rows[0]?.state:undefined,action,body,Number(clock.rows[0].now));
       // Failed guesses MUST commit too; otherwise retries erase the attempt limit.
-      await client.query('INSERT INTO public.jetson_pair_codes(owner_uid,state) VALUES($1,$2::jsonb) ON CONFLICT(owner_uid) DO UPDATE SET state=excluded.state',[uid,JSON.stringify(result.state)]);
+      await client.query('INSERT INTO public.jetson_pair_codes(owner_uid,state,hospital_domain_id) VALUES($1,$2::jsonb,$3) ON CONFLICT(owner_uid) DO UPDATE SET state=excluded.state,hospital_domain_id=excluded.hospital_domain_id',[uid,JSON.stringify(result.state),access.hospitalId]);
       await client.query('COMMIT');return result;
     } catch(error) {await client.query('ROLLBACK').catch(()=>{});throw error;}
     finally {client.release();}
@@ -38,7 +41,7 @@ export function createJetsonPairRouter({pool,auth,env=process.env,store=postgres
     next();
   });
   for(const action of ['create','claim','answer','poll','cancel','complete'])router.post(`/${action}`,async(req,res)=>{
-    try {const result=await store(req.identity.uid,action,req.body);return res.status(result.status).json(result.body);}
+    try {const result=await store(req.identity.uid,action,req.body,req.access);return res.status(result.status).json(result.body);}
     catch{return res.status(503).json({error:'8자리 연결 서버 준비 또는 DB 연결을 확인하세요. URL 방식으로 우회하지 않습니다.'});}
   });
   return router;

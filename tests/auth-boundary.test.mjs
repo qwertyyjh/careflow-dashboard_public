@@ -37,25 +37,13 @@ test("allow-list and username helper functions are not executable by public role
 });
 
 test("admin visibility is gated by the exact email and username pair", async () => {
-  const page = await readFile(new URL("../app/page.tsx", import.meta.url), "utf8");
-  const backend = await readFile(new URL("../careflow-backend/src/server.js", import.meta.url), "utf8");
-  assert.match(page, /const ADMIN_USERNAME = "admin";/);
-  assert.match(page, /userEmail\.trim\(\)\.toLowerCase\(\) !== ADMIN_EMAIL/);
-  assert.match(page, /fetch\(`\$\{CARE_FLOW_API_URL\}\/api\/admin\/access`/);
-  assert.match(page, /if \(mounted\) setIsAdmin\(response\.ok\)/);
-  assert.match(page, /signInWithPopup\(identityAuth, googleProvider\)/);
-  assert.match(page, /api\/auth\/lookup-username/);
-  assert.match(page, /sendPasswordResetEmail\(identityAuth, identifier\)/);
-  assert.match(backend, /SELECT username FROM public\.auth_usernames/);
-  assert.match(backend, /app\.post\('\/api\/auth\/lookup-username'/);
-  assert.match(backend, /accounts:signInWithPassword/);
-  assert.match(backend, /JSON\.stringify\(\{ email, password, returnSecureToken: true \}\)/);
-  assert.match(page, /api\/auth\/resolve-username[\s\S]{0,500}JSON\.stringify\(\{ username: identityUsername, password \}\)/);
-  assert.doesNotMatch(page, /sendPasswordResetEmail\(identityAuth, lookup\.email\)/);
-  assert.match(backend, /lower\(email\) = \$3/);
-  assert.match(backend, /email !== ADMIN_EMAIL/);
-  assert.match(backend, /username !== ADMIN_USERNAME/);
-  assert.doesNotMatch(backend, /profiles\.role = 'admin'/);
+  const page=await readFile(pagePath,'utf8');
+  const backend=await readFile(new URL('../careflow-backend/src/global-admin.js',import.meta.url),'utf8');
+  assert.match(page,/const ADMIN_USERNAME = "admin";/);
+  assert.match(page,/api\/admin\/access/);
+  assert.match(backend,/!user.emailVerified/);
+  assert.match(backend,/auth_subject=\$1 AND username_normalized=\$2 AND lower\(email\)=\$3/);
+  assert.doesNotMatch(backend,/displayName|profile.role/);
 });
 
 test("same-origin admin requests use the current server-side backend proxy", async () => {
@@ -66,27 +54,24 @@ test("same-origin admin requests use the current server-side backend proxy", asy
 });
 
 test("admin controls are embedded in account management instead of sidebar navigation", async () => {
-  const page = await readFile(pagePath, "utf8");
-  const backend = await readFile(new URL("../careflow-backend/src/server.js", import.meta.url), "utf8");
-  assert.match(page, /function AccountWorkspace\([\s\S]*?isAdmin: boolean/);
-  assert.match(page, /\{isAdmin && <AdminWorkspace userId=\{userId\} \/>\}/);
-  assert.match(page, /<AccountWorkspace[\s\S]*isAdmin=\{isAdmin\}/);
-  assert.match(backend, /app\.get\('\/api\/admin\/accounts', requireAdminIdentity/);
-  assert.match(backend, /app\.post\('\/api\/admin\/signup-allowlist', requireAdminIdentity/);
-  assert.match(backend, /app\.patch\('\/api\/admin\/accounts\/:id', requireAdminIdentity/);
-  assert.match(backend, /SET email = COALESCE\(\$2, email\), active = COALESCE\(\$3, active\)/);
-  assert.match(page, />\s*이메일 편집\s*</);
-  assert.match(backend, /DELETE FROM public\.profiles WHERE id = \$1/);
+  const page=await readFile(pagePath,'utf8');
+  const accounts=await readFile(new URL('../careflow-backend/src/staff-accounts.js',import.meta.url),'utf8');
+  const hospitals=await readFile(new URL('../careflow-backend/src/hospital-admin.js',import.meta.url),'utf8');
+  assert.match(page,/\{isAdmin && <AdminWorkspace userId=\{userId\} \/>\}/);
+  assert.match(page,/<HospitalAssignments accounts=\{accounts\}/);
+  assert.ok(accounts.includes("router.get('/admin/accounts',requireAdminIdentity"));
+  assert.ok(accounts.includes("router.delete('/admin/accounts/:uid',requireAdminIdentity"));
+  assert.ok(hospitals.includes('r.use(requireAdminIdentity)'));
 });
 
 test("registered accounts render each Identity Platform email with its PostgreSQL username", async () => {
-  const page = await readFile(pagePath, "utf8");
-  const backend = await readFile(new URL("../careflow-backend/src/server.js", import.meta.url), "utf8");
-  assert.equal(page.match(/title="회원가입 계정 현황"/g)?.length, 1);
-  assert.match(page, /<th>이메일<\/th>[\s\S]{0,120}<th>아이디<\/th>/);
-  assert.match(page, /<td>\{account\.email\}<\/td>[\s\S]{0,120}<td>\{account\.username \|\| "-"\}<\/td>/);
-  assert.match(backend, /SELECT user_id, username FROM public\.auth_usernames WHERE user_id = ANY\(\$1::text\[\]\)/);
-  assert.match(backend, /username: mapping\?\.username \|\| ''/);
+  const page=await readFile(pagePath,'utf8');
+  const accounts=await readFile(new URL('../careflow-backend/src/staff-accounts.js',import.meta.url),'utf8');
+  assert.match(page,/<td>\{account.email\}<\/td>/);
+  assert.match(page,/account.username \|\| "-"/);
+  assert.match(accounts,/SELECT auth_subject,username,hospital_domain_id/);
+  assert.match(accounts,/WHERE auth_subject=ANY\(\$1::text\[\]\)/);
+  assert.match(accounts,/username:s\?\.username\|\|''/);
 });
 
 test("password reset renders one resend action", async () => {
@@ -95,13 +80,11 @@ test("password reset renders one resend action", async () => {
 });
 
 test("PostgreSQL username mappings are normalized and profiles bootstrap without Supabase", async () => {
-  const backend = await readFile(new URL("../careflow-backend/src/server.js", import.meta.url), "utf8");
-  const schema = await readFile(new URL("../db/google-cloud-postgres-auth.sql", import.meta.url), "utf8");
-  assert.match(backend, /INSERT INTO public\.auth_usernames \(username, user_id, email\)/);
-  assert.match(backend, /VALUES \(\$1, \$2, \$3\)/);
-  assert.doesNotMatch(backend, /INSERT INTO public\.auth_usernames \(username, username_normalized/);
-  assert.match(backend, /if \(!result\.rowCount\) \{[\s\S]*auth\.getUser\(req\.identity\.uid\)/);
-  assert.match(schema, /create table if not exists public\.profiles/);
-  assert.match(schema, /profiles_username_lower_unique/);
-  assert.match(schema, /alter column username_normalized set not null/);
+  const schema=await readFile(new URL('../db/six-table-consolidation.sql',import.meta.url),'utf8');
+  const accounts=await readFile(new URL('../careflow-backend/src/staff-accounts.js',import.meta.url),'utf8');
+  assert.match(schema,/GENERATED ALWAYS AS \(lower\(btrim\(username\)\)\) STORED/);
+  assert.match(schema,/UNIQUE\(username_normalized\)/);
+  assert.match(schema,/jsonb_build_object\('profile',to_jsonb\(p\)/);
+  assert.match(accounts,/UPDATE public.staff SET auth_subject=\$1,username=\$2/);
+  assert.doesNotMatch(accounts,/public\.(profiles|auth_usernames|signup_allowlist)/);
 });

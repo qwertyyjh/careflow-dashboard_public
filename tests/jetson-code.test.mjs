@@ -85,7 +85,7 @@ test('issued code limit cannot be reset by new requests',()=>{
 test('PostgreSQL transaction serializes owner state and commits failed guesses',async()=>{
   const statements=[];const state=issue().state;
   const client={query:async(sql,args)=>{statements.push({sql,args});if(sql.includes('clock_timestamp'))return{rows:[{now:now+1}]};if(sql.startsWith('SELECT state'))return{rows:[{state}]};return{rows:[]};},release(){statements.push({sql:'RELEASE'});}};
-  const r=await postgresPairStore({connect:async()=>client})('owner','claim',{...claim,code:'0000-0000'});assert.equal(r.status,400);
+  const r=await postgresPairStore({connect:async()=>client})('owner','claim',{...claim,code:'0000-0000'},{isAdmin:false,hospitalId:'hospital-a'});assert.equal(r.status,400);
   assert.match(statements[1].sql,/pg_advisory_xact_lock/);assert.deepEqual(statements[1].args,['owner']);
   const write=statements.find(s=>s.sql.startsWith('INSERT'));assert.equal(JSON.parse(write.args[1]).failures,1);assert.equal(statements.at(-2).sql,'COMMIT');assert.equal(statements.at(-1).sql,'RELEASE');
 });
