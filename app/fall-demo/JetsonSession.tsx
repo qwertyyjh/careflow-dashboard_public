@@ -4,6 +4,8 @@ import {onAuthStateChanged} from 'firebase/auth';
 import {identityAuth} from '../identity-client';
 import {automaticJetsonAddress} from './jetson-autoconnect.mjs';
 import {announceFall} from './FallWarning';
+import {fallRequest} from './api';
+import {jetsonEventPayload} from './jetson-event.mjs';
 import {validateEdgeStatus,edgeConnection} from './edge-contract.mjs';
 
 export type Point={x:number;y:number};
@@ -21,7 +23,7 @@ export default function JetsonSessionProvider({children}:{children:ReactNode}){
   const [videoReady,setVideoReady]=useState(false),[collapsed,setCollapsed]=useState(false);
   const capture=useRef('');
   const abort=useRef<AbortController|null>(null);
-  const audio=useRef<AudioContext|null>(null),viewing=useRef(false),generation=useRef(0),blob=useRef(''),seen=useRef(new Set<string>()),active=useRef<Connection|null>(null);
+  const audio=useRef<AudioContext|null>(null),viewing=useRef(false),generation=useRef(0),blob=useRef(''),seen=useRef(new Set<string>()),saved=useRef(new Set<string>()),saving=useRef(new Set<string>()),active=useRef<Connection|null>(null);
   const clearImage=()=>{if(blob.current)URL.revokeObjectURL(blob.current);blob.current='';setImage('');};
   const disconnect=()=>{abort.current?.abort();abort.current=null;generation.current++;active.current=null;setConnection(null);setStatus(null);setFresh(false);setVideoReady(false);clearImage();seen.current.clear();setMessage('연결 종료 · 젯슨 분석은 계속됩니다.');void audio.current?.close();audio.current=null;setSound(false);};
   const connect=(address:string,key:string)=>{try{const c=edgeConnection(address,key);disconnect();abort.current=new AbortController();active.current=c;setConnection(c);try{localStorage.setItem('careflow.jetson.address',c.origin);}catch{/* Browser storage can be disabled. */}setMessage('연결 중…');}catch(e){setMessage(e instanceof Error?e.message:'주소를 확인하세요.');}};
@@ -45,7 +47,9 @@ export default function JetsonSessionProvider({children}:{children:ReactNode}){
     async function poll(){
       try{const started=performance.now();const s=validateEdgeStatus(await(await request('/status')).json()) as Status;if(!current())return;
         capture.current=s.captureId;setStatus(s);setFresh(true);setMessage((s.state==='active'?'젯슨 분석 응답 수신 중':s.detail||'분석 상태 확인 필요')+(performance.now()-started>3000?' · 네트워크 지연 '+Math.round((performance.now()-started)/1000)+'초':''));
-        for(const e of s.events){if(e.acknowledged||seen.current.has(e.id))continue;seen.current.add(e.id);
+        for(const e of s.events){if(e.acknowledged)continue;
+          if(!saved.current.has(e.id)&&!saving.current.has(e.id)){saving.current.add(e.id);void fallRequest('/events',jetsonEventPayload(e)).then(()=>saved.current.add(e.id)).catch(err=>{if(current())setMessage(err instanceof Error?`낙상 알림 DB 저장 재시도 중 · ${err.message}`:'낙상 알림 DB 저장 재시도 중');}).finally(()=>saving.current.delete(e.id));}
+          if(seen.current.has(e.id))continue;seen.current.add(e.id);
           if(seen.current.size>1000)seen.current.delete(seen.current.values().next().value!);
           announceFall({id:e.id,area:`${e.roomId}호 ${e.regionId}구역`,at:new Date(e.at).toISOString(),simulation:false});
           if(audio.current?.state==='running'){const o=audio.current.createOscillator(),g=audio.current.createGain();o.connect(g);g.connect(audio.current.destination);o.frequency.value=660;g.gain.value=.12;o.start();o.stop(audio.current.currentTime+.4);}

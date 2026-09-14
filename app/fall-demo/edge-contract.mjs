@@ -8,17 +8,25 @@ export function edgeConnection(address,key){
 export function validateEdgeStatus(s){
   const int=n=>Number.isSafeInteger(n)&&n>=0;
   const id=x=>typeof x==='string'&&x.length>0&&x.length<=128;
+  const score=x=>Number.isFinite(x)&&x>=0&&x<=1;
+  const colab=new Set(['supine_in_bed','sitting_in_bed','right_side_in_bed','left_side_in_bed','standing_out_of_bed']);
+  const team=new Set(['lying_in_bed','lying_left_in_bed','lying_left_out_of_bed','lying_out_of_bed','lying_right_in_bed','lying_right_out_of_bed','sitting_in_bed','standing_out_of_bed']);
   if(!s||!id(s.bootId)||!id(s.captureId)||!int(s.configVersion)||!int(s.appliedVersion)||!int(s.sequence)||!int(s.width)||!int(s.height)||s.width>8192||s.height>8192||!['active','unknown'].includes(s.state)||typeof s.detail!=='string'||s.detail.length>1000||!s.results||typeof s.results!=='object'||Array.isArray(s.results)||!Array.isArray(s.events)||s.events.length>200)throw Error('젯슨 응답 형식이 다릅니다.');
   const polygon=p=>Array.isArray(p)&&p.length===4&&p.every(v=>v&&['x','y'].every(k=>Number.isFinite(v[k])&&v[k]>=0&&v[k]<=1));
   if(Object.entries(s.results).some(([k,v])=>!(/^[1-6]$/.test(k))||!['normal','lying','unknown'].includes(v)))throw Error('젯슨 판정 형식이 다릅니다.');
   if(s.holdSeconds!==undefined&&(!s.holdSeconds||typeof s.holdSeconds!=='object'||Array.isArray(s.holdSeconds)||Object.entries(s.holdSeconds).some(([k,v])=>!(/^[1-6]$/.test(k))||!Number.isFinite(v)||v<0||v>3)))throw Error('젯슨 감지 시간 형식이 다릅니다.');
   if(s.modelFile!==undefined&&(typeof s.modelFile!=='string'||s.modelFile.length>160))throw Error('젯슨 모델 정보가 다릅니다.');
-  if(s.detections!==undefined&&(!Array.isArray(s.detections)||s.detections.length>30||s.detections.some(d=>!d||!Array.isArray(d.box)||d.box.length!==4||d.box.some(v=>!Number.isFinite(v)||v<0||v>1)||!Number.isFinite(d.confidence)||d.confidence<0||d.confidence>1||typeof d.label!=='string'||d.label.length>80||(d.track!==null&&!int(d.track)))))throw Error('젯슨 사람 인식 정보가 다릅니다.');
+  if(s.models!==undefined&&(!s.models||typeof s.models!=='object'||Array.isArray(s.models)||Object.keys(s.models).some(k=>!['pose','detect','classifier','fusion'].includes(k))||Object.values(s.models).some(v=>typeof v!=='string'||v.length>160)||s.models.fusion!==undefined&&s.models.fusion!=='required'))throw Error('젯슨 결합 모델 정보가 다릅니다.');
+  if(s.detections!==undefined&&(!Array.isArray(s.detections)||s.detections.length>30||s.detections.some(d=>!d||!Array.isArray(d.box)||d.box.length!==4||d.box.some(v=>!score(v))||!score(d.confidence)||typeof d.label!=='string'||d.label.length>80||(d.track!==null&&!int(d.track))||(d.poseLabel!==undefined&&!colab.has(d.poseLabel))||(d.poseConfidence!==undefined&&!score(d.poseConfidence))||(d.detectLabel!==undefined&&d.detectLabel!==null&&!colab.has(d.detectLabel))||(d.detectConfidence!==undefined&&d.detectConfidence!==null&&!score(d.detectConfidence))||(d.teamLabel!==undefined&&!team.has(d.teamLabel))||(d.teamConfidence!==undefined&&!score(d.teamConfidence))||(d.inSafeZone!==undefined&&typeof d.inSafeZone!=='boolean'))))throw Error('젯슨 사람 인식 정보가 다릅니다.');
   if(s.config!==null&&(!s.config||!/^\d{1,4}$/.test(s.config.roomId)||!Array.isArray(s.config.beds)||![1,2,4,6].includes(s.config.beds.length)||s.config.beds.some(b=>!b||!(/^[1-6]$/.test(b.id))||!polygon(b.points))||!polygon(s.config.floor)))throw Error('젯슨 구역 형식이 다릅니다.');
   if(s.config?.floorRegions!==undefined&&(!Array.isArray(s.config.floorRegions)||!s.config.floorRegions.length||s.config.floorRegions.length>4||s.config.floorRegions.some(p=>!polygon(p))||s.config.floorRegions[0].some((p,i)=>p.x!==s.config.floor[i].x||p.y!==s.config.floor[i].y)))throw Error('젯슨 바닥 구역 형식이 다릅니다.');
   if(s.config?.floorMode!==undefined&&!['auto','manual'].includes(s.config.floorMode))throw Error('젯슨 바닥 방식이 다릅니다.');
   if(s.autoFloor!==undefined&&(!s.autoFloor||typeof s.autoFloor.available!=='boolean'||!['loading','ready','uncertain','camera-moved','error'].includes(s.autoFloor.state)||!Number.isFinite(s.autoFloor.coverage)||s.autoFloor.coverage<0||s.autoFloor.coverage>1))throw Error('젯슨 자동 바닥 응답이 다릅니다.');
-  for(const e of s.events)if(!e||!id(e.id)||!/^\d{1,4}$/.test(e.roomId)||!(/^[1-6]$/.test(e.regionId))||!Number.isFinite(e.at)||e.at<0||e.at>8640000000000000||typeof e.acknowledged!=='boolean'||!int(e.sequence)||!int(e.configVersion))throw Error('젯슨 사건 형식이 다릅니다.');
+  for(const e of s.events){
+    if(!e||!id(e.id)||!/^\d{1,4}$/.test(e.roomId)||!(/^[1-6]$/.test(e.regionId))||!Number.isFinite(e.at)||e.at<0||e.at>8640000000000000||typeof e.acknowledged!=='boolean'||!int(e.sequence)||!int(e.configVersion))throw Error('젯슨 사건 형식이 다릅니다.');
+    const v=e.evidence;
+    if(v!==undefined&&(!v||Object.keys(v).length!==6||!colab.has(v.poseClass)||!colab.has(v.detectClass)||!team.has(v.teamClass)||!score(v.teamConfidence)||typeof v.inSafeZone!=='boolean'||v.decision!=='three-model-zone-duration'))throw Error('젯슨 사건 근거 형식이 다릅니다.');
+  }
   return s;
 }
 

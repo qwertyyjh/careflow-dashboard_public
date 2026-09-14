@@ -33,12 +33,12 @@ export function unifiedFallHandlers(pool) {
         const count=await client.query("SELECT count(*)::int AS n FROM public.fall_events WHERE created_at >= date_trunc('day',now())");
         if(count.rows[0].n>=200){await client.query('ROLLBACK');return res.status(429).json({error:'하루 발표용 알림 저장 한도에 도달했습니다.'});}
         const location=/^(?:room|jetson):([0-9]{1,4}):([1-6]):/.exec(req.body.sourceId);
-        // This endpoint analyzes pixels in the browser, even with a Jetson video source.
+        const method=req.body.sourceId.startsWith('jetson:')?'JETSON':'BROWSER';
         // A room/region is not proof of patient identity: patient_id stays unassigned.
         await client.query(`INSERT INTO public.fall_events
           (id,staff_id,hospital_domain_id,source_id,detection_method,room,bed,started_at,detected_at,rule_version)
-          VALUES($1,$2,$3,$4,'BROWSER',$5,$6,$7,$8,$9)`,
-          [req.body.eventId,staff.id,staff.hospital_domain_id,req.body.sourceId,location?.[1]||null,location?.[2]||null,req.body.startedAt,req.body.detectedAt,req.body.ruleVersion]);
+          VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
+          [req.body.eventId,staff.id,staff.hospital_domain_id,req.body.sourceId,method,location?.[1]||null,location?.[2]||null,req.body.startedAt,req.body.detectedAt,req.body.ruleVersion]);
         await client.query('COMMIT');return res.status(201).json({ok:true,eventId:req.body.eventId});
       }catch{if(client)await client.query('ROLLBACK').catch(()=>{});return res.status(503).json({error:'낙상 사건을 저장하지 못했습니다. 같은 사건으로 다시 시도하세요.'});}
       finally{client?.release();}

@@ -11,6 +11,7 @@ import re
 import secrets
 import threading
 import time
+import traceback
 import uuid
 from collections import deque
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -376,7 +377,7 @@ def inference_loop(state, pose_weights, detect_weights, classifier_dir, stop):
     classifier = None
     try:
         from ultralytics import YOLO
-        from model_fusion import COLAB_LABELS, TeamPoseClassifier, match_detection
+        from model_fusion import BoxTracker, COLAB_LABELS, TeamPoseClassifier, match_detection
         pose_model = YOLO(pose_weights, task='pose')
         detect_model = YOLO(detect_weights, task='detect')
         if pose_model.task != 'pose' or list(getattr(pose_model.model.model[-1], 'kpt_shape', ())) != [17, 3]:
@@ -384,6 +385,7 @@ def inference_loop(state, pose_weights, detect_weights, classifier_dir, stop):
         if _labels(pose_model) != COLAB_LABELS or _labels(detect_model) != COLAB_LABELS:
             raise ValueError('CareFlow requires the reviewed five-class Colab models')
         classifier = TeamPoseClassifier(classifier_dir)
+        tracker = BoxTracker()
         with state.lock:
             state.model_name = Path(pose_weights).name
             state.models = {'pose': Path(pose_weights).name, 'detect': Path(detect_weights).name,
@@ -395,7 +397,7 @@ def inference_loop(state, pose_weights, detect_weights, classifier_dir, stop):
             if frame is None or at == last: continue
             last = at
             with state.gpu_lock:
-                output = pose_model.track(frame, persist=True, imgsz=320, conf=.25, max_det=30, agnostic_nms=True, verbose=False, device=0, tracker='bytetrack.yaml')[0]
+                output = pose_model.predict(frame, imgsz=320, conf=.25, max_det=30, agnostic_nms=True, verbose=False, device=0)[0]
                 detect_output = detect_model.predict(frame, imgsz=320, conf=.25, max_det=30, agnostic_nms=True, verbose=False, device=0)[0]
             detector_items = []
             if detect_output.boxes is not None:
@@ -408,9 +410,10 @@ def inference_loop(state, pose_weights, detect_weights, classifier_dir, stop):
             if output.boxes is not None:
                 boxes = output.boxes.xyxyn.cpu().tolist()
                 scores, classes = output.boxes.conf.cpu().tolist(), output.boxes.cls.cpu().tolist()
-                tracks = output.boxes.id.cpu().tolist() if output.boxes.id is not None else [None]*len(boxes)
+                tracks = tracker.update(boxes, at)
                 coords = output.keypoints.xyn.cpu().tolist() if output.keypoints is not None else []
-                keypoint_scores = output.keypoints.conf.cpu().tolist() if output.keypoints is not None else []
+                keypoint_conf = output.keypoints.conf if output.keypoints is not None else None
+                keypoint_scores = keypoint_conf.cpu().tolist() if keypoint_conf is not None else []
                 beds = [item['points'] for item in config['beds']] if config else []
                 for index, (box, score, cls, track) in enumerate(zip(boxes, scores, classes, tracks)):
                     box = [max(0, min(1, v)) for v in box]
@@ -422,7 +425,8 @@ def inference_loop(state, pose_weights, detect_weights, classifier_dir, stop):
                                      detectConfidence=matched['detectConfidence'] if matched else None,
                                      track=int(track) if track is not None else None)
                     if config and track is not None and index < len(coords):
-                        points = [[p[0], p[1], c] for p, c in zip(coords[index], keypoint_scores[index])]
+                        confidences = keypoint_scores[index] if index < len(keypoint_scores) else [0.0] * len(coords[index])
+                        points = [[p[0], p[1], c] for p, c in zip(coords[index], confidences)]
                         with state.gpu_lock:
                             team = classifier.predict(points, beds)
                         if team:
@@ -433,7 +437,9 @@ def inference_loop(state, pose_weights, detect_weights, classifier_dir, stop):
             with state.lock:
                 state.detections, state.detections_at = detections, at
             if config: state.analyze(people, config, at)
-    except Exception:
+    except Exception as exc:
+        print('CareFlow inference error: %s: %s' % (type(exc).__name__, str(exc)[:500]), flush=True)
+        traceback.print_exc()
         with state.lock:
             state.error = '3개 모델 결합 실행 실패 · 젯슨의 모델·TensorRT·추적기 설치를 확인하세요'
             state.analysis_at = 0
@@ -465,6 +471,11 @@ def main():
     if not Path(args.weights).is_file(): parser.error('기존 YOLOv8-Pose 모델 파일이 필요합니다. 자동 다운로드하지 않습니다.')
     if not Path(args.detect_weights).is_file(): parser.error('Colab YOLOv8 객체 탐지 모델 파일이 필요합니다. 자동 다운로드하지 않습니다.')
     if not Path(args.pose_classifier_dir).is_dir(): parser.error('팀장 TensorRT 자세 분류기 폴더가 필요합니다.')
+    from model_fusion import file_sha256
+    if file_sha256(args.weights) != 'b96a150c96ca80e552f909209c4e05c07efdbb8ee7bf63f3338ac17ba12cc23e':
+        parser.error('검토한 Colab YOLOv8-Pose 모델과 파일 지문이 다릅니다.')
+    if file_sha256(args.detect_weights) != '0c3f065d83f8c6045ac00d662d29d6040e4d20bd1f075232fc36d4ac38e48c01':
+        parser.error('검토한 Colab YOLOv8 객체 탐지 모델과 파일 지문이 다릅니다.')
     if not re.fullmatch(r'/dev/video[0-9]+', args.device): parser.error('웹캠 장치 경로를 확인하세요')
     keypath = Path(args.token_file)
     if not keypath.exists():

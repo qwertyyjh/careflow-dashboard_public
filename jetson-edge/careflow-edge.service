@@ -12,7 +12,7 @@ Environment=PYTHONPATH=/home/jetson/careflow-edge-20260914/rtc-vendor:/home/jets
 Environment=PYTHONUNBUFFERED=1
 Environment=YOLO_AUTOINSTALL=false
 Environment=YOLO_CONFIG_DIR=/home/jetson/careflow-edge-20260914/settings
-ExecStart=/home/jetson/careflow-edge-20260914/floor-venv/bin/python /home/jetson/careflow-edge-20260914/service.py --origin https://careflow-dashboard2.abraham0925.chatgpt.site --token-file /home/jetson/careflow-edge-20260914/device.key --weights /home/jetson/careflow-edge-20260914/careflow_yolov8n-pose_best.pt --floor-weights /home/jetson/careflow-edge-20260914/floor-model --device /dev/video0 --zones-file /home/jetson/careflow-edge-20260914/zones.json --rtc-host 100.104.102.98 --allowed-users-file /home/jetson/careflow-edge-20260914/allowed-users.json
+ExecStart=/home/jetson/careflow-edge-20260914/floor-venv/bin/python /home/jetson/careflow-edge-20260914/service.py --origin https://careflow-dashboard2.abraham0925.chatgpt.site --token-file /home/jetson/careflow-edge-20260914/device.key --weights /home/jetson/careflow-edge-20260914/careflow_yolov8n-pose_best.pt --detect-weights /home/jetson/careflow-edge-20260914/careflow_yolov8n_best.pt --pose-classifier-dir /home/jetson/careflow-edge-20260914/pose-classifier-team --floor-weights /home/jetson/careflow-edge-20260914/floor-model --device /dev/video0 --zones-file /home/jetson/careflow-edge-20260914/zones.json --rtc-host 100.104.102.98 --allowed-users-file /home/jetson/careflow-edge-20260914/allowed-users.json
 Restart=on-failure
 RestartSec=5
 UMask=0077

@@ -107,17 +107,18 @@ export default function JetsonEdge({roomId,count,visible,onAlert,connectionContr
         </div>
         <div role="tabpanel" id={`${tabId}-analysis-panel`} aria-labelledby={`${tabId}-analysis`} hidden={tab!=='analysis'}>
           <h3>젯슨 분석 상태</h3>
-          <p>{status?.modelFile==='careflow_yolov8n-pose_best.pt'?'Colab 학습 모델 적용됨':status?.modelFile?'기본 Pose 모델 사용 중':'모델 연결 확인 중'}</p>
+          <p>{status?.models?.fusion==='required'&&status.models.pose==='careflow_yolov8n-pose_best.pt'&&status.models.detect==='careflow_yolov8n_best.pt'&&status.models.classifier==='pose_classifier_final2.engine'?'필수 모델 3개 적용됨 · Colab Pose + Colab 객체 탐지 + 팀장 TensorRT 분류기':'필수 모델 3개 연결 확인 중'}</p>
           <p><strong>{fresh&&status?.state==='active'?'젯슨 분석 응답 수신':'판단 불가 · 연결/설정 확인 필요'}</strong></p>
-          <p>YOLOv8-Pose 분석은 젯슨에서 실행됩니다. 침대 밖 바닥에 누운 상태가 3초 이어지면 낙상 의심으로 알립니다.</p>
+          <p>세 모델의 누운 자세 결과와 침대 밖 바닥 구역 판정이 모두 일치한 상태가 3초 이어질 때 낙상 의심 사건을 만듭니다.</p>
           <div aria-live="polite">{fresh&&status?.state==='active'&&status.config?.roomId===roomId?Object.entries(status.results).map(([id,result])=><p key={id}><strong>침대 {id}: {({normal:'정상 자세',lying:'침대 밖 눕기 감지',unknown:'판단 불가'} as Record<string,string>)[result]}</strong>{result==='lying'&&status.holdSeconds?.[id]!==undefined?` · ${status.holdSeconds[id].toFixed(1)} / 3초`:''}</p>):<p>분석 응답을 기다리고 있습니다.</p>}</div>
           <p>시험: 노란 바닥 구역에 몸 전체가 보이게 천천히 누워 5~10초 유지하세요. ‘판단 불가’라면 가림·바닥 구역·카메라 각도를 확인하세요.</p>
           <button type="button" onClick={session.enableSound}>{sound?'알림음 허용됨':'알림음 켜기'}</button>
+          <p>경고창과 허용한 알림음은 이 웹사이트를 열어 젯슨에 연결한 기기의 브라우저에서 실행됩니다.</p>
           <p>실제 사람을 이용한 최종 알림 시험은 아직 필요합니다. 천장 시점·심한 가림은 검증하지 않았습니다.</p>
         </div>
         <div role="tabpanel" id={`${tabId}-records-panel`} aria-labelledby={`${tabId}-records`} hidden={tab!=='records'}>
           <h3>이 젯슨의 사건</h3><p>최근 200건을 젯슨 메모리에 보관하며 재시작하면 사라집니다. 침대 구역은 파일에 저장됩니다.</p>
-      <ul>{status?.events.filter(e=>e.roomId===roomId).slice().reverse().map(e=><li key={e.id}>{e.regionId}구역 · 낙상 의심 · {new Date(e.at).toLocaleString('ko-KR')} · {e.acknowledged?'확인됨':<button type="button" disabled={!fresh} onClick={()=>void ack(e.id)}>직접 확인한 사건 표시</button>}</li>)}</ul>
+      <ul>{status?.events.filter(e=>e.roomId===roomId).slice().reverse().map(e=><li key={e.id}>{e.regionId}구역 · 낙상 의심 · {e.evidence?'3개 모델+구역+3초 확인 · ':''}{new Date(e.at).toLocaleString('ko-KR')} · {e.acknowledged?'확인됨':<button type="button" disabled={!fresh} onClick={()=>void ack(e.id)}>직접 확인한 사건 표시</button>}</li>)}</ul>
           {!status?.events.length&&<p>수신된 사건이 없습니다.</p>}
         </div>
       </div>

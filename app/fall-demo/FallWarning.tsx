@@ -4,6 +4,7 @@ import {onAuthStateChanged} from 'firebase/auth';
 import {identityAuth} from '../identity-client';
 import {fallRequest} from './api';
 import {areaFromSource} from './room-rules.mjs';
+import {koreanEventTime} from './jetson-event.mjs';
 export type FallNotice={id:string;area:string;simulation:boolean;at:string};
 export function announceFall(notice:FallNotice){window.dispatchEvent(new CustomEvent('careflow-fall',{detail:notice}));}
 export function receiveFalls(){window.dispatchEvent(new Event('careflow-receive'));}
@@ -33,6 +34,6 @@ export default function FallWarning(){
   const current=queue[0];
   return <>{receiving&&<aside className="fall-receiver-status" role="status">{status||'서버 연결 중'}<button onClick={()=>setReceiving(false)}>수신 중지</button></aside>}
     <dialog ref={dialog} className="fall-warning-dialog" aria-labelledby="fall-warning-title" onCancel={e=>{e.preventDefault();setQueue(q=>q.slice(1));}}>
-      {current&&<div className="fall-warning-card"><span className="fall-warning-symbol" aria-hidden="true">!</span><p>{current.simulation?'가상 환경':'실제 입력'} · 낙상 의심—확인 필요</p><h2 id="fall-warning-title">{current.area} 낙상 알림</h2><p>{new Date(current.at).toLocaleString('ko-KR')}</p><p>환자의 상태를 직접 확인하세요. 확정 진단이 아닙니다.</p><button onClick={()=>setQueue(q=>q.slice(1))}>경고 닫기{queue.length>1?` · 다음 ${queue.length-1}건`:''}</button><small>닫아도 서버 기록은 확인 완료로 바뀌지 않습니다.</small></div>}
+      {current&&<div className="fall-warning-card"><span className="fall-warning-symbol" aria-hidden="true">!</span><p>{current.simulation?'가상 환경':'실제 입력'} · 낙상 의심—확인 필요</p><h2 id="fall-warning-title">{current.area} 낙상 알림</h2><p>{koreanEventTime(current.at)}</p><p>환자의 상태를 직접 확인하세요. 확정 진단이 아닙니다.</p><button onClick={()=>setQueue(q=>q.slice(1))}>경고 닫기{queue.length>1?` · 다음 ${queue.length-1}건`:''}</button><small>닫아도 서버 기록은 확인 완료로 바뀌지 않습니다.</small></div>}
     </dialog></>;
 }

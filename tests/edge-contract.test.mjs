@@ -28,9 +28,15 @@ test('stream frames are bounded JPEG with camera identity',()=>{
 });
 
 test('person detections and hold progress are bounded before display',()=>{
- const good={...status(),holdSeconds:{1:2.5},modelFile:'careflow_yolov8n-pose_best.pt',detections:[{box:[.1,.1,.5,.8],confidence:.85,label:'standing',track:1}]};
+ const good={...status(),holdSeconds:{1:2.5},modelFile:'careflow_yolov8n-pose_best.pt',models:{pose:'careflow_yolov8n-pose_best.pt',detect:'careflow_yolov8n_best.pt',classifier:'pose_classifier_final2.engine',fusion:'required'},detections:[{box:[.1,.1,.5,.8],confidence:.85,label:'standing_out_of_bed',track:1,poseLabel:'standing_out_of_bed',poseConfidence:.85,detectLabel:'standing_out_of_bed',detectConfidence:.81,teamLabel:'standing_out_of_bed',teamConfidence:.9,inSafeZone:false}]};
  assert.equal(validateEdgeStatus(good),good);
- for(const patch of [{holdSeconds:{1:4}},{holdSeconds:{1:NaN}},{detections:[{...good.detections[0],box:[0,0,2,2]}]},{detections:[{...good.detections[0],confidence:2}]},{detections:Array(31).fill(good.detections[0])}])assert.throws(()=>validateEdgeStatus({...good,...patch}));
+ for(const patch of [{holdSeconds:{1:4}},{holdSeconds:{1:NaN}},{models:{...good.models,fusion:'optional'}},{detections:[{...good.detections[0],box:[0,0,2,2]}]},{detections:[{...good.detections[0],teamLabel:'fall'}]},{detections:[{...good.detections[0],confidence:2}]},{detections:Array(31).fill(good.detections[0])}])assert.throws(()=>validateEdgeStatus({...good,...patch}));
+});
+
+test('three-model event evidence is bounded before browser alert',()=>{
+ const good=status();good.events=[{id:'event',roomId:'101',regionId:'1',at:Date.now(),acknowledged:false,configVersion:1,sequence:1,evidence:{poseClass:'supine_in_bed',detectClass:'left_side_in_bed',teamClass:'lying_out_of_bed',teamConfidence:.91,inSafeZone:false,decision:'three-model-zone-duration'}}];
+ assert.equal(validateEdgeStatus(good),good);
+ for(const evidence of [{...good.events[0].evidence,teamClass:'fall'},{...good.events[0].evidence,teamConfidence:2},{...good.events[0].evidence,extra:true}])assert.throws(()=>validateEdgeStatus({...good,events:[{...good.events[0],evidence}]}));
 });
 
 test('automatic floor status is bounded and old devices remain compatible',()=>{
