@@ -1,7 +1,7 @@
 'use client';
 import {useEffect,useRef,useState,type RefObject} from 'react';
 import {drawWard} from './ward-scene.mjs';
-import {makePatientSprites,patientRoster} from './patient-sprites.mjs';
+import {makePatientSprites} from './patient-sprites.mjs';
 
 export const SCENARIOS = [
   {name:'침대 위 앉기',expected:'정상 · 알림 없음'},
@@ -64,12 +64,11 @@ export default function VirtualCamera({videoRef,onReady,view="ceiling",count=1,o
     document.addEventListener('visibilitychange',hidden);
     return()=>{clearTimeout(init);clearInterval(timer);clearTimeout(next);document.removeEventListener('visibilitychange',hidden);};
   },[playing,step,bed]);
-  return <section className="virtual-camera" aria-label="가상 AI 시연"><h3>카메라 1대 · {count}인실 가상 AI 시연</h3><p>{count>1?'한 병실을 천장 모서리에서 내려다보는 가상 모형입니다. 화면을 여러 칸으로 나눈 CCTV가 아닙니다.':'생성된 장면을 가상 영상으로 재생합니다.'} MoveNet은 화면 픽셀을 분석합니다. 가상 모형의 인식 결과는 실제 환자 감지 정확도를 증명하지 않습니다.</p><canvas ref={frame} width={count===1?640:1280} height={count===1?360:720} hidden/>
-    <p>{count}인실 · {patientRoster(count)[0].gender} 병실 · 병상별로 서로 다른 가상 인물입니다. 자세를 바꿔도 같은 인물이 유지됩니다.</p>
-    <div className="bed-buttons">{Array.from({length:count},(_,i)=><button key={i} aria-pressed={bed===i} onClick={()=>{setPlaying(false);setBed(i);setSelected(scenes[i]);}}>{i+1}구역 자세 바꾸기</button>)}<button onClick={()=>{setPlaying(false);setSelected(5);setScenes(Array(count).fill(5));}}>모든 구역 동시에 바닥 눕기</button><button onClick={()=>{setPlaying(false);setSelected(1);setScenes(Array(count).fill(1));}}>모든 구역 침대 위 정상</button></div>
+  return <section className="virtual-camera" aria-label="가상 AI 시연"><h3>카메라 1대 · {count}인실 가상 AI 시연</h3><details><summary>가상 시연 안내</summary><p>{count>1?'한 병실을 천장 모서리에서 내려다보는 가상 모형입니다. 화면을 여러 칸으로 나눈 CCTV가 아닙니다.':'생성된 장면을 가상 영상으로 재생합니다.'} MoveNet은 화면 픽셀을 분석합니다. 가상 모형의 인식 결과는 실제 환자 감지 정확도를 증명하지 않습니다.</p></details><canvas ref={frame} width={count===1?640:1280} height={count===1?360:720} hidden/>
+    <div className="bed-buttons"><label>자세를 바꿀 구역<select value={bed} onChange={e=>{const i=Number(e.target.value);setPlaying(false);setBed(i);setSelected(scenes[i]);}}>{Array.from({length:count},(_,i)=><option key={i} value={i}>{i+1}구역</option>)}</select></label>{count>1&&<><button onClick={()=>{setPlaying(false);setSelected(5);setScenes(Array(count).fill(5));}}>모두 바닥 눕기</button><button onClick={()=>{setPlaying(false);setSelected(1);setScenes(Array(count).fill(1));}}>모두 정상</button></>}</div>
     <div className="scenario-grid">{SCENARIOS.map((s,i)=><button key={s.name} type="button" aria-pressed={selected===i} onClick={()=>{setPlaying(false);selectScene(i);}}><strong>{s.name}</strong><span>{s.expected}</span></button>)}</div>
-    <p><strong>선택한 장면: {SCENARIOS[selected].name}</strong> · 위 문구는 기대 결과입니다. 아래에서 선택한 시험 방식의 결과를 확인하세요. 규칙 시뮬레이션은 AI 인식 결과가 아닙니다.</p>
+    <p><strong>선택한 장면: {SCENARIOS[selected].name}</strong> · 기대 결과이며 실제 판정은 분석 탭에서 확인하세요.</p>
     <div className="bed-buttons"><button type="button" onClick={()=>{setStep(0);setPlaying(true);}}>발표 순서 재생 · 약 2분</button><button type="button" disabled={!playing} onClick={()=>setPlaying(false)}>순서 재생 멈춤</button>{playing&&<span>장면 {step+1}/{presentation.length} · 다음 장면까지 {seconds}초</span>}</div>
-    <p role="status">{message}</p><p>① 미리보기에서 침대 영역 지정·저장 → ② 규칙 확인 후 AI 시연 시작 → ③ 자세 선택 또는 발표 순서 재생. 새 사건을 시험할 때는 정상 장면을 3초 이상 유지하세요. 장면마다 침대 구도가 조금 달라 영역이 맞는지 확인하세요.</p>
+    <p role="status">{message}</p>
   </section>;
 }

@@ -82,6 +82,7 @@ async function fallFixture(options = {}) {
     if (sql === 'ROLLBACK') {transaction = undefined; return result([]);}
     if (sql.includes('pg_advisory_xact_lock')) return result([]);
     if (sql.includes('current_database')) return result([{name: options.database || 'careflow'}]);
+    if (sql.includes("to_regclass('public.fall_events')")) return result([{active:false}]);
     const data = transaction || events;
     if (sql.startsWith('SELECT event_id,owner_uid')) return result(data.has(args[0]) ? [data.get(args[0])] : []);
     if (sql.startsWith('SELECT count(*)')) return result([{n: options.existingCount ?? data.size}]);

@@ -1,8 +1,10 @@
 import {scopeValues} from './hospital-access.js';
+import {hasFallEvents,unifiedDashboard,unifiedAlarmAck} from './fall-events.js';
 
 export function hospitalDashboard(pool) {
   return async(req,res)=>{
     try {
+      if(await hasFallEvents(pool))return await unifiedDashboard(pool,req,res);
       const values=scopeValues(req);
       const [patients,staff,devices,fallEvents,alarms]=await Promise.all([
         pool.query('SELECT * FROM public.patients WHERE ($1::boolean OR hospital_domain_id=$2) ORDER BY COALESCE(display_order,999999),id',values),
@@ -32,6 +34,7 @@ export function hospitalAlarmAck(pool) {
   return async(req,res)=>{
     if(!/^[a-f0-9-]{36}$/i.test(req.params.id) || Object.keys(req.body || {}).length) return res.status(400).json({error:'올바른 알림 번호가 필요합니다.'});
     try {
+      if(await hasFallEvents(pool))return await unifiedAlarmAck(pool,req,res);
       const [admin,hospital]=scopeValues(req);
       const result=await pool.query(`UPDATE public.fall_detection_events e
         SET notification_status='ACKNOWLEDGED',

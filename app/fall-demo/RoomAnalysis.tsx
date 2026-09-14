@@ -1,5 +1,5 @@
 'use client';
-import {useEffect,useRef,useState,type RefObject,type ReactNode} from 'react';
+import {useEffect,useRef,useState,useId,type RefObject,type ReactNode} from 'react';
 import type {PoseDetector,Keypoint} from '@tensorflow-models/pose-detection';
 import {identityAuth} from '../identity-client';
 import {roomLayout,validRoom,observeRoom,advanceRoom,globalBed,ROOM_RULE_VERSION} from './room-rules.mjs';
@@ -15,7 +15,7 @@ type Payload={eventId:string;sourceId:string;startedAt:string;detectedAt:string;
 type Pending={payload:Payload;owner:string;error:string;saved:boolean};
 const labels:Record<string,string>={normal:'정상',lying:'침대 밖 눕기',unknown:'판단 불가'};
 const defaultRegions=(count:number,view:string,simulation:boolean)=>simulation&&count>1?wardRegions(count):roomLayout(count,view).map(r=>({...r,bed:globalBed(r),zone:{x:0,y:0,w:1,h:1}}));
-export default function RoomAnalysis({videoRef,sourceKey,count,roomId,simulation,jetson=false,view='ceiling',visible=true,children,onAlert,virtualScenes=[]}:{videoRef:RefObject<HTMLVideoElement|null>;sourceKey:string;count:number;roomId:string;simulation:boolean;jetson?:boolean;view?:string;visible?:boolean;children?:ReactNode;onAlert?:()=>void;virtualScenes?:number[]}){
+export default function RoomAnalysis({videoRef,sourceKey,count,roomId,simulation,jetson=false,view='ceiling',visible=true,children,connectionControls,onAlert,virtualScenes=[]}:{videoRef:RefObject<HTMLVideoElement|null>;sourceKey:string;count:number;roomId:string;simulation:boolean;jetson?:boolean;view?:string;visible?:boolean;children?:ReactNode;connectionControls?:ReactNode;onAlert?:()=>void;virtualScenes?:number[]}){
   const [regions,setRegions]=useState<Region[]>(()=>defaultRegions(count,view,simulation)),[selected,setSelected]=useState(0),[saved,setSaved]=useState(false),[accepted,setAccepted]=useState(false);
   const [picking,setPicking]=useState(false),[picked,setPicked]=useState<Array<{x:number;y:number}>>([]);
   const [modelSize,setModelSize]=useState(256),[metrics,setMetrics]=useState({ms:0,people:0});
@@ -97,22 +97,59 @@ export default function RoomAnalysis({videoRef,sourceKey,count,roomId,simulation
       }void step();
     }catch(e){if(gen===generation.current)stop(e instanceof Error?e.message:'분석 시작 실패');}
   }
-  return <section className="bed-analysis" aria-label="다인실 구역 분석"><h3>{roomId}호 · 카메라 1대 · {count}개 구역</h3><p>초록 선은 사용자가 지정한 침대입니다. 침대 밖 사람은 가장 가까운 침대 구역에 연결합니다. 두 침대 사이이거나 한 구역에 여러 사람이 있으면 판단하지 않습니다. 환자 신원을 알아내는 기능은 아닙니다.</p>
-    <div className="bed-buttons">{regions.map((r,i)=><button key={r.id} aria-pressed={selected===i} onClick={()=>{setSelected(i);setPicking(false);setPicked([]);}}>{r.id}구역</button>)}<button disabled={active||loading} onClick={()=>{stop('선택한 구역 안에서 침대 네 모서리를 둘레 순서로 누르세요.');setPicking(true);setPicked([]);setSaved(false);}}>선택 구역 침대 직접 지정</button>{picking&&<span>침대 점 {picked.length}/4</span>}</div>
+  const [setupTab,setSetupTab]=useState('connection');
+  const tabId=useId();
+  const tabs=[['connection','연결'],['region','침대'],['simulation','시연'],['analysis','분석'],['records','기록']];
+  return <section className="bed-analysis camera-workbench" aria-label="다인실 구역 분석">
+    <div className="camera-preview-pane">
+      <div className="camera-preview-heading"><strong>{roomId}호 · {count}개 구역</strong><span>{simulation?'SAMPLE 영상':'카메라 입력'} · {saved?'구역 저장됨':'구역 저장 필요'}</span></div>
     <PinchPreview resetKey={sourceKey+count} onTap={(x,y)=>{if(!picking)return;const z=selectedRegion.zone,p={x:(x-z.x)/z.w,y:(y-z.y)/z.h};const next=[...picked,p];setPicked(next);if(next.length===4){edit({...selectedRegion,bed:next});setPicking(false);setMessage('침대 네 점을 지정했습니다. 다른 구역도 확인한 뒤 저장하세요.');}}}><canvas ref={canvas} width={640} height={360} className={`bed-canvas${picking?' editing':''}`} style={{visibility:visible?'visible':'hidden'}} aria-label="다인실 침대 및 바닥 영역"/></PinchPreview>
-    <details><summary>침대·바닥 구역 설정</summary><div className="bed-buttons">{regions.map((r,i)=><button key={r.id} aria-pressed={selected===i} onClick={()=>setSelected(i)}>{r.id}구역</button>)}</div>
+
+      {!visible&&<p className="camera-muted-notice">화면만 숨김 · 영상 연결과 감지 처리는 유지됩니다.</p>}
+      <div className="camera-region-toolbar">
+    <div className="bed-buttons">{regions.map((r,i)=><button key={r.id} aria-pressed={selected===i} onClick={()=>{setSelected(i);setPicking(false);setPicked([]);}}>{r.id}구역</button>)}<button disabled={active||loading} onClick={()=>{stop('선택한 구역 안에서 침대 네 모서리를 둘레 순서로 누르세요.');setPicking(true);setPicked([]);setSaved(false);}}>선택 구역 침대 직접 지정</button>{picking&&<span>침대 점 {picked.length}/4</span>}</div>
+    <div className="bed-buttons"><button disabled={active||loading} onClick={save}>구역 확인·저장</button><button disabled={active||loading} onClick={()=>{try{const data=JSON.parse(localStorage.getItem(storageKey)||'null');if(!validRoom(data.regions)||data.regions.length!==count||data.width!==videoRef.current?.videoWidth||data.height!==videoRef.current?.videoHeight)throw Error();setRegions(data.regions);setSaved(true);setMessage('저장 영역 불러옴 · 실제 침대 위치 확인 필요');}catch{setMessage('현재 입력과 맞는 저장 영역이 없습니다.');}}}>저장 영역 불러오기</button></div>
+
+      </div>
+      <p className="camera-setup-status" role="status">{message}</p>
+      <p className="camera-preview-help">① 침대 네 모서리 지정 → ② 구역 저장 → ③ 분석 탭에서 시작</p>
+    </div>
+    <div className="camera-settings-pane">
+      <div className="camera-setup-tabs" role="tablist" aria-label="카메라 설정">
+        {tabs.map(([id,label],i)=><button key={id} id={`${tabId}-${id}`} type="button" role="tab" aria-selected={setupTab===id} aria-controls={`${tabId}-${id}-panel`} tabIndex={setupTab===id?0:-1} onClick={()=>setSetupTab(id)} onKeyDown={e=>{let next=i;if(e.key==='ArrowRight')next=(i+1)%tabs.length;else if(e.key==='ArrowLeft')next=(i+tabs.length-1)%tabs.length;else if(e.key==='Home')next=0;else if(e.key==='End')next=tabs.length-1;else return;e.preventDefault();setSetupTab(tabs[next][0]);(e.currentTarget.parentElement?.children[next] as HTMLButtonElement)?.focus();}}>{label}</button>)}
+      </div>
+      <div className="camera-tab-body">
+        <div role="tabpanel" id={`${tabId}-connection-panel`} aria-labelledby={`${tabId}-connection`} hidden={setupTab!=='connection'} tabIndex={0}>
+          <h3>영상 연결</h3><p>영상 종류와 촬영 방향을 선택하세요.</p>{connectionControls}
+        </div>
+        <div role="tabpanel" id={`${tabId}-region-panel`} aria-labelledby={`${tabId}-region`} hidden={setupTab!=='region'} tabIndex={0}>
+          <h3>침대 영역 설정</h3><p>미리보기에서 구역을 선택하고 침대의 네 모서리를 차례로 누르세요. 초록 선을 확인한 뒤 저장하세요.</p>
+    <details><summary>좌표로 세밀하게 조절</summary><div className="bed-buttons">{regions.map((r,i)=><button key={r.id} aria-pressed={selected===i} onClick={()=>setSelected(i)}>{r.id}구역</button>)}</div>
       <p>침대 네 점을 둘레 순서로 입력합니다. 0은 화면 왼쪽/위, 1은 오른쪽/아래입니다. 화면에서 네 번 눌러 지정할 수도 있습니다.</p><div className="room-coordinates">{selectedRegion.bed.map((p,i)=>(['x','y'] as const).map(k=><label key={`${i}${k}`}>침대 점 {i+1} {k}<input type="number" min="0" max="1" step="0.01" value={p[k]} onChange={e=>edit({...selectedRegion,bed:selectedRegion.bed.map((q,j)=>j===i?{...q,[k]:Number(e.target.value)}:q)})}/></label>))}</div>
     </details>
-    <div className="bed-buttons"><button disabled={active||loading} onClick={save}>구역 확인·저장</button><button disabled={active||loading} onClick={()=>{try{const data=JSON.parse(localStorage.getItem(storageKey)||'null');if(!validRoom(data.regions)||data.regions.length!==count||data.width!==videoRef.current?.videoWidth||data.height!==videoRef.current?.videoHeight)throw Error();setRegions(data.regions);setSaved(true);setMessage('저장 영역 불러옴 · 실제 침대 위치 확인 필요');}catch{setMessage('현재 입력과 맞는 저장 영역이 없습니다.');}}}>저장 영역 불러오기</button></div>
-    {children}
+
+          <p>침대 밖 사람은 가장 가까운 구역에 연결합니다. 두 침대 사이 또는 한 구역에 여러 사람이 있으면 판단을 보류합니다. 환자 신원을 알아내는 기능은 아닙니다.</p>
+        </div>
+        <div role="tabpanel" id={`${tabId}-simulation-panel`} aria-labelledby={`${tabId}-simulation`} hidden={setupTab!=='simulation'} tabIndex={0}>
+          {children}{!simulation&&<p>SAMPLE 영상을 선택하면 가상 자세와 발표 순서를 시험할 수 있습니다.</p>}
+        </div>
+        <div role="tabpanel" id={`${tabId}-analysis-panel`} aria-labelledby={`${tabId}-analysis`} hidden={setupTab!=='analysis'} tabIndex={0}>
+          <h3>분석 시작·결과</h3>
     {simulation&&count>1&&<label>가상 시험 방식<select value={simulationMode} disabled={active||loading} onChange={e=>setSimulationMode(e.target.value as 'rules'|'pixels')}><option value="rules">규칙 시뮬레이션 · AI 인식 아님</option><option value="pixels">모형 영상 AI 분석 · 실험</option></select><p>규칙 시뮬레이션은 선택한 자세를 정답으로 사용합니다. 침대 좌표·사람 인식 정확도는 시험하지 않습니다. 실제 카메라는 항상 MoveNet으로 분석합니다.</p></label>}
     <label>분석 크기<select value={modelSize} disabled={active||loading} onChange={e=>{detector.current?.dispose();detector.current=null;setModelSize(Number(e.target.value));}}><option value={256}>256 · 속도 우선</option><option value={384}>384 · 중간</option><option value={512}>512 · 작은 사람 보기, 더 느림</option></select></label>
     {simulation&&<button onClick={()=>announceFall({id:crypto.randomUUID(),area:`${roomId}호 ${selectedRegion.id}구역`,simulation:true,at:new Date().toISOString()})}>경고 표시만 시험 · AI 판정 아님</button>}
     <label className="bed-agreement"><input type="checkbox" checked={accepted} disabled={active||loading} onChange={e=>setAccepted(e.target.checked)}/>침대 위 눕기·앉기와 밖에서 서기는 정상, 밖에서 누운 모습 3초는 낙상 의심입니다. 자세·가림에 따른 실제 시험이 필요합니다.</label>
     <div className="bed-buttons"><button className="primary-button" disabled={!saved||!accepted||active||loading} onClick={()=>void start(simulation)}>{loading?'준비 중…':ruleSimulation?'다인실 규칙 시뮬레이션 시작':simulation?'다인실 가상 AI 분석 시작':'감지·서버 알림 시작'}</button>{!simulation&&<button disabled={!saved||!accepted||active||loading} onClick={()=>void start(true)}>로컬 시험</button>}<button disabled={!active&&!loading} onClick={()=>stop()}>분석 종료</button></div>
-    <p role="status">{message}</p>{!ruleSimulation&&<p>이번 화면에서 찾은 사람: {metrics.people}명 · 분석 소요: {metrics.ms}ms</p>}<div className="room-result-grid">{regions.map(r=>{const result=results.find(x=>x.id===r.id);return <div key={r.id}><strong>{r.id}구역</strong><span>{labels[result?.observation||'unknown']} · {((result?.elapsed||0)/1000).toFixed(1)}초</span></div>;})}</div>
-    <p>분석 기기의 Chromium 창을 열어 두세요. 화면 잠금·절전·탭 이동·영상 끊김 때 감지가 멈춥니다. 화면 숨김 버튼은 감지를 멈추지 않습니다.</p>
+    {!ruleSimulation&&<p>이번 화면에서 찾은 사람: {metrics.people}명 · 분석 소요: {metrics.ms}ms</p>}<div className="room-result-grid">{regions.map(r=>{const result=results.find(x=>x.id===r.id);return <div key={r.id}><strong>{r.id}구역</strong><span>{labels[result?.observation||'unknown']} · {((result?.elapsed||0)/1000).toFixed(1)}초</span></div>;})}</div>
+
+          <details><summary>분석 중 주의사항</summary><p>이 기기의 Chromium 창을 열어 두세요. 화면 잠금·절전·다른 브라우저 탭 이동·영상 끊김 때 분석이 멈춥니다. 이 설정 탭을 바꾸거나 화면만 숨겨도 분석은 유지됩니다.</p></details>
+        </div>
+        <div role="tabpanel" id={`${tabId}-records-panel`} aria-labelledby={`${tabId}-records`} hidden={setupTab!=='records'} tabIndex={0}>
     {pending.length>0&&<ul>{pending.map(p=><li key={p.payload.eventId}>{p.payload.sourceId.split(':')[2]}구역 · {p.saved?'서버 저장 완료':p.error||'전송 중'}{!p.saved&&!p.error.startsWith('로컬')&&<button onClick={()=>void send(p.payload,p.owner)}>재전송</button>}</li>)}</ul>}
     {clipStatus&&<p role="status">{clipStatus} · 같은 순간의 여러 알림은 영상 하나를 공유합니다.</p>}<ClipList refreshKey={refresh}/>{!simulation&&<FallEventList refreshKey={refresh}/>}
+        </div>
+      </div>
+      <div className="camera-setup-footer"><span className={active?'is-active':''}>{active?'● 분석 중':loading?'준비 중…':'분석 대기'}</span><button type="button" onClick={()=>setSetupTab('analysis')}>분석 설정 보기 →</button></div>
+    </div>
   </section>;
 }

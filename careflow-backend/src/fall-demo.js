@@ -1,5 +1,6 @@
 import express from 'express';
 import {scopeValues} from './hospital-access.js';
+import {hasFallEvents,unifiedFallHandlers} from './fall-events.js';
 export const EVENT_KEYS=['eventId','sourceId','startedAt','detectedAt','eventType','ruleVersion'];
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 export function validEvent(b, now=Date.now()) {
@@ -8,6 +9,7 @@ export function validEvent(b, now=Date.now()) {
   return uuid.test(b.eventId)&&typeof b.sourceId==='string'&&/^[a-zA-Z0-9:_-]{1,80}$/.test(b.sourceId)&&b.eventType==='fall_suspected'&&['bed-demo-1','room-demo-1'].includes(b.ruleVersion)&&(b.ruleVersion!=='room-demo-1'||/^(room|jetson):[0-9]{1,4}:[1-6]:[0-9a-f-]{36}$/.test(b.sourceId))&&Number.isFinite(start)&&Number.isFinite(end)&&end-start>=3000&&end-start<=60000&&end<=now+30000&&end>=now-86400000;
 }
 export function createFallRouter({pool,requireIdentity,auth,env=process.env}) {
+  const unified=unifiedFallHandlers(pool);
   const router=express.Router();
  router.use((_req,res,next)=>{res.setHeader('Cache-Control','no-store');next();});
   router.use(express.json({limit:'2kb'}),requireIdentity);
@@ -21,15 +23,17 @@ export function createFallRouter({pool,requireIdentity,auth,env=process.env}) {
       if(user.disabled||!user.emailVerified)return res.status(403).json({error:'사용 가능한 인증 계정이 필요합니다.'});
       const db=await pool.query('SELECT current_database() AS name');
       if(db.rows[0]?.name!=='careflow')return res.status(503).json({error:'허용된 careflow DB가 아닙니다.'});
+      req.threeTableSchema=await hasFallEvents(pool);
       next();
     }catch{return res.status(503).json({error:'계정 또는 careflow DB 확인에 실패했습니다.'});}
   });
   router.get('/status',async(_req,res)=>{
-    try{await pool.query('SELECT event_id FROM public.browser_fall_alerts LIMIT 0');return res.json({enabled:true,storage:'postgresql-careflow',videoUpload:false});}
+    try{await pool.query(_req.threeTableSchema?'SELECT id FROM public.fall_events LIMIT 0':'SELECT event_id FROM public.browser_fall_alerts LIMIT 0');return res.json({enabled:true,storage:'postgresql-careflow',videoUpload:false});}
     catch{return res.status(503).json({error:'발표용 알림 테이블 준비가 필요합니다.'});}
   });
   router.post('/events',async(req,res)=>{
     if(!validEvent(req.body))return res.status(400).json({error:'올바른 낙상 의심 사건 정보가 필요합니다. 영상은 전송할 수 없습니다.'});
+    if(req.threeTableSchema)return unified.create(req,res);
     let client;
     try{
       client=await pool.connect();await client.query('BEGIN');
@@ -46,11 +50,13 @@ export function createFallRouter({pool,requireIdentity,auth,env=process.env}) {
     finally{client?.release();}
   });
   router.get('/events',async(req,res)=>{
+    if(req.threeTableSchema)return unified.list(req,res);
     try{const rows=await pool.query('SELECT event_id,source_id,started_at,detected_at,acknowledged_at FROM public.browser_fall_alerts WHERE owner_uid=$1 AND ($2::boolean OR hospital_domain_id=$3) ORDER BY detected_at DESC LIMIT 50',[req.identity.uid,...scopeValues(req)]);res.json({events:rows.rows});}
     catch{res.status(503).json({error:'알림 기록을 읽지 못했습니다.'});}
   });
   router.post('/events/:id/acknowledge',async(req,res)=>{
     if(Object.keys(req.body||{}).length||!uuid.test(req.params.id))return res.status(400).json({error:'잘못된 사건 번호입니다.'});
+    if(req.threeTableSchema)return unified.acknowledge(req,res);
     try{const result=await pool.query('UPDATE public.browser_fall_alerts SET acknowledged_at=COALESCE(acknowledged_at,now()),acknowledged_by=COALESCE(acknowledged_by,$2) WHERE event_id=$1 AND owner_uid=$2 AND ($3::boolean OR hospital_domain_id=$4) RETURNING event_id,acknowledged_at',[req.params.id,req.identity.uid,...scopeValues(req)]);return result.rowCount?res.json({ok:true,event:result.rows[0]}):res.status(403).json({error:'이 알림을 확인할 권한이 없습니다.'});}
     catch{return res.status(503).json({error:'확인 상태를 저장하지 못했습니다.'});}
   });

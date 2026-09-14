@@ -11,6 +11,7 @@ import { hospitalDashboard, hospitalAlarmAck } from './hospital-data.js';
 import { createStaffAccountsRouter } from './staff-accounts.js';
 import { createGlobalAdminCheck } from './global-admin.js';
 import { databaseConfig } from './db-config.js';
+import { hasFallEvents } from './fall-events.js';
 import { getApps, initializeApp } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
 
@@ -20,7 +21,7 @@ const port = Number(process.env.PORT || 8080);
 
 app.disable('x-powered-by');
 app.use(express.json({ limit: '100kb', verify: (req, _res, buffer) => {
-  if (req.url.startsWith('/api/fall-demo') && buffer.length > 2048) {
+  if ((req.url.startsWith('/api/fall-demo') || req.url.startsWith('/api/fall-events')) && buffer.length > 2048) {
     const error = new Error('Fall event body exceeds 2KB'); error.status = 413; throw error;
   }
 } }));
@@ -79,9 +80,16 @@ const {requireIdentity, requireBusinessIdentity} = createIdentityGuards({auth, i
 app.use('/api', createStaffAccountsRouter({auth,requireIdentity,requireAdminIdentity,isApprovedAdmin,adminEmail:ADMIN_EMAIL,adminUsername:ADMIN_USERNAME}));
 app.use('/api/admin', createHospitalAdminRouter({auth,requireAdminIdentity,isApprovedAdmin}));
 
-app.use('/api/camera-pair', requireBusinessIdentity, createCameraPairRouter({ pool, requireIdentity, auth }));
-app.use('/api/jetson-pair', requireBusinessIdentity, createJetsonPairRouter({ pool, auth }));
+const retiredPairing=async(_req,res,next)=>{
+  try {
+    if(pool&&await hasFallEvents(pool))return res.status(410).json({error:'임시 연결 코드 방식은 종료되었습니다. Jetson 직접 연결을 사용하세요.'});
+    return next();
+  }catch{return res.status(503).json({error:'연결 방식 확인에 실패했습니다.'});}
+};
+app.use('/api/camera-pair', requireBusinessIdentity, retiredPairing, createCameraPairRouter({ pool, requireIdentity, auth }));
+app.use('/api/jetson-pair', requireBusinessIdentity, retiredPairing, createJetsonPairRouter({ pool, auth }));
 app.use('/api/fall-demo', requireBusinessIdentity, createFallRouter({ pool, requireIdentity, auth }));
+app.use('/api/fall-events', requireBusinessIdentity, createFallRouter({ pool, requireIdentity, auth }));
 
 app.get('/health', (_req, res) => {
   res.json({ ok: true, service: 'careflow-backend' });
@@ -93,15 +101,18 @@ app.get('/health/db', async (_req, res) => {
   }
 
   try {
+    const three=await hasFallEvents(pool);
+    const required=three?['patients','staff','fall_events']:['patients','staff','devices','fall_detection_events','jetson_pair_codes','browser_fall_alerts'];
     const result = await pool.query(`
       SELECT COUNT(*)::int AS table_count
       FROM information_schema.tables
       WHERE table_schema = 'public'
         AND table_name = ANY($1::text[])
-    `, [['patients', 'staff', 'devices', 'fall_detection_events', 'jetson_pair_codes', 'browser_fall_alerts']]);
+    `, [required]);
     return res.json({
-      ok: result.rows[0]?.table_count === 6,
-      required_tables: result.rows[0]?.table_count === 6,
+      ok: result.rows[0]?.table_count === required.length,
+      required_tables: result.rows[0]?.table_count === required.length,
+      schema: three?'three-tables':'six-tables',
     });
   } catch {
     return res.status(503).json({ ok: false, error: 'Database connection failed' });

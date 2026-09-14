@@ -8,6 +8,8 @@ import {
   useRef,
   useState,
 } from "react";
+import existingSamplePatients from "./existing-sample-patients.json";
+import {sampleStaff} from "./sample-roster.mjs";
 import { supabase } from "./supabase-client";
 import HospitalAssignments from "./HospitalAssignments";
 import {
@@ -36,11 +38,10 @@ import {
 import QrWorkspace, { QrCodePreview, createQrCode, type QrToken } from "./qr";
 import PhoneCamera, { SmartphoneCapturePage } from "./fall-demo/PhoneCamera";
 import VirtualCamera from "./fall-demo/VirtualCamera";
-import {useViewGesture} from "./fall-demo/useViewGesture";
-import {viewAfterDrag} from "./fall-demo/view-gesture.mjs";
 import { FallEventList } from "./fall-demo/BedAnalysis";
 import RoomAnalysis from './fall-demo/RoomAnalysis';
 import JetsonLink from './fall-demo/JetsonLink';
+import JetsonEdge from './fall-demo/JetsonEdge';
 import { legacyBirthYear, patientAgeLabel } from "./patient-age";
 
 type Tab =
@@ -248,12 +249,9 @@ const emptyStore: Store = {
 };
 const fallAlertSampleStore: Store = {
   ...emptyStore,
-  patients: [
-    { id: "sample-patient-101", patient_code: "SAMPLE-101", display_name: "SAMPLE 환자 101", birth_date: null, birth_year: null, ward: "SAMPLE 1병동", room: "SAMPLE 101", bed: "1번", status: "정상", emergency_note: null, data_origin: "SAMPLE", display_order: 1, deleted_at: null },
-    { id: "sample-patient-102", patient_code: "SAMPLE-102", display_name: "SAMPLE 환자 102", birth_date: null, birth_year: null, ward: "SAMPLE 1병동", room: "SAMPLE 102", bed: "1번", status: "낙상 의심", emergency_note: "SAMPLE 확인 필요", data_origin: "SAMPLE", display_order: 2, deleted_at: null },
-    { id: "sample-patient-103", patient_code: "SAMPLE-103", display_name: "SAMPLE 환자 103", birth_date: null, birth_year: null, ward: "SAMPLE 1병동", room: "SAMPLE 103", bed: "1번", status: "오프라인", emergency_note: null, data_origin: "SAMPLE", display_order: 3, deleted_at: null },
-  ],
-  alarms: [{ id: "sample-fall-102", alarm_type: "낙상 의심", message: "SAMPLE 카메라 02에서 낙상 의심 상황이 감지되었습니다.", severity: "높음", occurred_at: new Date().toISOString(), acknowledged_at: null, patient_id: "sample-patient-102", data_origin: "SAMPLE" }],
+  patients: existingSamplePatients.map(row => ({...row,birth_year:null})),
+  staff: sampleStaff.map(({name,...row}) => ({...row,display_name:name})),
+  alarms: [],
 };
 const CARE_FLOW_API_URL =
   process.env.NEXT_PUBLIC_CAREFLOW_API_URL || "";
@@ -285,7 +283,7 @@ function postgresStoreFromPayload(payload: {
     staff: (payload.staff ?? []).map((row, index) => ({
       id: text(row.id, `postgres-staff-${index}`),
       display_name: text(row.display_name, "근무자 정보 없음"),
-      role: text(row.role, "간호사"),
+      role: text(row.role, "역할 미지정"),
       active: row.active !== false,
       data_origin: text(row.data_origin, "SAMPLE"),
       display_order: typeof row.display_order === "number" ? row.display_order : index + 1,
@@ -1782,7 +1780,7 @@ function DashboardPage({
         setDb("PostgreSQL careflow 연결됨");
       } catch {
         setStore(fallAlertSampleStore);
-        setDb("SAMPLE MOCKUP · PostgreSQL API 연결 대기");
+        setDb("가상 데이터 미리보기 · DB 연결 대기");
       }
       setLoading(false);
       return;
@@ -2450,8 +2448,6 @@ function FallAlertWorkspace({
   const [cameraVisible, setCameraVisible] = useState(true);
   const [virtualView,setVirtualView]=useState<"ceiling"|"side"|"side-reverse">("ceiling");
   const [virtualScenes,setVirtualScenes]=useState<number[]>([]);
-  const changeViewByDrag=(dx:number,dy:number)=>{const next=viewAfterDrag(virtualView,dx,dy);if(next!==virtualView){setVirtualView(next);setDetectedAlert(false);}};
-  const cameraGesture=useViewGesture({enabled:source==="SAMPLE 영상"&&roomCount===1&&cameraVisible,onDrag:changeViewByDrag});
   const sources = ["SAMPLE 영상", "웹캠", "스마트폰 카메라", "Jetson Nano"];
 
   const stopBrowserCamera = () => {
@@ -2498,24 +2494,7 @@ function FallAlertWorkspace({
     }
   };
 
-  return (
-    <section className="fall-alert-workspace" aria-label="낙상 감지 대시보드">
-      <div className="panel room-setup"><h2>{jetsonCapture?'Jetson 촬영·감지':'병실 카메라'} · 카메라 1대로 다인실 보기</h2><div className="bed-buttons"><label>병실 번호<input value={roomId} inputMode="numeric" maxLength={4} onChange={e=>setRoomId(e.target.value.replace(/\D/g,'')||'1')}/></label><label>병실 크기<select value={roomCount} onChange={e=>{setRoomCount(Number(e.target.value));setInputVersion(n=>n+1);setDetectedAlert(false);}}>{[1,2,4,6].map(n=><option key={n} value={n}>{n}인실</option>)}</select></label></div><p>카메라 → 이 촬영 기기의 자세 분석 → 알림 서버 → 수신 PC. 실제 감지는 사람 확인을 돕는 시연 기능입니다.</p></div>
-      <div className={`fall-alert-banner${detectedAlert ? "" : " is-normal"}`}>
-        <span className="fall-alert-icon" aria-hidden="true">!</span>
-        <div><strong>{detectedAlert ? (source === "SAMPLE 영상" ? "가상 AI 시연 · 낙상 의심 알림" : "낙상 의심 알림") : "이 화면에서 새 낙상 의심 판정 없음"}</strong><small>사람이 확인하기 전까지는 낙상 의심 상태입니다.</small></div>
-        <button onClick={onAlerts}>{detectedAlert ? "확인 필요" : "알림 기록 보기"}</button>
-      </div>
-      <div className="fall-alert-grid">
-        <section className="panel camera-panel">
-          <div className="panel-head"><div><span className="section-kicker">LIVE CAMERA</span><h2>카메라 화면</h2></div><span className="camera-status"><i /> {cameraState}</span></div>
-          <div className={`camera-stage${cameraVisible ? "" : " camera-stage-hidden"}${source === "SAMPLE 영상" && cameraVisible ? " view-draggable" : ""}`} {...cameraGesture}>
-            <video ref={videoRef} muted playsInline aria-label="브라우저 카메라 화면" />
-            {source !== "웹캠" && source !== "SAMPLE 영상" && source !== "시험 MP4" && source !== "스마트폰 수신" && cameraState !== "Jetson 영상 연결됨" && <div className="camera-placeholder"><span>▣</span><strong>{source}</strong><small>장치 연결 후 영상이 표시됩니다</small></div>}
-            {!cameraVisible && <div className="camera-hidden-overlay"><strong>카메라 화면 꺼짐</strong><small>영상 연결과 낙상 감지 처리는 유지됩니다.</small></div>}
-            <span className="camera-label">{source}</span>
-          </div>
-          {source === "SAMPLE 영상" && roomCount===1 && <p className="view-drag-hint">영상이나 침대 미리보기를 마우스·손가락으로 드래그하세요. 좌우: 세 시점 순환 · 위: 천장 · 아래: 측면.</p>}
+  const connectionControls = <>
           <div className="camera-controls"><button className="outline-button mini" type="button" onClick={() => setCameraVisible((visible) => !visible)}>{cameraVisible ? "화면 끄기" : "화면 켜기"}</button><span className="camera-privacy-note">{cameraVisible ? "화면 표시 중" : "화면만 숨김 · 연결 유지"}</span></div>
           <div className="camera-source-list" role="group" aria-label="카메라 선택">
             {sources.map((item) => <button key={item} className={source === item ? "active" : ""} onClick={() => selectSource(item)}>{item}</button>)}
@@ -2523,9 +2502,25 @@ function FallAlertWorkspace({
           <div className="bed-buttons"><label>이 기기 카메라<select value={facing} onChange={e=>{stopBrowserCamera();setFacing(e.target.value as "user"|"environment");setInputVersion(n=>n+1);setCameraState("카메라 선택 후 연결 버튼을 눌러 주세요");}}><option value="environment">후면</option><option value="user">전면</option></select></label><label>시험 영상 열기<input type="file" accept="video/*" onChange={async e=>{const file=e.target.files?.[0];if(!file||!videoRef.current)return;stopBrowserCamera();if(localFileUrl.current)URL.revokeObjectURL(localFileUrl.current);localFileUrl.current=URL.createObjectURL(file);videoRef.current.src=localFileUrl.current;videoRef.current.loop=false;setSource("시험 MP4");setInputVersion(n=>n+1);try{await videoRef.current.play();setCameraState("미리 촬영한 영상 분석 입력");}catch{setCameraState("영상 재생 실패");}}}/></label></div>
           <details className="phone-connection-details" open={source === "스마트폰 카메라" || source === "스마트폰 수신"}><summary>스마트폰 카메라 연결 안내</summary><PhoneCamera videoRef={videoRef} source={source} visible={cameraVisible} onBeforeConnect={()=>{stopBrowserCamera();}} onConnected={()=>{setSource("스마트폰 수신");setCameraState("같은 계정 스마트폰 연결됨");setInputVersion(n=>n+1);}} /></details>
           {source === "SAMPLE 영상" && roomCount===1 && <div className="bed-buttons" role="group" aria-label="가상 카메라 시점"><button type="button" aria-pressed={virtualView==="ceiling"} onClick={()=>{setVirtualView("ceiling");setDetectedAlert(false);}}>천장 시점 · 기본</button><button type="button" aria-pressed={virtualView==="side"} onClick={()=>{setVirtualView("side");setDetectedAlert(false);}}>측면 시점 · 정방향</button><button type="button" aria-pressed={virtualView==="side-reverse"} onClick={()=>{setVirtualView("side-reverse");setDetectedAlert(false);}}>측면 시점 · 반대 방향</button><span>시점별로 구역을 따로 저장합니다. 반대 방향은 좌우 반전입니다.</span></div>}
-          {(source==='Jetson Nano'||jetsonCapture)&&<JetsonLink key={`${jetsonCapture}:${source}`} videoRef={videoRef} capture={jetsonCapture} roomId={roomId} count={roomCount} onBeforeReceive={()=>{stopBrowserCamera();videoRef.current?.removeAttribute('src');}} onConnected={()=>{setCameraState('Jetson 영상 연결됨');setInputVersion(n=>n+1);}}/>}
-          {source!=='Jetson Nano'&&<RoomAnalysis virtualScenes={virtualScenes} key={`${roomId}:${roomCount}`} visible={cameraVisible} videoRef={videoRef} sourceKey={`${source}:${facing}:${inputVersion}:${virtualView}`} roomId={roomId} count={roomCount} jetson={jetsonCapture} simulation={source==='SAMPLE 영상'} view={virtualView} onAlert={()=>setDetectedAlert(true)}>{source==='SAMPLE 영상'&&<VirtualCamera onScenes={setVirtualScenes} key={`${virtualView}:${roomCount}`} view={virtualView} count={roomCount} videoRef={videoRef} onReady={()=>setCameraState('가상 영상 연결됨')}/>}</RoomAnalysis>}
-          <p className="camera-note">스마트폰은 촬영용 URL로, Jetson Nano는 8자리 코드로 연결하세요. 장치가 없으면 SAMPLE 영상을 선택하세요.</p>
+  </>;
+
+  return (
+    <section className="fall-alert-workspace" aria-label="낙상 감지 대시보드">
+      <div className="panel room-setup"><h2>{jetsonCapture?'Jetson 촬영·감지':'병실 카메라'} · 카메라 1대로 다인실 보기</h2><div className="bed-buttons"><label>병실 번호<input value={roomId} inputMode="numeric" maxLength={4} onChange={e=>setRoomId(e.target.value.replace(/\D/g,'')||'1')}/></label><label>병실 크기<select value={roomCount} onChange={e=>{setRoomCount(Number(e.target.value));setInputVersion(n=>n+1);setDetectedAlert(false);}}>{[1,2,4,6].map(n=><option key={n} value={n}>{n}인실</option>)}</select></label></div><p>{source==='Jetson Nano'?'웹캠 → 젯슨 YOLOv8-Pose 분석 → Tailscale → 이 웹사이트의 영상·알림. 침대 구역은 아래 화면에서 지정합니다.':'카메라 → 이 촬영 기기의 자세 분석 → 알림 서버 → 수신 PC. 실제 감지는 사람 확인을 돕는 시연 기능입니다.'}</p></div>
+      <div className={`fall-alert-banner${detectedAlert ? "" : " is-normal"}`}>
+        <span className="fall-alert-icon" aria-hidden="true">!</span>
+        <div><strong>{detectedAlert ? (source === "SAMPLE 영상" ? "가상 AI 시연 · 낙상 의심 알림" : "낙상 의심 알림") : "이 화면에서 새 낙상 의심 판정 없음"}</strong><small>사람이 확인하기 전까지는 낙상 의심 상태입니다.</small></div>
+        <button onClick={onAlerts}>{detectedAlert ? "확인 필요" : "알림 기록 보기"}</button>
+      </div>
+      <div className="fall-alert-grid">
+        <section className="panel camera-panel compact-camera-panel">
+          <div className="panel-head"><div><span className="section-kicker">LIVE CAMERA</span><h2>카메라 화면</h2></div><span className="camera-status"><i /> {source==='Jetson Nano'?'아래 젯슨 연결 상태 확인':cameraState}</span></div>
+          <video ref={videoRef} muted playsInline className="camera-input-video" aria-hidden="true" />
+          {source==='Jetson Nano'&&connectionControls}
+          {source==='Jetson Nano'&&<JetsonEdge key={`${roomId}:${roomCount}`} roomId={roomId} count={roomCount} visible={cameraVisible} onAlert={()=>setDetectedAlert(true)}/>}
+          {jetsonCapture&&<JetsonLink key={`${jetsonCapture}:${source}`} videoRef={videoRef} capture={jetsonCapture} roomId={roomId} count={roomCount} onBeforeReceive={()=>{stopBrowserCamera();videoRef.current?.removeAttribute('src');}} onConnected={()=>{setCameraState('Jetson 영상 연결됨');setInputVersion(n=>n+1);}}/>}
+          {source!=='Jetson Nano'&&<RoomAnalysis connectionControls={connectionControls} virtualScenes={virtualScenes} key={`${roomId}:${roomCount}`} visible={cameraVisible} videoRef={videoRef} sourceKey={`${source}:${facing}:${inputVersion}:${virtualView}`} roomId={roomId} count={roomCount} jetson={jetsonCapture} simulation={source==='SAMPLE 영상'} view={virtualView} onAlert={()=>setDetectedAlert(true)}>{source==='SAMPLE 영상'&&<VirtualCamera onScenes={setVirtualScenes} key={`${virtualView}:${roomCount}:${inputVersion}`} view={virtualView} count={roomCount} videoRef={videoRef} onReady={()=>setCameraState('가상 영상 연결됨')}/>}</RoomAnalysis>}
+          <p className="camera-note">스마트폰은 촬영용 URL로, Jetson Nano는 Tailscale 주소와 장치 연결 키로 연결하세요. 장치가 없으면 SAMPLE 영상을 선택하세요.</p>
         </section>
         <div className="fall-side-stack">
           <section className="panel"><div className="panel-head"><div><span className="section-kicker">PATIENT / DEVICE</span><h2>SAMPLE 환자·장치 상태</h2></div></div><div className="device-status-list"><div><b>101호</b><span className="state good">정상</span><small>카메라 01 · 온라인</small></div><div><b>102호</b><span className="state danger">낙상 의심</span><small>카메라 02 · 확인 필요</small></div><div><b>103호</b><span className="state">오프라인</span><small>카메라 03 · 연결 대기</small></div></div></section>
