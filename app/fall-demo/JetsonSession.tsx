@@ -10,7 +10,7 @@ export type Point={x:number;y:number};
 export type Bed={id:string;points:Point[]};
 export type Config={roomId:string;beds:Bed[];floor:Point[];width:number;height:number;configVersion:number;captureId:string};
 export type EdgeEvent={id:string;sequence:number;roomId:string;regionId:string;at:number;acknowledged:boolean;configVersion:number};
-export type Status={bootId:string;captureId:string;width:number;height:number;config:Config|null;configVersion:number;appliedVersion:number;state:string;detail:string;results:Record<string,string>;events:EdgeEvent[];sequence:number;frameAgeMs:number|null};
+export type Status={bootId:string;captureId:string;width:number;height:number;config:Config|null;configVersion:number;appliedVersion:number;state:string;detail:string;results:Record<string,string>;holdSeconds?:Record<string,number>;modelFile?:string;detections?:{box:number[];confidence:number;label:string;track:number|null}[];events:EdgeEvent[];sequence:number;frameAgeMs:number|null};
 type Connection={origin:string;key:string};
 type Session={connection:Connection|null;status:Status|null;image:string;videoReady:boolean;setVideoReady:(v:boolean)=>void;fresh:boolean;message:string;sound:boolean;setMessage:(s:string)=>void;connect:(a:string,k:string)=>void;disconnect:()=>void;enableSound:()=>void;setViewing:(v:boolean)=>void;request:(path:string,body?:unknown,method?:string)=>Promise<Response>};
 const Context=createContext<Session|null>(null);

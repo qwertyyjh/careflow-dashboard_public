@@ -37,6 +37,13 @@ class VideoRTC:
             raise ValueError('WebRTC requires a Tailscale IP')
         import aioice
         import aioice.ice
+        import aiortc
+        from aiortc.codecs import h264
+        if aiortc.__version__ != '1.14.0':
+            raise RuntimeError('Use the tested aiortc==1.14.0 low-delay encoder')
+        # This dedicated process uses only H264 video. Bound bandwidth per
+        # viewer so extra screens do not grow the shared uplink queue.
+        h264.MIN_BITRATE, h264.DEFAULT_BITRATE, h264.MAX_BITRATE = 200000, 600000, 1000000
         if aioice.__version__ != '0.10.1':
             raise RuntimeError('Use the tested aioice==0.10.1 address binding')
         # This process is dedicated to CareFlow; restrict all ICE socket binding.
@@ -65,11 +72,15 @@ class VideoRTC:
         if path != '/rtc/offer':
             return 404, {'error': '경로 없음'}
         sdp = private_offer(body)
+        for identity, (pc, _) in list(self.peers.items()):
+            if pc.connectionState in ('closed', 'failed'):
+                await self.close_peer(identity)
         if len(self.peers) >= 4:
             return 429, {'error': '실시간 영상은 최대 4개 화면에서 볼 수 있습니다.'}
         from aiortc import RTCPeerConnection, RTCConfiguration, RTCSessionDescription, VideoStreamTrack, RTCRtpSender
         from aiortc.mediastreams import MediaStreamError
         from av import VideoFrame
+        from detection_overlay import draw_people
         state = self.state
         with state.lock:
             capture = state.capture_id
@@ -83,17 +94,19 @@ class VideoRTC:
 
             async def recv(self):
                 while self.readyState == 'live':
-                    await asyncio.sleep(max(.005, self.sent + 1/15 - time.monotonic()))
+                    await asyncio.sleep(max(.002, self.sent + 1/30 - time.monotonic()))
                     with state.lock:
                         if state.capture_id != capture or time.monotonic()-state.frame_at > 2:
                             raise MediaStreamError
                         at = state.frame_at
                         frame = state.frame.copy() if at != self.last and state.frame is not None else None
+                        detections, detected_at = state.detections, state.detections_at
                     if frame is None:
                         continue
                     self.last, self.sent = at, time.monotonic()
+                    frame = draw_people(frame, detections, detected_at, at)
                     video = VideoFrame.from_ndarray(frame, format='bgr24')
-                    video.pts = max(0, round((self.sent-self.started)*90000))
+                    video.pts = max(0, round((at-self.started)*90000))
                     video.time_base = fractions.Fraction(1, 90000)
                     return video
                 raise MediaStreamError
@@ -109,11 +122,11 @@ class VideoRTC:
                 await self.close_peer(identity)
 
         async def expire():
-            await asyncio.sleep(60)
+            await asyncio.sleep(20)
             if pc.connectionState != 'connected':
                 await self.close_peer(identity)
                 return
-            await asyncio.sleep(540)  # Reauthenticate at least every ten minutes.
+            await asyncio.sleep(580)  # Reauthenticate at least every ten minutes.
             await self.close_peer(identity)
 
         try:

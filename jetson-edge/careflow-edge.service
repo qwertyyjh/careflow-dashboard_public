@@ -8,11 +8,11 @@ Type=simple
 User=jetson
 Group=jetson
 WorkingDirectory=/home/jetson/careflow-edge-20260914
-Environment=PYTHONPATH=/home/jetson/careflow-edge-20260914/vendor
+Environment=PYTHONPATH=/home/jetson/careflow-edge-20260914/rtc-vendor:/home/jetson/careflow-edge-20260914/vendor
 Environment=PYTHONUNBUFFERED=1
 Environment=YOLO_AUTOINSTALL=false
 Environment=YOLO_CONFIG_DIR=/home/jetson/careflow-edge-20260914/settings
-ExecStart=/usr/bin/python3 /home/jetson/careflow-edge-20260914/service.py --origin https://careflow-dashboard2.abraham0925.chatgpt.site --token-file /home/jetson/careflow-edge-20260914/device.key --weights /home/jetson/careflow/yolov8n-pose.pt --device /dev/video0 --zones-file /home/jetson/careflow-edge-20260914/zones.json
+ExecStart=/usr/bin/python3 /home/jetson/careflow-edge-20260914/service.py --origin https://careflow-dashboard2.abraham0925.chatgpt.site --token-file /home/jetson/careflow-edge-20260914/device.key --weights /home/jetson/careflow-edge-20260914/careflow_yolov8n-pose_best.pt --device /dev/video0 --zones-file /home/jetson/careflow-edge-20260914/zones.json --rtc-host 100.104.102.98 --allowed-users-file /home/jetson/careflow-edge-20260914/allowed-users.json
 Restart=on-failure
 RestartSec=5
 UMask=0077

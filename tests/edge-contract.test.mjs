@@ -26,3 +26,9 @@ test('stream frames are bounded JPEG with camera identity',()=>{
   for(const p of [{jpeg:'<svg>',captureId:'camera'},{jpeg:'/9j/2Q=='},{jpeg:'/9j/2Q==',captureId:''}])assert.throws(()=>decodeEdgeFrame(JSON.stringify(p)));
   assert.throws(()=>decodeEdgeFrame('a'.repeat(2800001)));
 });
+
+test('person detections and hold progress are bounded before display',()=>{
+ const good={...status(),holdSeconds:{1:2.5},modelFile:'careflow_yolov8n-pose_best.pt',detections:[{box:[.1,.1,.5,.8],confidence:.85,label:'standing',track:1}]};
+ assert.equal(validateEdgeStatus(good),good);
+ for(const patch of [{holdSeconds:{1:4}},{holdSeconds:{1:NaN}},{detections:[{...good.detections[0],box:[0,0,2,2]}]},{detections:[{...good.detections[0],confidence:2}]},{detections:Array(31).fill(good.detections[0])}])assert.throws(()=>validateEdgeStatus({...good,...patch}));
+});

@@ -1,8 +1,14 @@
 import http.client,json,threading,unittest
 from service import State,make_server
 from rtc_video import private_offer,tailnet_ip
+from detection_overlay import current_detections
 
 class RTCBoundary(unittest.TestCase):
+    def test_old_or_future_detections_do_not_overlay_current_video(self):
+        boxes=[{'box':[0,0,1,1]}]
+        self.assertEqual(current_detections(boxes,10,10.3),boxes)
+        self.assertEqual(current_detections(boxes,10,10.6),[])
+        self.assertEqual(current_detections(boxes,11,10),[])
     def test_only_private_media_addresses(self):
         for value in ['100.104.102.98','fd7a:115c:a1e0::1']:self.assertTrue(tailnet_ip(value))
         for value in ['127.0.0.1','192.168.1.1','8.8.8.8','example.com','100.63.255.255']:self.assertFalse(tailnet_ip(value))

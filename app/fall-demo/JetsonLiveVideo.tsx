@@ -13,7 +13,7 @@ export default function JetsonLiveVideo({visible,captureId,onReady}:{visible:boo
     let disposed=false,peer:RTCPeerConnection|null=null,retry:ReturnType<typeof setTimeout>|undefined;
     let remoteId='',lastFrame=0,presented=0,lastCount=0,lastTime=performance.now(),frameCallback=0,lastVideoTime=-1,connectAt=performance.now();
     const el=video.current!;
-    let onscreen=false,checking=false,previousDelay=0,previousEmitted=0,slowSamples=0;
+    let onscreen=false,checking=false,previousDelay=0,previousEmitted=0,slowSamples=0,lastDecoded=0,lastStatsAt=0;
     const observer=new IntersectionObserver(entries=>{onscreen=entries[0]?.isIntersecting??false;if(onscreen){lastFrame=0;connectAt=performance.now();}});
     observer.observe(el);
     const markFrame=()=>{lastFrame=performance.now();presented++;if(!disposed&&el.requestVideoFrameCallback)frameCallback=el.requestVideoFrameCallback(markFrame);};
@@ -22,7 +22,7 @@ export default function JetsonLiveVideo({visible,captureId,onReady}:{visible:boo
       if(!el.requestVideoFrameCallback&&el.currentTime!==lastVideoTime){lastVideoTime=el.currentTime;lastFrame=performance.now();presented=el.getVideoPlaybackQuality?.().totalVideoFrames||presented+1;}
       const now=performance.now(),rate=Math.max(0,Math.round((presented-lastCount)*1000/(now-lastTime)));
       lastCount=presented;lastTime=now;const live=lastFrame>0&&now-lastFrame<2500;
-      onReady(live);setFps(live?rate:0);
+      onReady(live);if(el.requestVideoFrameCallback||el.getVideoPlaybackQuality)setFps(live?rate:0);
       if(live)setMessage('실시간 영상 수신 중');
       else if(peer?.connectionState==='connected')setMessage('영상 갱신 대기 · 멈춤이 계속되면 자동으로 다시 연결합니다.');
       // Browsers may suspend off-screen/background video presentation. That is
@@ -33,7 +33,11 @@ export default function JetsonLiveVideo({visible,captureId,onReady}:{visible:boo
         void pc.getStats().then(stats=>{
           if(disposed||peer!==pc)return;
           stats.forEach(report=>{
-            if(report.type!=='inbound-rtp'||report.kind!=='video')return;
+            if(report.type!=='inbound-rtp'||(report.kind||report.mediaType)!=='video')return;
+            if(typeof report.framesDecoded==='number'&&typeof report.timestamp==='number'){
+              if(lastStatsAt&&report.timestamp>lastStatsAt)setFps(Math.max(0,Math.round(1000*(report.framesDecoded-lastDecoded)/(report.timestamp-lastStatsAt))));
+              lastDecoded=report.framesDecoded;lastStatsAt=report.timestamp;
+            }
             const emitted=report.jitterBufferEmittedCount,delay=report.jitterBufferDelay;
             if(typeof emitted==='number'&&typeof delay==='number'&&emitted>previousEmitted){
               const ms=Math.max(0,1000*(delay-previousDelay)/(emitted-previousEmitted));setBufferMs(Math.round(ms));
@@ -48,7 +52,7 @@ export default function JetsonLiveVideo({visible,captureId,onReady}:{visible:boo
     function close(){
       const id=remoteId;remoteId='';if(id)void request.current('/rtc/close',{id}).catch(()=>{});
       if(peer){peer.onconnectionstatechange=null;peer.ontrack=null;peer.close();peer=null;}
-      el.srcObject=null;lastFrame=0;previousDelay=0;previousEmitted=0;slowSamples=0;setBufferMs(null);onReady(false);
+      el.srcObject=null;lastFrame=0;previousDelay=0;previousEmitted=0;slowSamples=0;lastDecoded=0;lastStatsAt=0;setFps(0);setBufferMs(null);onReady(false);
     }
     function reconnect(){if(disposed||retry)return;close();setMessage('실시간 영상 재연결 중…');retry=setTimeout(()=>{retry=undefined;void start();},2500);}
     restart.current=reconnect;

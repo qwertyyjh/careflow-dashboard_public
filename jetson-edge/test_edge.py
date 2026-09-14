@@ -116,6 +116,17 @@ class ApiTests(unittest.TestCase):
         self.state.config=None;self.state.analyze([person()],config,start+5,now=start+5)
         self.assertEqual(len(self.state.events),1)
 
+    def test_live_progress_and_stale_detection_are_not_reported_as_current(self):
+        self.assertEqual(self.call('PUT','/config',self.config)[0],200)
+        start=time.monotonic()
+        for n in range(5): self.state.analyze([person()],self.state.config,start+n*.5,now=start+n*.5)
+        self.assertEqual(self.state.snapshot()['holdSeconds']['1'],2)
+        self.state.analyze([],self.state.config,start+2.1,now=start+2.1)
+        self.assertEqual(self.state.snapshot()['holdSeconds'],{})
+        self.state.detections=[dict(box=[0,0,1,1],confidence=.9,label='person',track=1)]
+        self.state.detections_at=time.monotonic()-1
+        self.assertEqual(self.state.snapshot()['detections'],[])
+
     def test_slow_inference_cannot_fire(self):
         self.assertEqual(self.call('PUT','/config',self.config)[0],200)
         start=time.monotonic()

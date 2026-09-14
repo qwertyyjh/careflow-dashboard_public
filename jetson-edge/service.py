@@ -37,6 +37,8 @@ class State:
         self.analysis_at = 0
         self.applied = 0
         self.results = {}
+        self.detections, self.detections_at = [], 0
+        self.model_name = ''
         self.events = deque(maxlen=200)
         self.seq = 0
         self.error = '카메라·모델 준비 중'
@@ -50,6 +52,11 @@ class State:
                         appliedVersion=self.applied, captureId=self.capture_id, width=self.size[0], height=self.size[1],
                         state='active' if fresh and self.config and self.applied == self.version else 'unknown',
                         detail=self.error, frameAgeMs=round((now-self.jpeg_at)*1000) if self.jpeg_at else None,
+                        modelFile=self.model_name,
+                        detections=copy.deepcopy(self.detections) if now-self.detections_at < .75 else [],
+                        holdSeconds={key: round(min(3, max(0, rule.last-rule.since)), 1)
+                                     for key, rule in self.rules.items()
+                                     if fresh and rule.since is not None and rule.last is not None},
                         results=copy.deepcopy(self.results) if fresh else {}, events=list(self.events), sequence=self.seq,
                         storage='memory-only', configStorage='jetson-file' if self.zones_path else 'memory-only', model='YOLOv8-Pose')
 
@@ -286,12 +293,15 @@ def capture_loop(state, device, stop):
         cap = cv2.VideoCapture(device, cv2.CAP_V4L2)
         cap.set(cv2.CAP_PROP_FRAME_WIDTH, 640)
         cap.set(cv2.CAP_PROP_FRAME_HEIGHT, 360)
+        cap.set(cv2.CAP_PROP_FPS, 30)
         cap.set(cv2.CAP_PROP_BUFFERSIZE, 1)
+        jpeg_at = 0
         with state.lock:
             state.capture_id = str(uuid.uuid4())
             state.camera_signature = signature
             state.config, state.rules, state.jpeg, state.frame = None, {}, None, None
             state.analysis_at, state.frame_at = 0, 0
+            state.detections, state.detections_at = [], 0
         try:
             while not stop.is_set():
                 ok, frame = cap.read()
@@ -306,9 +316,13 @@ def capture_loop(state, device, stop):
                 if first_frame:
                     state.restore_saved()
                     first_frame = False
-                ok, jpg = cv2.imencode('.jpg', frame, [cv2.IMWRITE_JPEG_QUALITY, 65])
-                if ok:
-                    with state.lock: state.jpeg, state.jpeg_at = jpg.tobytes(), at
+                # Legacy snapshots need only 5fps. Keep capture / pose / WebRTC
+                # on the latest frame instead of encoding unused JPEGs at 30fps.
+                if at-jpeg_at >= .2:
+                    ok, jpg = cv2.imencode('.jpg', frame, [cv2.IMWRITE_JPEG_QUALITY, 65])
+                    if ok:
+                        jpeg_at = at
+                        with state.lock: state.jpeg, state.jpeg_at = jpg.tobytes(), at
         finally:
             cap.release()
             with state.lock: state.error = '웹캠 연결 끊김'
@@ -319,20 +333,32 @@ def inference_loop(state, weights, stop):
     try:
         from ultralytics import YOLO
         model = YOLO(weights, task='pose')
+        if model.task != 'pose' or list(getattr(model.model.model[-1], 'kpt_shape', ())) != [17, 3]:
+            raise ValueError('CareFlow requires a COCO-17 pose model')
+        with state.lock: state.model_name = Path(weights).name
         last = 0
         while not stop.wait(.02):
             with state.lock:
                 frame, at, config = state.frame, state.frame_at, copy.deepcopy(state.config)
-            if frame is None or at == last or not config: continue
+            if frame is None or at == last: continue
             last = at
-            output = model.track(frame, persist=True, imgsz=320, conf=.35, verbose=False, device=0, tracker='bytetrack.yaml')[0]
+            output = model.track(frame, persist=True, imgsz=320, conf=.35, max_det=30, agnostic_nms=True, verbose=False, device=0, tracker='bytetrack.yaml')[0]
+            detections = []
+            if output.boxes is not None:
+                boxes = output.boxes.xyxyn.cpu().tolist()
+                scores, classes = output.boxes.conf.cpu().tolist(), output.boxes.cls.cpu().tolist()
+                tracks = output.boxes.id.cpu().tolist() if output.boxes.id is not None else [None]*len(boxes)
+                detections = [dict(box=[max(0, min(1, v)) for v in box], confidence=round(score, 3), label=str(output.names[int(cls)])[:80], track=int(track) if track is not None else None)
+                              for box, score, cls, track in zip(boxes, scores, classes, tracks)]
+            with state.lock:
+                state.detections, state.detections_at = detections, at
             people = []
             if output.keypoints is not None and output.boxes.id is not None:
                 coords = output.keypoints.xyn.cpu().tolist()
                 confidence = output.keypoints.conf.cpu().tolist()
                 ids = output.boxes.id.cpu().tolist()
                 people = [dict(track=int(track), points=[[p[0], p[1], c] for p, c in zip(xy, scores)]) for track, xy, scores in zip(ids, coords, confidence)]
-            state.analyze(people, config, at)
+            if config: state.analyze(people, config, at)
     except Exception:
         with state.lock:
             state.error = 'YOLO 실행 실패 · 젯슨의 모델·JetPack·추적기 설치를 확인하세요'
@@ -376,7 +402,12 @@ def main():
         if not isinstance(users, list) or not users or len(users)>20 or any(not isinstance(u,str) or not re.fullmatch(r'[A-Za-z0-9_.+@-]{3,254}',u) for u in users): parser.error('허용 계정 목록을 확인하세요')
         allowed_users = {u.lower() for u in users}
     server = make_server(state, token, set(args.origin), args.port, rtc, allowed_users)
-    for target, value in ((capture_loop, args.device), (inference_loop, args.weights)):
+    def resilient_inference(state, weights, stop):
+        while not stop.is_set():
+            inference_loop(state, weights, stop)
+            if stop.wait(5): break
+
+    for target, value in ((capture_loop, args.device), (resilient_inference, args.weights)):
         threading.Thread(target=target, args=(state, value, stop), daemon=True).start()
     print('CareFlow Jetson: 127.0.0.1:%s · Tailscale Serve로 연결 · 새 구역 지정 필요' % args.port)
     try: server.serve_forever()
