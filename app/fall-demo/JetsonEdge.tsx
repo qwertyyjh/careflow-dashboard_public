@@ -46,6 +46,16 @@ export default function JetsonEdge({roomId,count,visible,onAlert}:{roomId:string
     <p>웹캠 → 젯슨의 YOLOv8-Pose 분석 → 이 화면의 영상·알림. 기본 침대 구역은 젯슨에 저장하고, 위치가 틀어졌을 때 이 화면에서 보정합니다.</p>
     <label>젯슨 연결 주소<input value={address} onChange={e=>setAddress(e.target.value)} placeholder="https://장치이름.네트워크.ts.net" autoComplete="off"/></label>
     <label>장치 연결 키<input type="password" value={key} onChange={e=>setKey(e.target.value)} autoComplete="off"/></label>
+    <details className="phone-connection-details">
+      <summary>처음 연결하는 방법</summary>
+      <ol style={{paddingLeft:20,fontSize:".85rem",lineHeight:1.7,overflowWrap:"anywhere"}}>
+        <li>젯슨과 영상을 볼 컴퓨터에서 <strong>Tailscale</strong>을 켜세요.</li>
+        <li>CareFlow 프로그램이 설치된 젯슨 터미널에서 <code>sudo tailscale serve --bg http://127.0.0.1:8765</code>를 실행하세요. 표시되는 <strong>https://…ts.net</strong> 주소를 위 주소 칸에 넣으세요. 이미 설정했다면 <code>tailscale serve status</code>로 확인할 수 있습니다.</li>
+        <li>연결 키는 <strong>젯슨 프로그램을 처음 실행할 때 자동 생성</strong>됩니다. DB는 필요 없습니다. 젯슨 터미널에서 <code>cat ~/careflow-edge-20260914/device.key</code>를 실행해 나온 값을 위 키 칸에 붙여 넣으세요.</li>
+        <li><strong>젯슨 연결</strong>을 누르면 연결된 웹캠 영상이 표시됩니다. 키는 채팅으로 보내지 말고, 붙여 넣은 뒤 다른 일반 글자를 복사해 클립보드를 비우세요.</li>
+      </ol>
+      <p>Tailscale에서 HTTPS 활성화를 요청하면 젯슨이 속한 네트워크의 관리자가 승인해야 합니다. 새로고침·로그아웃 후에는 다시 연결하세요.</p>
+    </details>
     <button type="button" onClick={connect}>젯슨 연결</button>
     <button type="button" onClick={()=>{session.disconnect();setKey('');setSaving(false);}}>연결 종료</button>
     <button type="button" onClick={session.enableSound}>{sound?'알림음 허용됨':'알림음 켜기'}</button>
