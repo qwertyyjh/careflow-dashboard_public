@@ -1,13 +1,19 @@
 'use client';
-import {useEffect,useRef,useState} from 'react';
+import {useEffect,useRef,useState,useId,type ReactNode} from 'react';
 import {useJetsonSession,type Point,type Bed,type Status} from './JetsonSession';
+import JetsonLiveVideo from './JetsonLiveVideo';
 import {validateEdgeStatus} from './edge-contract.mjs';
 
-export default function JetsonEdge({roomId,count,visible,onAlert}:{roomId:string;count:number;visible:boolean;onAlert:()=>void}){
+export default function JetsonEdge({roomId,count,visible,onAlert,connectionControls}:{roomId:string;count:number;visible:boolean;onAlert:()=>void;connectionControls:ReactNode}){
   const session=useJetsonSession();
-  const {connection,status,image,fresh,message,sound,setMessage,request}=session;
+  const [tab,setTab]=useState('connection');const tabId=useId();
+  const tabs=[['connection','연결'],['beds','침대'],['analysis','분석'],['records','기록']];
+  const {connection,status,videoReady,fresh,message,sound,setMessage,request}=session;
   const [address,setAddress]=useState(connection?.origin||''),[key,setKey]=useState('');
   const [beds,setBeds]=useState<Bed[]>([]),[floor,setFloor]=useState<Point[]>([]),[target,setTarget]=useState('1'),[picking,setPicking]=useState(false),[points,setPoints]=useState<Point[]>([]),[saving,setSaving]=useState(false);
+  // Synchronize this input with an authenticated, externally restored connection.
+  // eslint-disable-next-line react-hooks/set-state-in-effect
+  useEffect(()=>{if(connection)setAddress(connection.origin);else try{const saved=localStorage.getItem('careflow.jetson.address');if(saved)setAddress(saved);}catch{/* Storage unavailable. */}},[connection]);
   const draft=useRef<{bootId:string;captureId:string;version:number}|null>(null);
   const activeConnection=useRef(connection);
   useEffect(()=>{activeConnection.current=connection;return()=>{activeConnection.current=null;};},[connection]);
@@ -28,7 +34,7 @@ export default function JetsonEdge({roomId,count,visible,onAlert}:{roomId:string
   useEffect(()=>{if(status?.events.some(e=>e.roomId===roomId&&!e.acknowledged))onAlert();},[status,roomId,onAlert]);
   function connect(){session.connect(address,key);setKey('');}
   async function save(){
-    if(!connection||!status||!fresh||!image||!draft.current)return;
+    if(!connection||!status||!fresh||!videoReady||!draft.current)return;
     if(beds.length!==count||floor.length!==4){setMessage('모든 침대와 바닥의 네 모서리를 지정하세요.');return;}
     const current=connection;setSaving(true);
     try{
@@ -41,50 +47,74 @@ export default function JetsonEdge({roomId,count,visible,onAlert}:{roomId:string
     try{await request('/ack',{id,bootId:status.bootId});setMessage('사건 확인 상태를 젯슨에 전달했습니다.');}catch(e){setMessage(e instanceof Error?e.message:'확인 전달 실패');}
   }
   const all=[...beds.map(b=>({label:`침대 ${b.id}`,points:b.points})),{label:'바닥',points:floor}];
-  return <section className="phone-camera" aria-label="젯슨에서 분석하는 웹캠 연결">
-    <h3>Jetson 영상·낙상 의심 연결</h3>
-    <p>웹캠 → 젯슨의 YOLOv8-Pose 분석 → 이 화면의 영상·알림. 기본 침대 구역은 젯슨에 저장하고, 위치가 틀어졌을 때 이 화면에서 보정합니다.</p>
-    <label>젯슨 연결 주소<input value={address} onChange={e=>setAddress(e.target.value)} placeholder="https://장치이름.네트워크.ts.net" autoComplete="off"/></label>
-    <label>장치 연결 키<input type="password" value={key} onChange={e=>setKey(e.target.value)} autoComplete="off"/></label>
-    <details className="phone-connection-details">
-      <summary>처음 연결하는 방법</summary>
-      <ol style={{paddingLeft:20,fontSize:".85rem",lineHeight:1.7,overflowWrap:"anywhere"}}>
-        <li>젯슨과 영상을 볼 컴퓨터에서 <strong>Tailscale</strong>을 켜세요.</li>
-        <li>CareFlow 프로그램이 설치된 젯슨 터미널에서 <code>sudo tailscale serve --bg http://127.0.0.1:8765</code>를 실행하세요. 표시되는 <strong>https://…ts.net</strong> 주소를 위 주소 칸에 넣으세요. 이미 설정했다면 <code>tailscale serve status</code>로 확인할 수 있습니다.</li>
-        <li>연결 키는 <strong>젯슨 프로그램을 처음 실행할 때 자동 생성</strong>됩니다. DB는 필요 없습니다. 젯슨 터미널에서 <code>cat ~/careflow-edge-20260914/device.key</code>를 실행해 나온 값을 위 키 칸에 붙여 넣으세요.</li>
-        <li><strong>젯슨 연결</strong>을 누르면 연결된 웹캠 영상이 표시됩니다. 키는 채팅으로 보내지 말고, 붙여 넣은 뒤 다른 일반 글자를 복사해 클립보드를 비우세요.</li>
-      </ol>
-      <p>Tailscale에서 HTTPS 활성화를 요청하면 젯슨이 속한 네트워크의 관리자가 승인해야 합니다. 새로고침·로그아웃 후에는 다시 연결하세요.</p>
-    </details>
-    <button type="button" onClick={connect}>젯슨 연결</button>
-    <button type="button" onClick={()=>{session.disconnect();setKey('');setSaving(false);}}>연결 종료</button>
-    <button type="button" onClick={session.enableSound}>{sound?'알림음 허용됨':'알림음 켜기'}</button>
-    <p role="status">{message}</p>
-    {connection&&<>
-      <p><strong>{fresh&&status?.state==='active'?'젯슨 분석 응답 수신':'판단 불가 · 연결/설정 확인 필요'}</strong> · 영상 {image?'수신 중':'없음'}</p>
-      {visible&&image&&status&&<svg viewBox="0 0 1000 1000" preserveAspectRatio="none" style={{width:'100%',aspectRatio:`${status.width||640}/${status.height||360}`,touchAction:'none',background:'#111'}} role="img" aria-label="젯슨 웹캠과 침대 구역. 지정 시작 후 모서리 네 곳을 누르세요." onPointerDown={e=>{
+  return <section className="phone-camera bed-analysis camera-workbench jetson-workbench" aria-label="젯슨에서 분석하는 웹캠 연결">
+    <div className="camera-preview-pane">
+      <div className="camera-preview-heading"><strong>{roomId}호 · {count}개 구역</strong><span>Jetson Nano · {videoReady?'실시간 영상':'영상 연결 대기'}</span></div>
+      {visible&&connection&&<div style={{position:'relative',width:'100%',aspectRatio:`${status?.width||640}/${status?.height||360}`,background:'#111'}}>
+      <JetsonLiveVideo visible={visible} captureId={status?.captureId||''} onReady={session.setVideoReady}/>
+      <svg viewBox="0 0 1000 1000" preserveAspectRatio="none" style={{position:'absolute',inset:0,width:'100%',height:'100%',touchAction:'none',pointerEvents:picking?'auto':'none'}} role="img" aria-label="젯슨 침대와 바닥 구역" onPointerDown={e=>{
         if(!picking||!fresh)return;const rect=e.currentTarget.getBoundingClientRect();const p={x:Math.max(0,Math.min(1,(e.clientX-rect.left)/rect.width)),y:Math.max(0,Math.min(1,(e.clientY-rect.top)/rect.height))};const next=[...points,p];setPoints(next);
         if(next.length===4){if(target==='floor')setFloor(next);else setBeds(old=>[...old.filter(b=>b.id!==target),{id:target,points:next}]);setPicking(false);setPoints([]);}
       }}>
-        <image href={image} width="1000" height="1000" preserveAspectRatio="none"/>
         {all.filter(p=>p.points.length===4).map(p=><polygon key={p.label} points={p.points.map(v=>`${v.x*1000},${v.y*1000}`).join(' ')} fill="none" stroke={p.label==='바닥'?'#ffcf4a':'#36ed9c'} strokeWidth="4"/>)}
         {points.map((p,i)=><circle key={i} cx={p.x*1000} cy={p.y*1000} r="8" fill="#ffcf4a"/>)}
-      </svg>}
-      <p>측면 촬영에서 사용하세요. 천장 시점과 심한 가림은 이 규칙으로 검증하지 않았습니다. 영상 갱신과 알림 도착은 원격망 상태에 따라 늦어질 수 있습니다. 감지는 젯슨에서 독립적으로 계속합니다.</p>
-      <p>젯슨 기본 구역: 침대 {beds.length}/{count}개 · 바닥 {floor.length===4?'저장됨':'설정 필요'}</p>
-      <details className="phone-connection-details"><summary>침대·바닥 구역 보정</summary>
+      </svg></div>}
+
+      {!connection&&<div className="jetson-video-placeholder">오른쪽 연결 탭에서 젯슨을 연결하세요.</div>}
+      {!visible&&<p>화면만 숨김 · 젯슨 분석과 알림 수신은 계속됩니다.</p>}
+      <div className="camera-region-toolbar"><button onClick={()=>setTab('beds')}>침대·바닥 구역 보정</button><span> 침대 {beds.length}/{count}개 · 바닥 {floor.length===4?'저장됨':'설정 필요'}</span></div>
+      <p className="camera-setup-status" role="status">{message}</p>
+      <p>초록 선은 침대, 노란 선은 바닥입니다. 기본 구역은 젯슨에 저장되며 오른쪽 침대 탭에서 보정합니다.</p>
+    </div>
+    <div className="camera-settings-pane">
+      <div className="camera-setup-tabs" role="tablist" aria-label="젯슨 카메라 설정" style={{gridTemplateColumns:'repeat(4,minmax(0,1fr))'}}>
+        {tabs.map(([id,label],i)=><button type="button" key={id} role="tab" id={`${tabId}-${id}`} aria-controls={`${tabId}-${id}-panel`} aria-selected={tab===id} tabIndex={tab===id?0:-1} onClick={()=>setTab(id)} onKeyDown={e=>{let n=i;if(e.key==='ArrowRight')n=(i+1)%tabs.length;else if(e.key==='ArrowLeft')n=(i+tabs.length-1)%tabs.length;else return;e.preventDefault();setTab(tabs[n][0]);(e.currentTarget.parentElement?.children[n] as HTMLElement)?.focus();}}>{label}</button>)}
+      </div>
+      <div className="camera-tab-body">
+        <div role="tabpanel" id={`${tabId}-connection-panel`} aria-labelledby={`${tabId}-connection`} hidden={tab!=='connection'}>
+          <h3>영상 연결</h3>{connectionControls}
+    <label>젯슨 연결 주소<input value={address} onChange={e=>setAddress(e.target.value)} placeholder="https://장치이름.네트워크.ts.net" autoComplete="off"/></label>
+    <details className="phone-connection-details"><summary>연결 키로 연결하기 · 계정 연결이 안 될 때</summary><label>장치 연결 키<input type="password" value={key} onChange={e=>setKey(e.target.value)} autoComplete="off"/></label></details>
+    <details className="phone-connection-details">
+      <summary>처음 연결하는 방법</summary>
+      <ol style={{paddingLeft:20,fontSize:'.85rem',lineHeight:1.7,overflowWrap:'anywhere'}}>
+        <li>젯슨과 맥에서 Tailscale을 켜세요. 젯슨의 영상·분석 프로그램은 부팅 후 자동으로 시작합니다.</li>
+        <li>처음 한 번 젯슨 주소를 입력하고 <strong>젯슨 연결</strong>을 누르세요. 등록된 Tailscale 계정은 연결 키 없이 연결됩니다.</li>
+        <li>이 브라우저는 주소만 기억합니다. 다음 로그인 때 자동으로 다시 연결하며, 젯슨이 켜질 때까지 기다립니다.</li>
+      </ol>
+      <p>주소는 젯슨 터미널의 <code>tailscale serve status</code>에서 확인합니다. 계정 연결이 안 되면 ‘연결 키로 연결하기’를 펼쳐 <code>cat ~/careflow-edge-20260914/device.key</code>로 확인한 키를 넣으세요. 키는 채팅으로 보내지 마세요.</p>
+    </details>
+
+          <button type="button" onClick={connect}>젯슨 연결</button>
+          <button type="button" onClick={()=>{session.disconnect();setKey('');setSaving(false);}}>연결 종료</button>
+          <button type="button" onClick={()=>{try{localStorage.removeItem('careflow.jetson.address');}catch{/* Storage unavailable. */}session.disconnect();setAddress('');setKey('');}}>저장 주소 지우기</button>
+          <p>주소만 기억하고 다음 로그인 때 다시 연결합니다. 연결 키는 저장하지 않습니다.</p>
+        </div>
+        <div role="tabpanel" id={`${tabId}-beds-panel`} aria-labelledby={`${tabId}-beds`} hidden={tab!=='beds'}>
+          <h3>침대 영역 설정</h3><p>젯슨에서 설정한 구역을 불러옵니다. 위치가 틀어졌을 때 네 모서리를 보정하세요.</p>
       <label>수정할 구역<select value={target} onChange={e=>{setTarget(e.target.value);setPicking(false);setPoints([]);}}>{Array.from({length:count},(_,i)=><option key={i} value={String(i+1)}>침대 {i+1}</option>)}<option value="floor">바닥</option></select></label>
-      <button type="button" disabled={!image||!fresh||!visible} onClick={()=>{setPoints([]);setPicking(true);}}>네 모서리 지정 시작</button>
+      <button type="button" disabled={!videoReady||!fresh||!visible} onClick={()=>{setPoints([]);setPicking(true);}}>네 모서리 지정 시작</button>
       <p>{picking?`같은 방향으로 모서리를 누르세요 · ${points.length}/4`:`침대 ${beds.length}/${count}개 · 바닥 ${floor.length===4?'지정됨':'미지정'}`}</p>
-      <button type="button" disabled={saving||!fresh||!image||picking} onClick={()=>void save()}>수정값을 젯슨에 저장</button>
+      <button type="button" disabled={saving||!fresh||!videoReady||picking} onClick={()=>void save()}>수정값을 젯슨에 저장</button>
       <button type="button" disabled={!status} onClick={()=>{if(status)resetDraft(status);}}>젯슨의 구역 다시 불러오기</button>
       <p>저장 버전 {status?.configVersion??0} · 젯슨 적용 버전 {status?.appliedVersion??0}. 두 값이 같고 분석 응답이 있어야 적용된 상태입니다.</p>
       {fresh&&status?.config?.roomId===roomId&&<p>{Object.entries(status.results).map(([id,result])=>`${id}구역: ${{normal:'정상',lying:'침대 밖 눕기',unknown:'판단 불가'}[result]||'판단 불가'}`).join(' / ')}</p>}
-      </details>
-      <h4>이 젯슨의 사건</h4>
-      <p>최근 200건을 실행 중인 젯슨 메모리에 보관합니다. 침대 구역은 젯슨 파일에 저장되고, 사건 기록은 재시작하면 사라집니다. PostgreSQL 영구 저장은 연결하지 않았습니다.</p>
+
+        </div>
+        <div role="tabpanel" id={`${tabId}-analysis-panel`} aria-labelledby={`${tabId}-analysis`} hidden={tab!=='analysis'}>
+          <h3>젯슨 분석 상태</h3>
+          <p><strong>{fresh&&status?.state==='active'?'젯슨 분석 응답 수신':'판단 불가 · 연결/설정 확인 필요'}</strong></p>
+          <p>YOLOv8-Pose 분석은 젯슨에서 실행됩니다. 침대 밖 바닥에 누운 상태가 3초 이어지면 낙상 의심으로 알립니다.</p>
+          <button type="button" onClick={session.enableSound}>{sound?'알림음 허용됨':'알림음 켜기'}</button>
+          <p>실제 사람을 이용한 최종 알림 시험은 아직 필요합니다. 천장 시점·심한 가림은 검증하지 않았습니다.</p>
+        </div>
+        <div role="tabpanel" id={`${tabId}-records-panel`} aria-labelledby={`${tabId}-records`} hidden={tab!=='records'}>
+          <h3>이 젯슨의 사건</h3><p>최근 200건을 젯슨 메모리에 보관하며 재시작하면 사라집니다. 침대 구역은 파일에 저장됩니다.</p>
       <ul>{status?.events.filter(e=>e.roomId===roomId).slice().reverse().map(e=><li key={e.id}>{e.regionId}구역 · 낙상 의심 · {new Date(e.at).toLocaleString('ko-KR')} · {e.acknowledged?'확인됨':<button type="button" disabled={!fresh} onClick={()=>void ack(e.id)}>직접 확인한 사건 표시</button>}</li>)}</ul>
-    </>}
-    <p>연결 키는 이 화면 메모리에서만 사용합니다. 다른 사용자에게 공유하면 그 사용자도 영상 보기와 구역 변경이 가능합니다. 다른 메뉴로 이동해도 알림을 받습니다. 로그아웃·새로고침·웹사이트 종료 시 연결 키와 수신 상태가 지워집니다. 절전·백그라운드에서는 브라우저가 수신을 늦출 수 있습니다.</p>
+          {!status?.events.length&&<p>수신된 사건이 없습니다.</p>}
+        </div>
+      </div>
+      <div className="camera-setup-footer"><span>{videoReady?'실시간 영상 수신 중':'영상 연결 대기'}</span><button onClick={()=>setTab('analysis')}>분석 상태 보기 →</button></div>
+    </div>
   </section>;
 }

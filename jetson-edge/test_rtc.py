@@ -1,0 +1,25 @@
+import http.client,json,threading,unittest
+from service import State,make_server
+from rtc_video import private_offer,tailnet_ip
+
+class RTCBoundary(unittest.TestCase):
+    def test_only_private_media_addresses(self):
+        for value in ['100.104.102.98','fd7a:115c:a1e0::1']:self.assertTrue(tailnet_ip(value))
+        for value in ['127.0.0.1','192.168.1.1','8.8.8.8','example.com','100.63.255.255']:self.assertFalse(tailnet_ip(value))
+    def test_sdp_does_not_probe_arbitrary_addresses(self):
+        sdp='v=0\r\nm=video 9 UDP/TLS/RTP/SAVPF 96\r\na=candidate:1 1 udp 123 8.8.8.8 53 typ host\r\na=end-of-candidates\r\n'
+        result=private_offer({'type':'offer','sdp':sdp})
+        self.assertNotIn('candidate',result)
+        for body in [{'type':'answer','sdp':sdp},{'type':'offer','sdp':sdp+'m=audio 9 UDP/TLS/RTP/SAVPF 0\r\n'},{'type':'offer','sdp':'x'*16000}]:
+            with self.assertRaises(ValueError):private_offer(body)
+    def test_identity_allows_only_registered_user_and_origin(self):
+        server=make_server(State(),'a'*43,{'https://site.example'},0,allowed_users={'owner@example.com'})
+        threading.Thread(target=server.serve_forever,daemon=True).start()
+        try:
+            for identity,origin,expected in [('owner@example.com','https://site.example',200),('stranger@example.com','https://site.example',401),('','https://site.example',401),('owner@example.com','https://evil.example',403)]:
+                c=http.client.HTTPConnection('127.0.0.1',server.server_port,timeout=3)
+                c.request('GET','/status',headers={'Origin':origin,'Tailscale-User-Login':identity})
+                r=c.getresponse();r.read();self.assertEqual(r.status,expected);c.close()
+        finally:server.shutdown();server.server_close()
+
+if __name__=='__main__':unittest.main()

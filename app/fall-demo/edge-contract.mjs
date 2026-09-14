@@ -2,7 +2,7 @@
 export function edgeConnection(address,key){
   let url;try{url=new URL(address.trim());}catch{throw Error('Tailscale Serve HTTPS 주소를 입력하세요.');}
   if(url.protocol!=='https:'||!url.hostname.endsWith('.ts.net')||url.username||url.password||url.search||url.hash||url.port||url.pathname!=='/')throw Error('Tailscale Serve의 https://장치이름.…ts.net 주소를 입력하세요.');
-  if(!/^[A-Za-z0-9_-]{43,128}$/.test(key))throw Error('젯슨의 장치 연결 키를 입력하세요.');
+  if(key!==''&&!/^[A-Za-z0-9_-]{43,128}$/.test(key))throw Error('젯슨의 장치 연결 키를 입력하세요.');
   return {origin:url.origin,key};
 }
 export function validateEdgeStatus(s){

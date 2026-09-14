@@ -1,0 +1,145 @@
+"""Authenticated WebRTC signalling; media binds only to the configured Tailscale IP.
+
+aiortc/aioice are deliberately pinned: aioice's address-selection hook is private.
+No STUN/TURN servers, camera reopen, image queues, or database are used.
+"""
+import asyncio
+import concurrent.futures
+import fractions
+import ipaddress
+import secrets
+import threading
+import time
+
+
+def tailnet_ip(value):
+    try:
+        ip = ipaddress.ip_address(value)
+        return ip in ipaddress.ip_network('100.64.0.0/10') or ip in ipaddress.ip_network('fd7a:115c:a1e0::/48')
+    except ValueError:
+        return False
+
+
+def private_offer(body):
+    if body.get('type') != 'offer' or not isinstance(body.get('sdp'), str) or len(body['sdp']) > 15000:
+        raise ValueError('Invalid offer')
+    lines = body['sdp'].splitlines()
+    if sum(line.startswith('m=video ') for line in lines) != 1 or any(line.startswith(('m=audio ', 'm=application ')) for line in lines):
+        raise ValueError('One video receiver only')
+    # The browser initiates checks to our Tailscale candidate. Ignore mDNS/LAN/
+    # public candidates so signalling cannot make the Jetson probe other hosts.
+    return '\r\n'.join(line for line in lines if not line.startswith(('a=candidate:', 'a=end-of-candidates', 'a=remote-candidates:'))) + '\r\n'
+
+
+class VideoRTC:
+    def __init__(self, state, host):
+        if not tailnet_ip(host):
+            raise ValueError('WebRTC requires a Tailscale IP')
+        import aioice
+        import aioice.ice
+        if aioice.__version__ != '0.10.1':
+            raise RuntimeError('Use the tested aioice==0.10.1 address binding')
+        # This process is dedicated to CareFlow; restrict all ICE socket binding.
+        aioice.ice.get_host_addresses = lambda use_ipv4, use_ipv6: [host] if (':' in host and use_ipv6 or ':' not in host and use_ipv4) else []
+        self.state, self.host, self.peers = state, host, {}
+        self.loop = asyncio.new_event_loop()
+        self.thread = threading.Thread(target=self.loop.run_forever, daemon=True)
+        self.thread.start()
+
+    def call(self, path, body):
+        future = asyncio.run_coroutine_threadsafe(self.handle(path, body), self.loop)
+        try:
+            return future.result(timeout=10)
+        except concurrent.futures.TimeoutError:
+            future.cancel()
+            return 504, {'error': '실시간 영상 연결 시간이 초과됐습니다.'}
+        except (ValueError, KeyError, TypeError):
+            return 400, {'error': '실시간 영상 요청을 확인하세요.'}
+        except Exception:
+            return 503, {'error': '젯슨 영상 전송 준비를 확인하세요.'}
+
+    async def handle(self, path, body):
+        if path == '/rtc/close':
+            await self.close_peer(body.get('id'))
+            return 200, {'ok': True}
+        if path != '/rtc/offer':
+            return 404, {'error': '경로 없음'}
+        sdp = private_offer(body)
+        if len(self.peers) >= 4:
+            return 429, {'error': '실시간 영상은 최대 4개 화면에서 볼 수 있습니다.'}
+        from aiortc import RTCPeerConnection, RTCConfiguration, RTCSessionDescription, VideoStreamTrack, RTCRtpSender
+        from aiortc.mediastreams import MediaStreamError
+        from av import VideoFrame
+        state = self.state
+        with state.lock:
+            capture = state.capture_id
+            if state.frame is None or time.monotonic()-state.frame_at > 2:
+                return 503, {'error': '웹캠의 새 영상이 없습니다.'}
+
+        class CameraTrack(VideoStreamTrack):
+            def __init__(self):
+                super().__init__()
+                self.last, self.started, self.sent = 0, time.monotonic(), 0
+
+            async def recv(self):
+                while self.readyState == 'live':
+                    await asyncio.sleep(max(.005, self.sent + 1/15 - time.monotonic()))
+                    with state.lock:
+                        if state.capture_id != capture or time.monotonic()-state.frame_at > 2:
+                            raise MediaStreamError
+                        at = state.frame_at
+                        frame = state.frame.copy() if at != self.last and state.frame is not None else None
+                    if frame is None:
+                        continue
+                    self.last, self.sent = at, time.monotonic()
+                    video = VideoFrame.from_ndarray(frame, format='bgr24')
+                    video.pts = max(0, round((self.sent-self.started)*90000))
+                    video.time_base = fractions.Fraction(1, 90000)
+                    return video
+                raise MediaStreamError
+
+        pc = RTCPeerConnection(RTCConfiguration(iceServers=[]))
+        track = CameraTrack()
+        identity = secrets.token_urlsafe(24)
+        self.peers[identity] = (pc, track)
+
+        @pc.on('connectionstatechange')
+        async def changed():
+            if pc.connectionState in ('failed', 'closed'):
+                await self.close_peer(identity)
+
+        async def expire():
+            await asyncio.sleep(60)
+            if pc.connectionState != 'connected':
+                await self.close_peer(identity)
+                return
+            await asyncio.sleep(540)  # Reauthenticate at least every ten minutes.
+            await self.close_peer(identity)
+
+        try:
+            await pc.setRemoteDescription(RTCSessionDescription(sdp=sdp, type='offer'))
+            pc.addTrack(track)
+            for tr in pc.getTransceivers():
+                if tr.kind == 'video':
+                    tr.setCodecPreferences([c for c in RTCRtpSender.getCapabilities('video').codecs if c.mimeType.lower() == 'video/h264'])
+            await pc.setLocalDescription(await pc.createAnswer())
+            asyncio.create_task(expire())
+            return 200, {'id': identity, 'type': 'answer', 'sdp': pc.localDescription.sdp, 'captureId': capture}
+        except BaseException:
+            await self.close_peer(identity)
+            raise
+
+    async def close_peer(self, identity):
+        item = self.peers.pop(identity, None)
+        if item:
+            pc, track = item
+            track.stop()
+            await pc.close()
+
+    def close(self):
+        async def all_peers():
+            for identity in list(self.peers):
+                await self.close_peer(identity)
+        asyncio.run_coroutine_threadsafe(all_peers(), self.loop).result(timeout=5)
+        self.loop.call_soon_threadsafe(self.loop.stop)
+        self.thread.join(timeout=5)

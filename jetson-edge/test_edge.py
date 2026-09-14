@@ -82,7 +82,7 @@ class ApiTests(unittest.TestCase):
         return code,json.loads(raw) if raw else None
 
     def test_auth_and_origin_on_all_routes(self):
-        for method,path in [('GET','/status'),('GET','/frame'),('GET','/stream'),('PUT','/config'),('POST','/ack')]:
+        for method,path in [('GET','/status'),('GET','/frame'),('GET','/stream'),('PUT','/config'),('POST','/ack'),('POST','/rtc/offer'),('POST','/rtc/close')]:
             self.assertEqual(self.call(method,path,{},token='wrong')[0],401)
             self.assertEqual(self.call(method,path,{},origin='https://evil.example')[0],403)
         self.assertEqual(self.call('OPTIONS','/config',origin='https://evil.example')[0],403)

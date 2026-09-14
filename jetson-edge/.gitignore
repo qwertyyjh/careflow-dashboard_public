@@ -3,3 +3,7 @@ __pycache__/
 *.pt
 *.engine
 .venv/
+
+rtc-vendor/
+allowed-users.json
+rtc-install.log

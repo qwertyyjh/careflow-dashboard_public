@@ -114,7 +114,7 @@ class State:
                                             configVersion=self.version, at=time.time()*1000, acknowledged=False, kind='fall_suspected'))
 
 
-def make_server(state, token, origins, port=8765):
+def make_server(state, token, origins, port=8765, rtc=None, allowed_users=()):
     stream_slots = threading.BoundedSemaphore(4)
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, *_args): pass  # Never log tokens, query strings, or image data.
@@ -153,8 +153,10 @@ def make_server(state, token, origins, port=8765):
             if self.headers.get('Origin') not in origins:
                 self.reply(403, {'error': '허용된 웹사이트에서 연결하세요.'}); return False
             supplied = self.headers.get('Authorization', '')
-            if not hmac.compare_digest(supplied.encode(), ('Bearer '+token).encode()):
-                self.reply(401, {'error': '장치 연결 키를 확인하세요.'}); return False
+            identities = self.headers.get_all('Tailscale-User-Login', [])
+            identity_ok = len(identities) == 1 and identities[0].strip().lower() in allowed_users
+            if not identity_ok and not hmac.compare_digest(supplied.encode(), ('Bearer '+token).encode()):
+                self.reply(401, {'error': '등록된 Tailscale 계정으로 연결하거나 장치 연결 키를 입력하세요.'}); return False
             if '?' in self.path or '#' in self.path:
                 self.reply(400, {'error': '허용되지 않은 주소'}); return False
             return True
@@ -237,6 +239,14 @@ def make_server(state, token, origins, port=8765):
             if not self.allowed(): return
             try:
                 body = self.body()
+                if self.path in ('/rtc/offer', '/rtc/close'):
+                    if rtc is None: return self.reply(503, {'error': '젯슨 실시간 영상 프로그램 업데이트가 필요합니다.'})
+                    self.deadline.cancel()
+                    self.deadline = threading.Timer(15, lambda: self.connection.close())
+                    self.deadline.daemon = True
+                    self.deadline.start()
+                    code, result = rtc.call(self.path, body)
+                    return self.reply(code, result)
                 if self.path != '/ack': return self.reply(404, {'error': '경로 없음'})
                 with state.lock:
                     if body.get('bootId') != state.boot: return self.reply(409, {'error': '장치가 재시작되었습니다'})
@@ -336,6 +346,8 @@ def main():
     parser.add_argument('--weights', required=True)
     parser.add_argument('--device', default='/dev/video0')
     parser.add_argument('--port', type=int, default=8765)
+    parser.add_argument('--allowed-users-file', help='Private JSON list of trusted Tailscale login names')
+    parser.add_argument('--rtc-host', help='WebRTC UDP binds only to this Tailscale IP')
     parser.add_argument('--zones-file', help='Private persistent bed/floor configuration file')
     args = parser.parse_args()
     for origin in args.origin:
@@ -352,7 +364,18 @@ def main():
     token = keypath.read_text().strip()
     if not re.fullmatch(r'[A-Za-z0-9_-]{43,128}', token): parser.error('유효한 장치 키가 필요합니다')
     state, stop = State(args.zones_file), threading.Event()
-    server = make_server(state, token, set(args.origin), args.port)
+    rtc = None
+    if args.rtc_host:
+        from rtc_video import VideoRTC
+        rtc = VideoRTC(state, args.rtc_host)
+    allowed_users = set()
+    if args.allowed_users_file:
+        userpath = Path(args.allowed_users_file)
+        if userpath.stat().st_mode & 0o077: parser.error('계정 파일은 chmod 600 권한이 필요합니다')
+        users = json.loads(userpath.read_text())
+        if not isinstance(users, list) or not users or len(users)>20 or any(not isinstance(u,str) or not re.fullmatch(r'[A-Za-z0-9_.+@-]{3,254}',u) for u in users): parser.error('허용 계정 목록을 확인하세요')
+        allowed_users = {u.lower() for u in users}
+    server = make_server(state, token, set(args.origin), args.port, rtc, allowed_users)
     for target, value in ((capture_loop, args.device), (inference_loop, args.weights)):
         threading.Thread(target=target, args=(state, value, stop), daemon=True).start()
     print('CareFlow Jetson: 127.0.0.1:%s · Tailscale Serve로 연결 · 새 구역 지정 필요' % args.port)
@@ -360,6 +383,7 @@ def main():
     except KeyboardInterrupt: pass
     finally:
         stop.set()
+        if rtc: rtc.close()
         server.server_close()
 
 

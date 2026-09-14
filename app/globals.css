@@ -4904,3 +4904,15 @@ body .app.app.menu-open .html-sidebar.mobile-open .sidebar-control-actions .auth
 
 .jetson-session-status { position: fixed; bottom: 12px; right: 12px; z-index: 80; max-width: min(520px, calc(100vw - 24px)); padding: 10px 14px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; border: 1px solid #708f83; border-radius: 12px; background: #f1faf5; color: #183d30; box-shadow: 0 2px 12px #0002; font-size: 13px; }
 .jetson-session-status button { padding: 4px 8px; border: 1px solid currentColor; border-radius: 6px; }
+
+.jetson-video-placeholder { display:grid; place-items:center; min-height:240px; aspect-ratio:16/9; background:#17272b; color:#e4f0eb; border-radius:10px; padding:20px; text-align:center; }
+.jetson-workbench .camera-preview-pane > div:has(> video) { overflow:hidden; border-radius:10px; }
+.jetson-workbench .camera-preview-pane { padding-bottom:55px; }
+
+.jetson-session-status { width:min(290px,calc(100vw - 24px)); max-width:290px; display:flex; flex-direction:column; align-items:flex-start; padding:10px 12px; gap:6px; font-size:12px; }
+.jetson-session-status > span { overflow-wrap:anywhere; line-height:1.45; }
+.jetson-status-heading { display:flex; justify-content:space-between; align-items:center; gap:8px; width:100%; }
+.jetson-status-heading button { min-width:32px; min-height:32px; font-size:20px; line-height:1; }
+.jetson-session-bubble { position:fixed; z-index:80; right:16px; bottom:16px; width:48px; height:48px; border-radius:50%; border:2px solid #2c6d55; background:#eaf7ef; color:#174932; font-size:20px; font-weight:700; box-shadow:0 2px 12px #0003; cursor:pointer; }
+.jetson-session-bubble.needs-attention { border-color:#ad6916; background:#fff3d6; color:#774600; }
+.jetson-session-bubble:focus-visible { outline:3px solid var(--accent); outline-offset:3px; }
