@@ -43,7 +43,7 @@ export default function JetsonEdge({roomId,count,visible,onAlert}:{roomId:string
   const all=[...beds.map(b=>({label:`침대 ${b.id}`,points:b.points})),{label:'바닥',points:floor}];
   return <section className="phone-camera" aria-label="젯슨에서 분석하는 웹캠 연결">
     <h3>Jetson 영상·낙상 의심 연결</h3>
-    <p>웹캠 → 젯슨의 YOLOv8-Pose 분석 → 이 화면의 영상·알림. 다른 와이파이에서도 Tailscale로 연결합니다.</p>
+    <p>웹캠 → 젯슨의 YOLOv8-Pose 분석 → 이 화면의 영상·알림. 기본 침대 구역은 젯슨에 저장하고, 위치가 틀어졌을 때 이 화면에서 보정합니다.</p>
     <label>젯슨 연결 주소<input value={address} onChange={e=>setAddress(e.target.value)} placeholder="https://장치이름.네트워크.ts.net" autoComplete="off"/></label>
     <label>장치 연결 키<input type="password" value={key} onChange={e=>setKey(e.target.value)} autoComplete="off"/></label>
     <button type="button" onClick={connect}>젯슨 연결</button>
@@ -61,15 +61,18 @@ export default function JetsonEdge({roomId,count,visible,onAlert}:{roomId:string
         {points.map((p,i)=><circle key={i} cx={p.x*1000} cy={p.y*1000} r="8" fill="#ffcf4a"/>)}
       </svg>}
       <p>측면 촬영에서 사용하세요. 천장 시점과 심한 가림은 이 규칙으로 검증하지 않았습니다. 영상 갱신과 알림 도착은 원격망 상태에 따라 늦어질 수 있습니다. 감지는 젯슨에서 독립적으로 계속합니다.</p>
-      <label>지정할 구역<select value={target} onChange={e=>{setTarget(e.target.value);setPicking(false);setPoints([]);}}>{Array.from({length:count},(_,i)=><option key={i} value={String(i+1)}>침대 {i+1}</option>)}<option value="floor">바닥</option></select></label>
+      <p>젯슨 기본 구역: 침대 {beds.length}/{count}개 · 바닥 {floor.length===4?'저장됨':'설정 필요'}</p>
+      <details className="phone-connection-details"><summary>침대·바닥 구역 보정</summary>
+      <label>수정할 구역<select value={target} onChange={e=>{setTarget(e.target.value);setPicking(false);setPoints([]);}}>{Array.from({length:count},(_,i)=><option key={i} value={String(i+1)}>침대 {i+1}</option>)}<option value="floor">바닥</option></select></label>
       <button type="button" disabled={!image||!fresh||!visible} onClick={()=>{setPoints([]);setPicking(true);}}>네 모서리 지정 시작</button>
       <p>{picking?`같은 방향으로 모서리를 누르세요 · ${points.length}/4`:`침대 ${beds.length}/${count}개 · 바닥 ${floor.length===4?'지정됨':'미지정'}`}</p>
-      <button type="button" disabled={saving||!fresh||!image||picking} onClick={()=>void save()}>구역을 젯슨에 저장</button>
+      <button type="button" disabled={saving||!fresh||!image||picking} onClick={()=>void save()}>수정값을 젯슨에 저장</button>
       <button type="button" disabled={!status} onClick={()=>{if(status)resetDraft(status);}}>젯슨의 구역 다시 불러오기</button>
       <p>저장 버전 {status?.configVersion??0} · 젯슨 적용 버전 {status?.appliedVersion??0}. 두 값이 같고 분석 응답이 있어야 적용된 상태입니다.</p>
       {fresh&&status?.config?.roomId===roomId&&<p>{Object.entries(status.results).map(([id,result])=>`${id}구역: ${{normal:'정상',lying:'침대 밖 눕기',unknown:'판단 불가'}[result]||'판단 불가'}`).join(' / ')}</p>}
+      </details>
       <h4>이 젯슨의 사건</h4>
-      <p>최근 200건을 실행 중인 젯슨 메모리에 보관합니다. 재시작하면 구역과 기록이 사라집니다. PostgreSQL 영구 저장은 연결하지 않았습니다.</p>
+      <p>최근 200건을 실행 중인 젯슨 메모리에 보관합니다. 침대 구역은 젯슨 파일에 저장되고, 사건 기록은 재시작하면 사라집니다. PostgreSQL 영구 저장은 연결하지 않았습니다.</p>
       <ul>{status?.events.filter(e=>e.roomId===roomId).slice().reverse().map(e=><li key={e.id}>{e.regionId}구역 · 낙상 의심 · {new Date(e.at).toLocaleString('ko-KR')} · {e.acknowledged?'확인됨':<button type="button" disabled={!fresh} onClick={()=>void ack(e.id)}>직접 확인한 사건 표시</button>}</li>)}</ul>
     </>}
     <p>연결 키는 이 화면 메모리에서만 사용합니다. 다른 사용자에게 공유하면 그 사용자도 영상 보기와 구역 변경이 가능합니다. 다른 메뉴로 이동해도 알림을 받습니다. 로그아웃·새로고침·웹사이트 종료 시 연결 키와 수신 상태가 지워집니다. 절전·백그라운드에서는 브라우저가 수신을 늦출 수 있습니다.</p>

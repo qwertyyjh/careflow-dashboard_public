@@ -51,3 +51,6 @@ yarn-error.log*
 /jetson-edge/vendor/
 /jetson-edge/settings/
 /jetson-edge/__pycache__/
+
+/jetson-edge/zones.json
+/jetson-edge/backups/

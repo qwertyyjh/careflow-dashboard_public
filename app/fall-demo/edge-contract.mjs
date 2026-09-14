@@ -15,3 +15,11 @@ export function validateEdgeStatus(s){
   for(const e of s.events)if(!e||!id(e.id)||!/^\d{1,4}$/.test(e.roomId)||!(/^[1-6]$/.test(e.regionId))||!Number.isFinite(e.at)||e.at<0||e.at>8640000000000000||typeof e.acknowledged!=='boolean'||!int(e.sequence)||!int(e.configVersion))throw Error('젯슨 사건 형식이 다릅니다.');
   return s;
 }
+
+export function decodeEdgeFrame(line){
+  if(line.length>2800000)throw Error('영상 응답이 너무 큽니다.');
+  const p=JSON.parse(line);
+  if(p?.waiting===true)return null;
+  if(typeof p?.captureId!=='string'||p.captureId.length>128||!p.captureId||typeof p?.jpeg!=='string'||p.jpeg.length<4||p.jpeg.length>2700000||!(/^[A-Za-z0-9+/]+={0,2}$/.test(p.jpeg))||!p.jpeg.startsWith('/9j/'))throw Error('JPEG 영상 형식이 다릅니다.');
+  return p;
+}

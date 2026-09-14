@@ -1,5 +1,6 @@
 """Private Tailscale Serve backend. Python 3.8+; never bind to a LAN/public address."""
 import argparse
+import base64
 import copy
 import hmac
 import json
@@ -16,10 +17,13 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from urllib.parse import urlsplit
 from rules import Temporal, observe, valid_polygon, overlap
+from zone_storage import camera_signature, save_zones, load_zones
 
 
 class State:
-    def __init__(self):
+    def __init__(self, zones_path=None):
+        self.zones_path = zones_path
+        self.camera_signature = None
         self.lock = threading.RLock()
         self.boot = str(uuid.uuid4())
         self.config = None
@@ -47,9 +51,9 @@ class State:
                         state='active' if fresh and self.config and self.applied == self.version else 'unknown',
                         detail=self.error, frameAgeMs=round((now-self.jpeg_at)*1000) if self.jpeg_at else None,
                         results=copy.deepcopy(self.results) if fresh else {}, events=list(self.events), sequence=self.seq,
-                        storage='memory-only', model='YOLOv8-Pose')
+                        storage='memory-only', configStorage='jetson-file' if self.zones_path else 'memory-only', model='YOLOv8-Pose')
 
-    def configure(self, body):
+    def configure(self, body, persist=True):
         with self.lock:
             if type(body.get('configVersion')) is not int or body['configVersion'] != self.version:
                 return 409, {'error': '다른 화면에서 설정이 바뀌었습니다. 다시 연결하세요.'}
@@ -67,13 +71,31 @@ class State:
                 for b in beds[i+1:]:
                     if overlap(a['points'], b['points']):
                         return 400, {'error': '침대 구역은 서로 겹치지 않게 지정하세요.'}
+            next_config = dict(roomId=str(body['roomId']), beds=copy.deepcopy(beds), floor=copy.deepcopy(body['floor']),
+                               width=self.size[0], height=self.size[1], configVersion=self.version+1, captureId=self.capture_id)
+            if persist and self.zones_path:
+                try: save_zones(self.zones_path, self.camera_signature, next_config)
+                except (OSError, ValueError): return 503, {'error': '젯슨 구역 파일 저장 실패 · 이전 설정을 유지합니다.'}
             self.version += 1
-            self.config = dict(roomId=str(body['roomId']), beds=copy.deepcopy(beds), floor=copy.deepcopy(body['floor']),
-                               width=self.size[0], height=self.size[1], configVersion=self.version, captureId=self.capture_id)
+            self.config = next_config
             self.rules = {b['id']: Temporal() for b in beds}
             self.applied, self.analysis_at, self.results = 0, 0, {}
             self.error = '젯슨의 새 구역 적용 대기'
             return 200, self.snapshot()
+
+    def restore_saved(self):
+        if not self.zones_path: return
+        with self.lock:
+            try:
+                config = load_zones(self.zones_path, self.camera_signature, self.size)
+                if config is None:
+                    self.error = '침대·바닥 구역 설정 필요 · 카메라/영상 크기를 확인하세요'
+                    return
+                body = dict(config, bootId=self.boot, captureId=self.capture_id, configVersion=self.version)
+                code, _ = self.configure(body, persist=False)
+                if code != 200: self.error = '저장된 구역을 확인할 수 없습니다. 젯슨에서 다시 지정하세요.'
+            except (OSError, ValueError, TypeError, KeyError):
+                self.error = '저장된 구역 파일 확인 실패 · 젯슨에서 다시 지정하세요'
 
     def analyze(self, people, config, captured_at, now=None):
         now = time.monotonic() if now is None else now
@@ -93,6 +115,7 @@ class State:
 
 
 def make_server(state, token, origins, port=8765):
+    stream_slots = threading.BoundedSemaphore(4)
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, *_args): pass  # Never log tokens, query strings, or image data.
 
@@ -105,12 +128,12 @@ def make_server(state, token, origins, port=8765):
             def expire():
                 try: self.connection.shutdown(2)
                 except OSError: pass
-            deadline = threading.Timer(5, expire)
-            deadline.daemon = True
-            deadline.start()
+            self.deadline = threading.Timer(5, expire)
+            self.deadline.daemon = True
+            self.deadline.start()
             try: super().handle()
             except (BrokenPipeError, ConnectionResetError): pass
-            finally: deadline.cancel()
+            finally: self.deadline.cancel()
 
         def reply(self, status, body, mime='application/json'):
             data = json.dumps(body, ensure_ascii=False, allow_nan=False).encode() if mime == 'application/json' else body
@@ -151,6 +174,39 @@ def make_server(state, token, origins, port=8765):
         def do_GET(self):
             if not self.allowed(): return
             if self.path == '/status': return self.reply(200, state.snapshot())
+            if self.path == '/stream':
+                if not stream_slots.acquire(blocking=False):
+                    return self.reply(429, {'error': '동시 영상 연결은 최대 4개입니다.'})
+                try:
+                    # Only authenticated requests get the longer stream deadline.
+                    self.deadline.cancel()
+                    def expire_stream():
+                        try: self.connection.shutdown(2)
+                        except OSError: pass
+                    self.deadline = threading.Timer(45, expire_stream)
+                    self.deadline.daemon = True
+                    self.deadline.start()
+                    self.send_response(200)
+                    self.send_header('Access-Control-Allow-Origin', self.headers['Origin'])
+                    self.send_header('Vary', 'Origin')
+                    self.send_header('Cache-Control', 'no-store')
+                    self.send_header('X-Content-Type-Options', 'nosniff')
+                    self.send_header('Content-Type', 'application/x-ndjson')
+                    self.send_header('X-Accel-Buffering', 'no')
+                    self.end_headers()
+                    until, last = time.monotonic()+40, None
+                    while time.monotonic() < until:
+                        with state.lock: jpeg, at, capture = state.jpeg, state.jpeg_at, state.capture_id
+                        if jpeg and time.monotonic()-at < 2 and at != last:
+                            packet = dict(jpeg=base64.b64encode(jpeg).decode('ascii'), captureId=capture)
+                            last = at
+                        else: packet = dict(waiting=True)
+                        self.wfile.write(json.dumps(packet).encode()+b'\n')
+                        self.wfile.flush()
+                        time.sleep(.3)
+                except (OSError, TimeoutError): pass
+                finally: stream_slots.release()
+                return
             if self.path == '/frame':
                 with state.lock:
                     jpeg, at = state.jpeg, state.jpeg_at
@@ -215,12 +271,15 @@ def make_server(state, token, origins, port=8765):
 def capture_loop(state, device, stop):
     import cv2
     while not stop.is_set():
+        signature = camera_signature(device)
+        first_frame = True
         cap = cv2.VideoCapture(device, cv2.CAP_V4L2)
         cap.set(cv2.CAP_PROP_FRAME_WIDTH, 640)
         cap.set(cv2.CAP_PROP_FRAME_HEIGHT, 360)
         cap.set(cv2.CAP_PROP_BUFFERSIZE, 1)
         with state.lock:
             state.capture_id = str(uuid.uuid4())
+            state.camera_signature = signature
             state.config, state.rules, state.jpeg, state.frame = None, {}, None, None
             state.analysis_at, state.frame_at = 0, 0
         try:
@@ -234,6 +293,9 @@ def capture_loop(state, device, stop):
                         state.config, state.rules = None, {}
                         state.capture_id = str(uuid.uuid4())
                     state.frame, state.frame_at, state.size = frame, at, size
+                if first_frame:
+                    state.restore_saved()
+                    first_frame = False
                 ok, jpg = cv2.imencode('.jpg', frame, [cv2.IMWRITE_JPEG_QUALITY, 65])
                 if ok:
                     with state.lock: state.jpeg, state.jpeg_at = jpg.tobytes(), at
@@ -274,6 +336,7 @@ def main():
     parser.add_argument('--weights', required=True)
     parser.add_argument('--device', default='/dev/video0')
     parser.add_argument('--port', type=int, default=8765)
+    parser.add_argument('--zones-file', help='Private persistent bed/floor configuration file')
     args = parser.parse_args()
     for origin in args.origin:
         url = urlsplit(origin)
@@ -288,7 +351,7 @@ def main():
     if keypath.stat().st_mode & 0o077: parser.error('연결 키 파일은 chmod 600 권한이 필요합니다')
     token = keypath.read_text().strip()
     if not re.fullmatch(r'[A-Za-z0-9_-]{43,128}', token): parser.error('유효한 장치 키가 필요합니다')
-    state, stop = State(), threading.Event()
+    state, stop = State(args.zones_file), threading.Event()
     server = make_server(state, token, set(args.origin), args.port)
     for target, value in ((capture_loop, args.device), (inference_loop, args.weights)):
         threading.Thread(target=target, args=(state, value, stop), daemon=True).start()

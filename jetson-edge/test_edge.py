@@ -5,6 +5,8 @@ import socket
 import threading
 import time
 import unittest
+import tempfile
+from pathlib import Path
 from service import State, make_server
 from rules import Temporal, classify, observe, valid_polygon, overlap
 
@@ -80,7 +82,7 @@ class ApiTests(unittest.TestCase):
         return code,json.loads(raw) if raw else None
 
     def test_auth_and_origin_on_all_routes(self):
-        for method,path in [('GET','/status'),('GET','/frame'),('PUT','/config'),('POST','/ack')]:
+        for method,path in [('GET','/status'),('GET','/frame'),('GET','/stream'),('PUT','/config'),('POST','/ack')]:
             self.assertEqual(self.call(method,path,{},token='wrong')[0],401)
             self.assertEqual(self.call(method,path,{},origin='https://evil.example')[0],403)
         self.assertEqual(self.call('OPTIONS','/config',origin='https://evil.example')[0],403)
@@ -120,6 +122,36 @@ class ApiTests(unittest.TestCase):
         for n in range(20): self.state.analyze([person()],self.state.config,start+n*.5,now=start+n*.5+1)
         self.assertEqual(len(self.state.events),0)
         self.assertEqual(self.state.results,{'1':'unknown'})
+
+    def test_authenticated_stream_is_fresh_and_not_cached(self):
+        self.state.jpeg=b'\xff\xd8\xff\xd9';self.state.jpeg_at=time.monotonic()
+        conn=http.client.HTTPConnection('127.0.0.1',self.server.server_port,timeout=3)
+        conn.request('GET','/stream',headers={'Origin':'https://site.example','Authorization':'Bearer '+'a'*43})
+        response=conn.getresponse();self.assertEqual(response.status,200)
+        self.assertEqual(response.getheader('Cache-Control'),'no-store')
+        packet=json.loads(response.readline());self.assertEqual(packet['captureId'],self.state.capture_id)
+        self.assertEqual(packet['jpeg'],'/9j/2Q==');response.close();conn.close()
+
+    def test_zone_file_persists_and_rejects_changed_camera_or_size(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path=Path(tmp)/'zones.json';self.state.zones_path=path;self.state.camera_signature='camera-a'
+            self.assertEqual(self.call('PUT','/config',self.config)[0],200)
+            self.assertEqual(path.stat().st_mode & 0o777,0o600)
+            for signature,size,expected in [('camera-a',(640,360),True),('camera-b',(640,360),False),('camera-a',(320,180),False)]:
+                restored=State(path);restored.camera_signature=signature;restored.size=size;restored.frame_at=time.monotonic();restored.restore_saved()
+                self.assertEqual(restored.config is not None,expected)
+            path.write_text('[]')
+            bad=State(path);bad.camera_signature='camera-a';bad.size=(640,360);bad.frame_at=time.monotonic();bad.restore_saved()
+            self.assertIsNone(bad.config)
+            path.chmod(0o644)
+            restored=State(path);restored.camera_signature='camera-a';restored.size=(640,360);restored.frame_at=time.monotonic();restored.restore_saved()
+            self.assertIsNone(restored.config)
+
+    def test_failed_zone_save_keeps_previous_config(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            self.state.zones_path=Path(tmp)
+            self.assertEqual(self.call('PUT','/config',self.config)[0],503)
+            self.assertEqual(self.state.version,0);self.assertIsNone(self.state.config)
 
     def test_absolute_deadline_closes_slow_headers(self):
         conn=socket.create_connection(('127.0.0.1',self.server.server_port),timeout=2)

@@ -12,7 +12,7 @@ Environment=PYTHONPATH=/home/jetson/careflow-edge-20260914/vendor
 Environment=PYTHONUNBUFFERED=1
 Environment=YOLO_AUTOINSTALL=false
 Environment=YOLO_CONFIG_DIR=/home/jetson/careflow-edge-20260914/settings
-ExecStart=/usr/bin/python3 /home/jetson/careflow-edge-20260914/service.py --origin https://careflow-dashboard2.abraham0925.chatgpt.site --token-file /home/jetson/careflow-edge-20260914/device.key --weights /home/jetson/careflow/yolov8n-pose.pt --device /dev/video0
+ExecStart=/usr/bin/python3 /home/jetson/careflow-edge-20260914/service.py --origin https://careflow-dashboard2.abraham0925.chatgpt.site --token-file /home/jetson/careflow-edge-20260914/device.key --weights /home/jetson/careflow/yolov8n-pose.pt --device /dev/video0 --zones-file /home/jetson/careflow-edge-20260914/zones.json
 Restart=on-failure
 RestartSec=5
 UMask=0077

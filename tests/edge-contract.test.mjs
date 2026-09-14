@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {edgeConnection,validateEdgeStatus} from '../app/fall-demo/edge-contract.mjs';
+import {edgeConnection,validateEdgeStatus,decodeEdgeFrame} from '../app/fall-demo/edge-contract.mjs';
 const token='a'.repeat(43);
 test('device keys only go to exact HTTPS Tailscale origins',()=>{
   assert.equal(edgeConnection('https://camera.example.ts.net',token).origin,'https://camera.example.ts.net');
@@ -18,4 +18,11 @@ test('reject malformed device events before alert rendering',()=>{
 test('reject malformed polygons and require known device state',()=>{
   assert.throws(()=>validateEdgeStatus({...status(),state:'normal'}));
   assert.throws(()=>validateEdgeStatus({...status(),config:{roomId:'101',beds:[{id:'1',points:null}],floor:[]}}));
+});
+
+test('stream frames are bounded JPEG with camera identity',()=>{
+  assert.equal(decodeEdgeFrame(JSON.stringify({jpeg:'/9j/2Q==',captureId:'camera'})).captureId,'camera');
+  assert.equal(decodeEdgeFrame('{"waiting":true}'),null);
+  for(const p of [{jpeg:'<svg>',captureId:'camera'},{jpeg:'/9j/2Q=='},{jpeg:'/9j/2Q==',captureId:''}])assert.throws(()=>decodeEdgeFrame(JSON.stringify(p)));
+  assert.throws(()=>decodeEdgeFrame('a'.repeat(2800001)));
 });
