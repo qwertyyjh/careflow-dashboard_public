@@ -4838,7 +4838,9 @@ body .app.app.menu-open .html-sidebar.mobile-open .sidebar-control-actions .auth
 /* Camera setup: one persistent preview, task tabs instead of stacked videos. */
 .fall-alert-workspace .fall-alert-grid { grid-template-columns:minmax(0,1fr); }
 .fall-alert-workspace .fall-side-stack { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); }
-.camera-input-video { position:absolute; width:1px; height:1px; opacity:0; pointer-events:none; }
+.camera-workbench .bed-zoom-content { position:relative; }
+.camera-analysis-video { position:absolute; inset:0; width:100%; height:100%; object-fit:fill; }
+.camera-workbench .bed-canvas { position:relative; background:transparent; }
 .camera-workbench.bed-analysis { display:grid; grid-template-columns:minmax(0,1.5fr) minmax(340px,1fr); gap:20px; margin:0; padding:0; border:0; }
 .camera-preview-pane,.camera-settings-pane { min-width:0; }
 .camera-preview-heading { display:flex; justify-content:space-between; gap:12px; align-items:center; margin:0 0 10px; font-size:13px; }

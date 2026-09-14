@@ -45,7 +45,7 @@ export default function RoomAnalysis({videoRef,sourceKey,count,roomId,simulation
   useEffect(()=>{
     let timer:ReturnType<typeof setTimeout>;
     function draw(){const c=canvas.current,v=videoRef.current,ctx=c?.getContext('2d');if(c&&ctx&&v&&v.readyState>=2){
-      if(c.width!==v.videoWidth||c.height!==v.videoHeight){c.width=v.videoWidth;c.height=v.videoHeight;}ctx.drawImage(v,0,0);ctx.lineWidth=Math.max(2,c.width/400);
+      if(c.width!==v.videoWidth||c.height!==v.videoHeight){c.width=v.videoWidth;c.height=v.videoHeight;}ctx.clearRect(0,0,c.width,c.height);ctx.lineWidth=Math.max(2,c.width/400);
       config.current.forEach(r=>{const z=r.zone;const first=r.bed[0];ctx.fillStyle='#062a38';ctx.font='bold 16px sans-serif';ctx.fillText(`${r.id}구역`,(z.x+first.x*z.w)*c.width,(z.y+first.y*z.h)*c.height-8);ctx.strokeStyle='#34d399';ctx.beginPath();r.bed.forEach((p,i)=>{const x=(z.x+p.x*z.w)*c.width,y=(z.y+p.y*z.h)*c.height;if(i)ctx.lineTo(x,y);else ctx.moveTo(x,y);});ctx.closePath();ctx.stroke();});
       ctx.fillStyle='#fbbf24';points.current.filter(k=>(k.score||0)>=.35).forEach(k=>{ctx.beginPath();ctx.arc(k.x,k.y,3,0,7);ctx.fill();});
       editingPoints.current.forEach((p,i)=>{ctx.fillStyle='#fb923c';ctx.beginPath();ctx.arc(p.x*c.width,p.y*c.height,Math.max(5,c.width/150),0,7);ctx.fill();ctx.fillStyle='#111827';ctx.font=`bold ${Math.max(16,c.width/55)}px sans-serif`;ctx.fillText(String(i+1),p.x*c.width+10,p.y*c.height-10);});
@@ -103,7 +103,7 @@ export default function RoomAnalysis({videoRef,sourceKey,count,roomId,simulation
   return <section className="bed-analysis camera-workbench" aria-label="다인실 구역 분석">
     <div className="camera-preview-pane">
       <div className="camera-preview-heading"><strong>{roomId}호 · {count}개 구역</strong><span>{simulation?'SAMPLE 영상':'카메라 입력'} · {saved?'구역 저장됨':'구역 저장 필요'}</span></div>
-    <PinchPreview resetKey={sourceKey+count} onTap={(x,y)=>{if(!picking)return;const z=selectedRegion.zone,p={x:(x-z.x)/z.w,y:(y-z.y)/z.h};const next=[...picked,p];setPicked(next);if(next.length===4){edit({...selectedRegion,bed:next});setPicking(false);setMessage('침대 네 점을 지정했습니다. 다른 구역도 확인한 뒤 저장하세요.');}}}><canvas ref={canvas} width={640} height={360} className={`bed-canvas${picking?' editing':''}`} style={{visibility:visible?'visible':'hidden'}} aria-label="다인실 침대 및 바닥 영역"/></PinchPreview>
+    <PinchPreview resetKey={sourceKey+count} onTap={(x,y)=>{if(!picking)return;const z=selectedRegion.zone,p={x:(x-z.x)/z.w,y:(y-z.y)/z.h};const next=[...picked,p];setPicked(next);if(next.length===4){edit({...selectedRegion,bed:next});setPicking(false);setMessage('침대 네 점을 지정했습니다. 다른 구역도 확인한 뒤 저장하세요.');}}}><video ref={videoRef} muted playsInline className="camera-analysis-video" style={{visibility:visible?'visible':'hidden'}} aria-label="브라우저 카메라 화면"/><canvas ref={canvas} width={640} height={360} className={`bed-canvas${picking?' editing':''}`} style={{visibility:visible?'visible':'hidden'}} aria-label="다인실 침대 및 바닥 영역"/></PinchPreview>
 
       {!visible&&<p className="camera-muted-notice">화면만 숨김 · 영상 연결과 감지 처리는 유지됩니다.</p>}
       <div className="camera-region-toolbar">
