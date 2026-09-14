@@ -2,6 +2,7 @@
 import {createContext,useContext,useEffect,useRef,useState,type ReactNode} from 'react';
 import {onAuthStateChanged} from 'firebase/auth';
 import {identityAuth} from '../identity-client';
+import {automaticJetsonAddress} from './jetson-autoconnect.mjs';
 import {announceFall} from './FallWarning';
 import {validateEdgeStatus,edgeConnection} from './edge-contract.mjs';
 
@@ -25,7 +26,7 @@ export default function JetsonSessionProvider({children}:{children:ReactNode}){
   const connect=(address:string,key:string)=>{try{const c=edgeConnection(address,key);disconnect();abort.current=new AbortController();active.current=c;setConnection(c);try{localStorage.setItem('careflow.jetson.address',c.origin);}catch{/* Browser storage can be disabled. */}setMessage('연결 중…');}catch(e){setMessage(e instanceof Error?e.message:'주소를 확인하세요.');}};
   useEffect(()=>{let previous='';return identityAuth?onAuthStateChanged(identityAuth,u=>{
     if(!u||previous&&previous!==u.uid)disconnect();
-    if(u&&previous!==u.uid){try{const saved=localStorage.getItem('careflow.jetson.address');if(saved)connect(saved,'');}catch{/* Browser storage can be disabled. */}}
+    if(u&&previous!==u.uid){try{let saved='';try{saved=localStorage.getItem('careflow.jetson.address')||'';}catch{/* Address storage optional. */}const address=automaticJetsonAddress(saved,navigator.userAgent,location.search);if(address)connect(address,'');}catch{/* Browser storage can be disabled. */}}
     previous=u?.uid||'';
     // Only the non-secret address is remembered; website authentication gates reconnection.
     // eslint-disable-next-line react-hooks/exhaustive-deps

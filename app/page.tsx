@@ -40,7 +40,7 @@ import PhoneCamera, { SmartphoneCapturePage } from "./fall-demo/PhoneCamera";
 import VirtualCamera from "./fall-demo/VirtualCamera";
 import { FallEventList } from "./fall-demo/BedAnalysis";
 import RoomAnalysis from './fall-demo/RoomAnalysis';
-import JetsonLink from './fall-demo/JetsonLink';
+import {defaultJetsonOrigin} from './fall-demo/jetson-autoconnect.mjs';
 import JetsonEdge from './fall-demo/JetsonEdge';
 import {useJetsonSession} from './fall-demo/JetsonSession';
 import JetsonEvents from './fall-demo/JetsonEvents';
@@ -2491,6 +2491,7 @@ function FallAlertWorkspace({
     setInputVersion(n=>n+1);
     if(videoRef.current){videoRef.current.pause();videoRef.current.removeAttribute("src");videoRef.current.load();}
     setSource(next);
+    if(next==='Jetson Nano'&&!edgeSession.connection)edgeSession.connect(defaultJetsonOrigin,'');
     setDetectedAlert(false);
     if (next === "웹캠") void startBrowserCamera(next);
     else {
@@ -2523,7 +2524,6 @@ function FallAlertWorkspace({
         <section className="panel camera-panel compact-camera-panel">
           <div className="panel-head"><div><span className="section-kicker">LIVE CAMERA</span><h2>카메라 화면</h2></div><span className="camera-status"><i /> {source==='Jetson Nano'?'아래 젯슨 연결 상태 확인':cameraState}</span></div>
           {source==='Jetson Nano'&&<JetsonEdge connectionControls={connectionControls} key={`${roomId}:${roomCount}`} roomId={roomId} count={roomCount} visible={cameraVisible} onAlert={()=>setDetectedAlert(true)}/>}
-          {jetsonCapture&&<JetsonLink key={`${jetsonCapture}:${source}`} videoRef={videoRef} capture={jetsonCapture} roomId={roomId} count={roomCount} onBeforeReceive={()=>{stopBrowserCamera();videoRef.current?.removeAttribute('src');}} onConnected={()=>{setCameraState('Jetson 영상 연결됨');setInputVersion(n=>n+1);}}/>}
           {<div hidden={source==='Jetson Nano'}><RoomAnalysis connectionControls={connectionControls} virtualScenes={virtualScenes} key={`${roomId}:${roomCount}`} visible={cameraVisible} videoRef={videoRef} sourceKey={`${source}:${facing}:${inputVersion}:${virtualView}`} roomId={roomId} count={roomCount} jetson={jetsonCapture} simulation={source==='SAMPLE 영상'} view={virtualView} onAlert={()=>setDetectedAlert(true)}>{source==='SAMPLE 영상'&&<VirtualCamera onScenes={setVirtualScenes} key={`${virtualView}:${roomCount}:${inputVersion}`} view={virtualView} count={roomCount} videoRef={videoRef} onReady={()=>setCameraState('가상 영상 연결됨')}/>}</RoomAnalysis></div>}
           <p className="camera-note">스마트폰은 촬영용 URL로, Jetson Nano는 Tailscale 주소와 장치 연결 키로 연결하세요. 장치가 없으면 SAMPLE 영상을 선택하세요.</p>
         </section>
