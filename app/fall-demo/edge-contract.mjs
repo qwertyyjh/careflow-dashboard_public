@@ -15,6 +15,9 @@ export function validateEdgeStatus(s){
   if(s.modelFile!==undefined&&(typeof s.modelFile!=='string'||s.modelFile.length>160))throw Error('젯슨 모델 정보가 다릅니다.');
   if(s.detections!==undefined&&(!Array.isArray(s.detections)||s.detections.length>30||s.detections.some(d=>!d||!Array.isArray(d.box)||d.box.length!==4||d.box.some(v=>!Number.isFinite(v)||v<0||v>1)||!Number.isFinite(d.confidence)||d.confidence<0||d.confidence>1||typeof d.label!=='string'||d.label.length>80||(d.track!==null&&!int(d.track)))))throw Error('젯슨 사람 인식 정보가 다릅니다.');
   if(s.config!==null&&(!s.config||!/^\d{1,4}$/.test(s.config.roomId)||!Array.isArray(s.config.beds)||![1,2,4,6].includes(s.config.beds.length)||s.config.beds.some(b=>!b||!(/^[1-6]$/.test(b.id))||!polygon(b.points))||!polygon(s.config.floor)))throw Error('젯슨 구역 형식이 다릅니다.');
+  if(s.config?.floorRegions!==undefined&&(!Array.isArray(s.config.floorRegions)||!s.config.floorRegions.length||s.config.floorRegions.length>4||s.config.floorRegions.some(p=>!polygon(p))||s.config.floorRegions[0].some((p,i)=>p.x!==s.config.floor[i].x||p.y!==s.config.floor[i].y)))throw Error('젯슨 바닥 구역 형식이 다릅니다.');
+  if(s.config?.floorMode!==undefined&&!['auto','manual'].includes(s.config.floorMode))throw Error('젯슨 바닥 방식이 다릅니다.');
+  if(s.autoFloor!==undefined&&(!s.autoFloor||typeof s.autoFloor.available!=='boolean'||!['loading','ready','uncertain','camera-moved','error'].includes(s.autoFloor.state)||!Number.isFinite(s.autoFloor.coverage)||s.autoFloor.coverage<0||s.autoFloor.coverage>1))throw Error('젯슨 자동 바닥 응답이 다릅니다.');
   for(const e of s.events)if(!e||!id(e.id)||!/^\d{1,4}$/.test(e.roomId)||!(/^[1-6]$/.test(e.regionId))||!Number.isFinite(e.at)||e.at<0||e.at>8640000000000000||typeof e.acknowledged!=='boolean'||!int(e.sequence)||!int(e.configVersion))throw Error('젯슨 사건 형식이 다릅니다.');
   return s;
 }

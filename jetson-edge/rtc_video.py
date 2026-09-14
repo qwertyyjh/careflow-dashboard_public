@@ -81,6 +81,7 @@ class VideoRTC:
         from aiortc.mediastreams import MediaStreamError
         from av import VideoFrame
         from detection_overlay import draw_people
+        from auto_floor import draw_floor
         state = self.state
         with state.lock:
             capture = state.capture_id
@@ -101,9 +102,11 @@ class VideoRTC:
                         at = state.frame_at
                         frame = state.frame.copy() if at != self.last and state.frame is not None else None
                         detections, detected_at = state.detections, state.detections_at
+                        floor_mask = state.active_floor()
                     if frame is None:
                         continue
                     self.last, self.sent = at, time.monotonic()
+                    frame = draw_floor(frame, floor_mask)
                     frame = draw_people(frame, detections, detected_at, at)
                     video = VideoFrame.from_ndarray(frame, format='bgr24')
                     video.pts = max(0, round((at-self.started)*90000))

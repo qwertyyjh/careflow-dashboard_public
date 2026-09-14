@@ -32,3 +32,10 @@ test('person detections and hold progress are bounded before display',()=>{
  assert.equal(validateEdgeStatus(good),good);
  for(const patch of [{holdSeconds:{1:4}},{holdSeconds:{1:NaN}},{detections:[{...good.detections[0],box:[0,0,2,2]}]},{detections:[{...good.detections[0],confidence:2}]},{detections:Array(31).fill(good.detections[0])}])assert.throws(()=>validateEdgeStatus({...good,...patch}));
 });
+
+test('automatic floor status is bounded and old devices remain compatible',()=>{
+ const good={...status(),autoFloor:{available:true,state:'ready',coverage:.12}};
+ assert.equal(validateEdgeStatus(good),good);
+ assert.equal(validateEdgeStatus(status()).autoFloor,undefined);
+ for(const value of [{available:'true',state:'ready',coverage:.1},{available:true,state:'normal',coverage:.1},{available:true,state:'ready',coverage:2},{available:true,state:'ready',coverage:NaN}])assert.throws(()=>validateEdgeStatus({...status(),autoFloor:value}));
+});

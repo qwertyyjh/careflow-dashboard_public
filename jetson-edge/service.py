@@ -21,8 +21,11 @@ from zone_storage import camera_signature, save_zones, load_zones
 
 
 class State:
-    def __init__(self, zones_path=None):
+    def __init__(self, zones_path=None, auto_floor=False, require_model_fusion=False):
         self.zones_path = zones_path
+        self.auto_floor = auto_floor
+        self.gpu_lock = threading.Lock()
+        self.floor_mask, self.floor_at, self.floor_status = None, 0, 'loading'
         self.camera_signature = None
         self.lock = threading.RLock()
         self.boot = str(uuid.uuid4())
@@ -39,10 +42,16 @@ class State:
         self.results = {}
         self.detections, self.detections_at = [], 0
         self.model_name = ''
+        self.models = {}
+        self.require_model_fusion = require_model_fusion
         self.events = deque(maxlen=200)
         self.seq = 0
         self.error = '카메라·모델 준비 중'
         self.rules = {}
+
+    def active_floor(self):
+        # Caller holds the state lock; published masks are immutable.
+        return self.floor_mask if self.floor_status == 'ready' and time.monotonic()-self.floor_at < 12 else None
 
     def snapshot(self):
         with self.lock:
@@ -53,12 +62,15 @@ class State:
                         state='active' if fresh and self.config and self.applied == self.version else 'unknown',
                         detail=self.error, frameAgeMs=round((now-self.jpeg_at)*1000) if self.jpeg_at else None,
                         modelFile=self.model_name,
+                        models=copy.deepcopy(self.models),
+                        autoFloor=dict(available=self.auto_floor, state=self.floor_status if self.active_floor() is not None or self.floor_status != 'ready' else 'uncertain', coverage=round(float(self.active_floor().mean()),4) if self.active_floor() is not None else 0),
                         detections=copy.deepcopy(self.detections) if now-self.detections_at < .75 else [],
                         holdSeconds={key: round(min(3, max(0, rule.last-rule.since)), 1)
                                      for key, rule in self.rules.items()
                                      if fresh and rule.since is not None and rule.last is not None},
                         results=copy.deepcopy(self.results) if fresh else {}, events=list(self.events), sequence=self.seq,
-                        storage='memory-only', configStorage='jetson-file' if self.zones_path else 'memory-only', model='YOLOv8-Pose')
+                        storage='memory-only', configStorage='jetson-file' if self.zones_path else 'memory-only',
+                        model='YOLOv8-Pose + YOLOv8-Detect + TensorRT posture classifier' if self.require_model_fusion else 'YOLOv8-Pose')
 
     def configure(self, body, persist=True):
         with self.lock:
@@ -74,17 +86,29 @@ class State:
                 len({b['id'] for b in beds}) != len(beds) or not valid_polygon(body.get('floor'))):
                 return 400, {'error': '침대·바닥 네 모서리와 영상 크기를 확인하세요.'}
             # Duplicate/overlapping beds make attribution ambiguous: reject them.
+            floors = body.get('floorRegions')
+            if floors is None:
+                # Older clients can edit the first floor without erasing the
+                # additional floor regions created by a newer client.
+                floors = [body['floor']] + (self.config or {}).get('floorRegions', [])[1:]
+            if not isinstance(floors, list) or not 1 <= len(floors) <= 4 or any(not valid_polygon(p) for p in floors) or floors[0] != body['floor']:
+                return 400, {'error': '바닥 구역은 1~4개이며 각각 네 모서리가 필요합니다.'}
             for i, a in enumerate(beds):
                 for b in beds[i+1:]:
                     if overlap(a['points'], b['points']):
                         return 400, {'error': '침대 구역은 서로 겹치지 않게 지정하세요.'}
+            mode = body.get('floorMode', (self.config or {}).get('floorMode', 'auto' if self.auto_floor else 'manual'))
+            if mode not in ('auto','manual') or mode == 'auto' and not self.auto_floor:
+                return 400, {'error':'바닥 자동 인식 모델의 설치 상태를 확인하세요.'}
             next_config = dict(roomId=str(body['roomId']), beds=copy.deepcopy(beds), floor=copy.deepcopy(body['floor']),
+                               floorRegions=copy.deepcopy(floors), floorMode=mode,
                                width=self.size[0], height=self.size[1], configVersion=self.version+1, captureId=self.capture_id)
             if persist and self.zones_path:
                 try: save_zones(self.zones_path, self.camera_signature, next_config)
                 except (OSError, ValueError): return 503, {'error': '젯슨 구역 파일 저장 실패 · 이전 설정을 유지합니다.'}
             self.version += 1
             self.config = next_config
+            self.floor_mask, self.floor_at, self.floor_status = None, 0, 'loading'
             self.rules = {b['id']: Temporal() for b in beds}
             self.applied, self.analysis_at, self.results = 0, 0, {}
             self.error = '젯슨의 새 구역 적용 대기'
@@ -109,7 +133,9 @@ class State:
         with self.lock:
             if not self.config or self.config != config:
                 return
-            result = observe(people, config) if now-captured_at <= .75 else {b['id']: ('unknown', None) for b in config['beds']}
+            from auto_floor import mask_support
+            support = (lambda points: mask_support(self.active_floor(), points)) if config.get('floorMode') == 'auto' else None
+            result = observe(people, config, support, self.require_model_fusion) if now-captured_at <= .75 else {b['id']: ('unknown', None) for b in config['beds']}
             self.applied = self.version
             self.analysis_at = now
             self.error = '측면 영상 분석 중 · 판단 불가는 정상 판정이 아닙니다'
@@ -117,8 +143,14 @@ class State:
             for region, (observation, track) in result.items():
                 if self.rules[region].update(observation, track, captured_at):
                     self.seq += 1
+                    source = next((p for p in people if p.get('track') == track), {})
+                    evidence = ({'poseClass': source['poseLabel'], 'detectClass': source['detectLabel'],
+                                 'teamClass': source['teamLabel'], 'teamConfidence': source['teamConfidence'],
+                                 'inSafeZone': source['inSafeZone'], 'decision': 'three-model-zone-duration'}
+                                if self.require_model_fusion else None)
                     self.events.append(dict(id=str(uuid.uuid4()), sequence=self.seq, roomId=config['roomId'], regionId=region,
-                                            configVersion=self.version, at=time.time()*1000, acknowledged=False, kind='fall_suspected'))
+                                            configVersion=self.version, at=time.time()*1000, acknowledged=False,
+                                            kind='fall_suspected', **({'evidence': evidence} if evidence else {})))
 
 
 def make_server(state, token, origins, port=8765, rtc=None, allowed_users=()):
@@ -302,6 +334,7 @@ def capture_loop(state, device, stop):
             state.config, state.rules, state.jpeg, state.frame = None, {}, None, None
             state.analysis_at, state.frame_at = 0, 0
             state.detections, state.detections_at = [], 0
+            state.floor_mask, state.floor_at, state.floor_status = None, 0, 'loading'
         try:
             while not stop.is_set():
                 ok, frame = cap.read()
@@ -319,7 +352,12 @@ def capture_loop(state, device, stop):
                 # Legacy snapshots need only 5fps. Keep capture / pose / WebRTC
                 # on the latest frame instead of encoding unused JPEGs at 30fps.
                 if at-jpeg_at >= .2:
-                    ok, jpg = cv2.imencode('.jpg', frame, [cv2.IMWRITE_JPEG_QUALITY, 65])
+                    from auto_floor import draw_floor
+                    from detection_overlay import draw_people
+                    with state.lock:
+                        preview = draw_floor(frame.copy(), state.active_floor())
+                        preview = draw_people(preview, state.detections, state.detections_at, at)
+                    ok, jpg = cv2.imencode('.jpg', preview, [cv2.IMWRITE_JPEG_QUALITY, 65])
                     if ok:
                         jpeg_at = at
                         with state.lock: state.jpeg, state.jpeg_at = jpg.tobytes(), at
@@ -329,40 +367,81 @@ def capture_loop(state, device, stop):
         stop.wait(2)
 
 
-def inference_loop(state, weights, stop):
+def _labels(model):
+    names = model.names
+    return tuple(str(names[index]) for index in sorted(names)) if isinstance(names, dict) else tuple(str(name) for name in names)
+
+
+def inference_loop(state, pose_weights, detect_weights, classifier_dir, stop):
+    classifier = None
     try:
         from ultralytics import YOLO
-        model = YOLO(weights, task='pose')
-        if model.task != 'pose' or list(getattr(model.model.model[-1], 'kpt_shape', ())) != [17, 3]:
+        from model_fusion import COLAB_LABELS, TeamPoseClassifier, match_detection
+        pose_model = YOLO(pose_weights, task='pose')
+        detect_model = YOLO(detect_weights, task='detect')
+        if pose_model.task != 'pose' or list(getattr(pose_model.model.model[-1], 'kpt_shape', ())) != [17, 3]:
             raise ValueError('CareFlow requires a COCO-17 pose model')
-        with state.lock: state.model_name = Path(weights).name
+        if _labels(pose_model) != COLAB_LABELS or _labels(detect_model) != COLAB_LABELS:
+            raise ValueError('CareFlow requires the reviewed five-class Colab models')
+        classifier = TeamPoseClassifier(classifier_dir)
+        with state.lock:
+            state.model_name = Path(pose_weights).name
+            state.models = {'pose': Path(pose_weights).name, 'detect': Path(detect_weights).name,
+                            'classifier': classifier.engine_name, 'fusion': 'required'}
         last = 0
         while not stop.wait(.02):
             with state.lock:
                 frame, at, config = state.frame, state.frame_at, copy.deepcopy(state.config)
             if frame is None or at == last: continue
             last = at
-            output = model.track(frame, persist=True, imgsz=320, conf=.35, max_det=30, agnostic_nms=True, verbose=False, device=0, tracker='bytetrack.yaml')[0]
+            with state.gpu_lock:
+                output = pose_model.track(frame, persist=True, imgsz=320, conf=.25, max_det=30, agnostic_nms=True, verbose=False, device=0, tracker='bytetrack.yaml')[0]
+                detect_output = detect_model.predict(frame, imgsz=320, conf=.25, max_det=30, agnostic_nms=True, verbose=False, device=0)[0]
+            detector_items = []
+            if detect_output.boxes is not None:
+                for box, score, cls in zip(detect_output.boxes.xyxyn.cpu().tolist(), detect_output.boxes.conf.cpu().tolist(), detect_output.boxes.cls.cpu().tolist()):
+                    detector_items.append({'box': [max(0, min(1, v)) for v in box],
+                                           'detectConfidence': round(float(score), 4),
+                                           'detectLabel': str(detect_output.names[int(cls)])})
             detections = []
+            people = []
             if output.boxes is not None:
                 boxes = output.boxes.xyxyn.cpu().tolist()
                 scores, classes = output.boxes.conf.cpu().tolist(), output.boxes.cls.cpu().tolist()
                 tracks = output.boxes.id.cpu().tolist() if output.boxes.id is not None else [None]*len(boxes)
-                detections = [dict(box=[max(0, min(1, v)) for v in box], confidence=round(score, 3), label=str(output.names[int(cls)])[:80], track=int(track) if track is not None else None)
-                              for box, score, cls, track in zip(boxes, scores, classes, tracks)]
+                coords = output.keypoints.xyn.cpu().tolist() if output.keypoints is not None else []
+                keypoint_scores = output.keypoints.conf.cpu().tolist() if output.keypoints is not None else []
+                beds = [item['points'] for item in config['beds']] if config else []
+                for index, (box, score, cls, track) in enumerate(zip(boxes, scores, classes, tracks)):
+                    box = [max(0, min(1, v)) for v in box]
+                    pose_label = str(output.names[int(cls)])
+                    matched = match_detection(box, detector_items)
+                    detection = dict(box=box, confidence=round(float(score), 4), label=pose_label[:80],
+                                     poseLabel=pose_label, poseConfidence=round(float(score), 4),
+                                     detectLabel=matched['detectLabel'] if matched else None,
+                                     detectConfidence=matched['detectConfidence'] if matched else None,
+                                     track=int(track) if track is not None else None)
+                    if config and track is not None and index < len(coords):
+                        points = [[p[0], p[1], c] for p, c in zip(coords[index], keypoint_scores[index])]
+                        with state.gpu_lock:
+                            team = classifier.predict(points, beds)
+                        if team:
+                            detection.update(team)
+                            people.append(dict(track=int(track), points=points, poseLabel=pose_label,
+                                               detectLabel=matched['detectLabel'] if matched else None, **team))
+                    detections.append(detection)
             with state.lock:
                 state.detections, state.detections_at = detections, at
-            people = []
-            if output.keypoints is not None and output.boxes.id is not None:
-                coords = output.keypoints.xyn.cpu().tolist()
-                confidence = output.keypoints.conf.cpu().tolist()
-                ids = output.boxes.id.cpu().tolist()
-                people = [dict(track=int(track), points=[[p[0], p[1], c] for p, c in zip(xy, scores)]) for track, xy, scores in zip(ids, coords, confidence)]
             if config: state.analyze(people, config, at)
     except Exception:
         with state.lock:
-            state.error = 'YOLO 실행 실패 · 젯슨의 모델·JetPack·추적기 설치를 확인하세요'
+            state.error = '3개 모델 결합 실행 실패 · 젯슨의 모델·TensorRT·추적기 설치를 확인하세요'
             state.analysis_at = 0
+            state.models = {}
+    finally:
+        if classifier is not None:
+            try: classifier.close()
+            except Exception: pass
 
 
 def main():
@@ -370,10 +449,13 @@ def main():
     parser.add_argument('--origin', action='append', required=True)
     parser.add_argument('--token-file', required=True)
     parser.add_argument('--weights', required=True)
+    parser.add_argument('--detect-weights', required=True)
+    parser.add_argument('--pose-classifier-dir', required=True)
     parser.add_argument('--device', default='/dev/video0')
     parser.add_argument('--port', type=int, default=8765)
     parser.add_argument('--allowed-users-file', help='Private JSON list of trusted Tailscale login names')
     parser.add_argument('--rtc-host', help='WebRTC UDP binds only to this Tailscale IP')
+    parser.add_argument('--floor-weights', help='Local ADE20K SegFormer directory; no network at runtime')
     parser.add_argument('--zones-file', help='Private persistent bed/floor configuration file')
     args = parser.parse_args()
     for origin in args.origin:
@@ -381,6 +463,8 @@ def main():
         if url.username or url.password or url.query or url.fragment or url.path or not url.hostname or not (url.scheme == 'https' or url.scheme == 'http' and url.hostname in ('localhost', '127.0.0.1')):
             parser.error('--origin must be an exact HTTPS origin, or localhost for testing')
     if not Path(args.weights).is_file(): parser.error('기존 YOLOv8-Pose 모델 파일이 필요합니다. 자동 다운로드하지 않습니다.')
+    if not Path(args.detect_weights).is_file(): parser.error('Colab YOLOv8 객체 탐지 모델 파일이 필요합니다. 자동 다운로드하지 않습니다.')
+    if not Path(args.pose_classifier_dir).is_dir(): parser.error('팀장 TensorRT 자세 분류기 폴더가 필요합니다.')
     if not re.fullmatch(r'/dev/video[0-9]+', args.device): parser.error('웹캠 장치 경로를 확인하세요')
     keypath = Path(args.token_file)
     if not keypath.exists():
@@ -389,7 +473,7 @@ def main():
     if keypath.stat().st_mode & 0o077: parser.error('연결 키 파일은 chmod 600 권한이 필요합니다')
     token = keypath.read_text().strip()
     if not re.fullmatch(r'[A-Za-z0-9_-]{43,128}', token): parser.error('유효한 장치 키가 필요합니다')
-    state, stop = State(args.zones_file), threading.Event()
+    state, stop = State(args.zones_file, bool(args.floor_weights), require_model_fusion=True), threading.Event()
     rtc = None
     if args.rtc_host:
         from rtc_video import VideoRTC
@@ -402,13 +486,24 @@ def main():
         if not isinstance(users, list) or not users or len(users)>20 or any(not isinstance(u,str) or not re.fullmatch(r'[A-Za-z0-9_.+@-]{3,254}',u) for u in users): parser.error('허용 계정 목록을 확인하세요')
         allowed_users = {u.lower() for u in users}
     server = make_server(state, token, set(args.origin), args.port, rtc, allowed_users)
-    def resilient_inference(state, weights, stop):
+    def resilient_inference(state, pose_weights, detect_weights, classifier_dir, stop):
         while not stop.is_set():
-            inference_loop(state, weights, stop)
+            inference_loop(state, pose_weights, detect_weights, classifier_dir, stop)
             if stop.wait(5): break
 
-    for target, value in ((capture_loop, args.device), (resilient_inference, args.weights)):
-        threading.Thread(target=target, args=(state, value, stop), daemon=True).start()
+    if args.floor_weights:
+        def resilient_floor():
+            from auto_floor import floor_loop
+            while not stop.is_set():
+                try: floor_loop(state, args.floor_weights, stop)
+                except Exception:
+                    with state.lock: state.floor_mask, state.floor_status = None, 'error'
+                if stop.wait(5): break
+        threading.Thread(target=resilient_floor, daemon=True).start()
+
+    threading.Thread(target=capture_loop, args=(state, args.device, stop), daemon=True).start()
+    threading.Thread(target=resilient_inference,
+                     args=(state, args.weights, args.detect_weights, args.pose_classifier_dir, stop), daemon=True).start()
     print('CareFlow Jetson: 127.0.0.1:%s · Tailscale Serve로 연결 · 새 구역 지정 필요' % args.port)
     try: server.serve_forever()
     except KeyboardInterrupt: pass

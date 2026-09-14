@@ -59,6 +59,14 @@ class RulesTests(unittest.TestCase):
             if reason=='identity': self.assertFalse(rule.update('lying',2,3))
             if reason=='unknown': self.assertFalse(rule.update('unknown',1,3))
 
+    def test_second_floor_detects_lying_without_marking_bed_or_gap_as_floor(self):
+        right=rectangle(.7,.5,.28,.48)
+        self.assertEqual(classify(person()['points'],[self.bed],right,640,360),'unknown')
+        self.assertEqual(classify(person()['points'],[self.bed],right,640,360,[self.floor]),'lying')
+        self.assertEqual(classify(person(shift=-.5)['points'],[self.bed],right,640,360,[self.floor]),'normal')
+        narrow=rectangle(.05,.65,.18,.25)
+        self.assertEqual(classify(person()['points'],[self.bed],right,640,360,[narrow]),'unknown')
+
     def test_multiple_people_do_not_merge(self):
         c=dict(beds=[dict(id='1',points=self.bed)],floor=self.floor,width=640,height=360)
         self.assertEqual(observe([person(),person()],c)['1'][0],'unknown')
@@ -157,6 +165,20 @@ class ApiTests(unittest.TestCase):
             path.chmod(0o644)
             restored=State(path);restored.camera_signature='camera-a';restored.size=(640,360);restored.frame_at=time.monotonic();restored.restore_saved()
             self.assertIsNone(restored.config)
+
+    def test_multiple_floor_regions_persist_and_legacy_edits_preserve_them(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            self.state.zones_path=Path(tmp)/'zones.json';self.state.camera_signature='camera-a'
+            second=rectangle(.01,.01,.15,.2)
+            config=dict(self.config,floorRegions=[self.config['floor'],second])
+            self.assertEqual(self.call('PUT','/config',config)[0],200)
+            legacy=dict(self.config,configVersion=1)
+            self.assertEqual(self.call('PUT','/config',legacy)[0],200)
+            self.assertEqual(self.state.config['floorRegions'][1],second)
+            restored=State(self.state.zones_path);restored.camera_signature='camera-a';restored.size=(640,360);restored.frame_at=time.monotonic();restored.restore_saved()
+            self.assertEqual(len(restored.config['floorRegions']),2)
+            invalid=dict(self.config,configVersion=2,floorRegions=[])
+            self.assertEqual(self.call('PUT','/config',invalid)[0],400)
 
     def test_failed_zone_save_keeps_previous_config(self):
         with tempfile.TemporaryDirectory() as tmp:

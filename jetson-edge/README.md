@@ -181,3 +181,21 @@ Serve가 검증해서 추가하는 Tailscale-User-Login만 허용 목록과 비�
 영상이 8초 이상 갱신되지 않거나 연결이 끊기면 다시 연결합니다.
 영상 연결은 최대 4개, 미연결 60초·연결 후 최대 10분으로 제한하고 새 인증으로
 재연결합니다. 영상 메뉴를 나가면 전송 연결을 닫고 사건 수신은 유지합니다.
+
+## 자동 바닥 (2026-09-14)
+
+`auto_floor.py`는 NVIDIA의 `segformer-b0-finetuned-ade-512-512`를 젯슨에서 실행합니다. 바닥/러그 점수 0.65 이상만 사용하며, 저장된 침대 구역과 벽·가구를 제외합니다. 이 점수는 실제 정확도 65%라는 뜻이 아닙니다. 5초 간격으로 다시 분석하고, 사람에게 가려진 곳은 이전에 관찰한 바닥만 유지합니다. 위치 변화가 감지되면 마스크를 무효화하고 침대 확인·저장을 요구합니다. 가려져 한 번도 보지 못한 바닥은 추정하지 않습니다.
+
+모델: https://huggingface.co/nvidia/segformer-b0-finetuned-ade-512-512
+
+고정 revision: `489d5cd81a0b59fab9b7ea758d3548ebe99677da`
+
+`model.safetensors` SHA256: `6ae39addd01de6b1b8bde2cf677d43a5cd733424b8d186de3f95d1c51fee23f9`
+
+젯슨 설치 환경은 `floor-venv` (`--system-site-packages`), Transformers 4.46.3 / safetensors 0.4.5입니다. 기존 NVIDIA PyTorch/CUDA를 유지합니다. `floor-model` 폴더에 위 revision의 config.json / preprocessor_config.json / model.safetensors / LICENSE를 별도로 배치합니다. 서비스의 `--floor-weights`가 이 폴더를 가리킵니다. 모델은 Git·웹 배포 파일에 포함하지 않으며, 실행 중 다운로드나 외부 영상 전송을 하지 않습니다.
+
+NVIDIA 모델 라이선스는 비상업적 연구·평가 용도로 제한됩니다. 현재 학교 프로젝트 시연·평가 범위의 구성입니다. 상용 서비스에 그대로 재사용할 수 있다고 간주하지 마세요. 원문: https://github.com/NVlabs/SegFormer/blob/master/LICENSE
+
+`floorMode=auto`에서는 자동 바닥이 준비되지 않으면 수동 영역으로 우회하여 낙상 판정하지 않습니다. 웹사이트에서 `manual`을 명시적으로 저장하면 이전 수동 구역을 사용합니다. 침대 및 선택한 방식은 zones.json에 저장하지만 영상·자동 바닥 마스크는 저장하지 않고 재부팅 후 다시 계산합니다.
+
+추가 시험은 NumPy/OpenCV가 있는 젯슨 환경에서 `floor-venv/bin/python -m unittest discover -s floor-stage -p 'test_*.py'`로 실행합니다. 영역 시험 통과는 실제 사람의 낙상 정확도를 입증하지 않습니다.

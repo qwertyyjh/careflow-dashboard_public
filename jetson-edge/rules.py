@@ -50,7 +50,7 @@ def overlap(a, b):
     return True
 
 
-def classify(points, beds, floor, width, height):
+def classify(points, beds, floor, width, height, extra_floors=(), floor_support=None):
     """COCO 17 normalized keypoints [x,y,confidence]; ambiguous/occluded => unknown."""
     if len(points) != 17:
         return 'unknown'
@@ -74,7 +74,8 @@ def classify(points, beds, floor, width, height):
         if any(inside(p, bed) or distance(p, bed) < .025 for bed in beds for p in norm):
             results.append('unknown'); continue
         horizontal = abs(s[0]-h[0]) > 1.5*abs(s[1]-h[1]) and abs(h[0]-a[0]) > 1.5*abs(h[1]-a[1])
-        results.append('lying' if horizontal and straight and all(inside(p, floor) for p in norm) else 'unknown')
+        supported = floor_support(norm) if floor_support is not None else any(all(inside(p, area) for p in norm) for area in [floor, *extra_floors])
+        results.append('lying' if horizontal and straight and supported else 'unknown')
     return results[0] if results and all(r == results[0] for r in results) else 'unknown'
 
 
@@ -103,7 +104,7 @@ class Temporal:
         return False
 
 
-def observe(people, config):
+def observe(people, config, floor_support=None, require_model_fusion=False):
     beds = [r['points'] for r in config['beds']]
     owners = {r['id']: [] for r in config['beds']}
     ambiguous = False
@@ -125,5 +126,10 @@ def observe(people, config):
             result[region] = ('unknown', None)
         else:
             p = occupants[0]
-            result[region] = (classify(p['points'], beds, config['floor'], config['width'], config['height']), p['track'])
+            observation = classify(p['points'], beds, config['floor'], config['width'], config['height'], config.get('floorRegions', [])[1:], floor_support)
+            if require_model_fusion:
+                # Import here to avoid a module cycle: model_fusion reuses inside().
+                from model_fusion import fuse_observation
+                observation = fuse_observation(observation, p.get('teamLabel'), p.get('poseLabel'), p.get('detectLabel'))
+            result[region] = (observation, p['track'])
     return result
