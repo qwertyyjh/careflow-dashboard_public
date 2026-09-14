@@ -22,6 +22,7 @@ export default function JetsonSessionProvider({children}:{children:ReactNode}){
   const audio=useRef<AudioContext|null>(null),viewing=useRef(false),generation=useRef(0),blob=useRef(''),seen=useRef(new Set<string>()),active=useRef<Connection|null>(null);
   const clearImage=()=>{if(blob.current)URL.revokeObjectURL(blob.current);blob.current='';setImage('');};
   const disconnect=()=>{abort.current?.abort();abort.current=null;generation.current++;active.current=null;setConnection(null);setStatus(null);setFresh(false);setVideoReady(false);clearImage();seen.current.clear();setMessage('연결 종료 · 젯슨 분석은 계속됩니다.');void audio.current?.close();audio.current=null;setSound(false);};
+  const connect=(address:string,key:string)=>{try{const c=edgeConnection(address,key);disconnect();abort.current=new AbortController();active.current=c;setConnection(c);try{localStorage.setItem('careflow.jetson.address',c.origin);}catch{/* Browser storage can be disabled. */}setMessage('연결 중…');}catch(e){setMessage(e instanceof Error?e.message:'주소를 확인하세요.');}};
   useEffect(()=>{let previous='';return identityAuth?onAuthStateChanged(identityAuth,u=>{
     if(!u||previous&&previous!==u.uid)disconnect();
     if(u&&previous!==u.uid){try{const saved=localStorage.getItem('careflow.jetson.address');if(saved)connect(saved,'');}catch{/* Browser storage can be disabled. */}}
@@ -54,7 +55,7 @@ export default function JetsonSessionProvider({children}:{children:ReactNode}){
     // Session lifetime is independent of dashboard navigation and camera selection.
   },[connection]);
   useEffect(()=>()=>{abort.current?.abort();generation.current++;active.current=null;void audio.current?.close();if(blob.current)URL.revokeObjectURL(blob.current);},[]);
-  const connect=(address:string,key:string)=>{try{const c=edgeConnection(address,key);disconnect();abort.current=new AbortController();active.current=c;setConnection(c);try{localStorage.setItem('careflow.jetson.address',c.origin);}catch{/* Browser storage can be disabled. */}setMessage('연결 중…');}catch(e){setMessage(e instanceof Error?e.message:'주소를 확인하세요.');}};
+
   const enableSound=()=>{if(!audio.current)audio.current=new AudioContext();void audio.current.resume().then(()=>setSound(true)).catch(()=>setMessage('브라우저에서 소리를 허용하세요.'));};
   return <Context.Provider value={{connection,status,image,videoReady,setVideoReady,fresh,message,sound,setMessage,connect,disconnect,enableSound,setViewing:v=>{viewing.current=v;},request}}>{children}{connection&&(collapsed?<button className={`jetson-session-bubble${fresh?'':' needs-attention'}`} type="button" onClick={()=>setCollapsed(false)} aria-label={`젯슨 연결 상태 펼치기: ${fresh?'알림 수신 중':message}`} title={fresh?'젯슨 알림 수신 중 · 눌러서 펼치기':message+' · 눌러서 펼치기'}>{fresh?'J':'!'}</button>:<aside className="jetson-session-status" role="status"><div className="jetson-status-heading"><strong>젯슨 알림 {fresh?'수신 중':'연결 확인 필요'}</strong><button type="button" onClick={()=>setCollapsed(true)} aria-label="젯슨 상태창을 작은 원으로 접기" title="작은 원으로 접기">−</button></div><span>{status?.config?.roomId?`${status.config.roomId}호 · `:''}{fresh?(status?.state==='active'?'분석 응답 수신':'분석·구역 확인 필요'):message}</span><button type="button" onClick={disconnect}>젯슨 연결 종료</button></aside>)}</Context.Provider>;
 }

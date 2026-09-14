@@ -5,7 +5,7 @@ import {useJetsonSession} from './JetsonSession';
 // Video is decoded by the browser; no JPEG fetch loop or queued image URLs.
 export default function JetsonLiveVideo({visible,captureId,onReady}:{visible:boolean;captureId:string;onReady:(ready:boolean)=>void}){
   const session=useJetsonSession(),video=useRef<HTMLVideoElement>(null);
-  const request=useRef(session.request);request.current=session.request;
+  const request=useRef(session.request);useEffect(()=>{request.current=session.request;},[session.request]);
   const [message,setMessage]=useState('실시간 영상 연결 중…'),[fps,setFps]=useState(0);
   useEffect(()=>{
     if(!visible||!session.connection||!captureId){onReady(false);return;}
