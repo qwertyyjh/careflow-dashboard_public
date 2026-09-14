@@ -3,7 +3,7 @@ export const SAMPLE_HOSPITAL = 'sample-careflow-20260914';
 const id = (kind, n) => `cf091400-0000-4000-8000-${kind}${String(n).padStart(10, '0')}`;
 export const sampleStaff = Array.from({ length: 9 }, (_, i) => ({
   id: id('02', i + 1),
-  name: i < 6 ? `가상 간호사 ${String(i + 1).padStart(2, '0')}` : `가상 의사 ${String(i - 5).padStart(2, '0')}`,
+  name: ['김O서 간호사','이O진 간호사','박O은 간호사','최O아 간호사','정O연 간호사','한O정 간호사','김O훈 의사','이O준 의사','박O민 의사'][i],
   role: i < 6 ? '간호사' : '의사',
   active: true, data_origin: 'SAMPLE', display_order: 101 + i,
   hospital_name: '가상 CareFlow 병원', hospital_domain_id: SAMPLE_HOSPITAL,

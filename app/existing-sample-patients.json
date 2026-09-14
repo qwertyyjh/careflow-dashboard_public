@@ -2,7 +2,7 @@
   {
     "id": "ce9c4eec-0aa4-4f1e-a72d-b6c04291993c",
     "patient_code": "SAMPLE-CF-20260910-001",
-    "display_name": "SAMPLE 가상환자 01",
+    "display_name": "김O영 환자",
     "birth_date": "1937-02-02",
     "ward": "SAMPLE 1병동",
     "room": "101",
@@ -16,7 +16,7 @@
   {
     "id": "24818152-9640-4b9b-9444-3bb03707aae4",
     "patient_code": "SAMPLE-CF-20260910-002",
-    "display_name": "SAMPLE 가상환자 02",
+    "display_name": "이O수 환자",
     "birth_date": "1938-03-03",
     "ward": "SAMPLE 1병동",
     "room": "101",
@@ -30,7 +30,7 @@
   {
     "id": "292da362-7576-4488-bbf3-a30d98324018",
     "patient_code": "SAMPLE-CF-20260910-003",
-    "display_name": "SAMPLE 가상환자 03",
+    "display_name": "박O희 환자",
     "birth_date": "1939-04-04",
     "ward": "SAMPLE 1병동",
     "room": "101",
@@ -44,7 +44,7 @@
   {
     "id": "fb5fbcfb-ce90-4e1d-aaf5-517904ef7757",
     "patient_code": "SAMPLE-CF-20260910-004",
-    "display_name": "SAMPLE 가상환자 04",
+    "display_name": "최O자 환자",
     "birth_date": "1940-05-05",
     "ward": "SAMPLE 1병동",
     "room": "102",
@@ -58,7 +58,7 @@
   {
     "id": "6f061359-3d05-424b-b8e3-5793f21db546",
     "patient_code": "SAMPLE-CF-20260910-005",
-    "display_name": "SAMPLE 가상환자 05",
+    "display_name": "정O호 환자",
     "birth_date": "1941-06-06",
     "ward": "SAMPLE 1병동",
     "room": "102",
@@ -72,7 +72,7 @@
   {
     "id": "4d166ac4-98bd-4214-9dcc-af6d1d885a69",
     "patient_code": "SAMPLE-CF-20260910-006",
-    "display_name": "SAMPLE 가상환자 06",
+    "display_name": "강O숙 환자",
     "birth_date": "1942-07-07",
     "ward": "SAMPLE 1병동",
     "room": "102",
@@ -86,7 +86,7 @@
   {
     "id": "b061597a-7a56-413b-952a-889d2e0cfaf5",
     "patient_code": "SAMPLE-CF-20260910-007",
-    "display_name": "SAMPLE 가상환자 07",
+    "display_name": "조O식 환자",
     "birth_date": "1943-08-08",
     "ward": "SAMPLE 1병동",
     "room": "103",
@@ -100,7 +100,7 @@
   {
     "id": "2f1252d3-781f-4779-846c-8c61919bb0a2",
     "patient_code": "SAMPLE-CF-20260910-008",
-    "display_name": "SAMPLE 가상환자 08",
+    "display_name": "윤O순 환자",
     "birth_date": "1944-09-09",
     "ward": "SAMPLE 1병동",
     "room": "103",
@@ -114,7 +114,7 @@
   {
     "id": "974afcd4-6a52-446b-be25-2491efcaf673",
     "patient_code": "SAMPLE-CF-20260910-009",
-    "display_name": "SAMPLE 가상환자 09",
+    "display_name": "장O철 환자",
     "birth_date": "1945-10-10",
     "ward": "SAMPLE 1병동",
     "room": "103",
@@ -128,7 +128,7 @@
   {
     "id": "0eeb52c9-bb7f-4a71-bdc1-857d4e8ce8f3",
     "patient_code": "SAMPLE-CF-20260910-010",
-    "display_name": "SAMPLE 가상환자 10",
+    "display_name": "임O경 환자",
     "birth_date": "1946-11-11",
     "ward": "SAMPLE 1병동",
     "room": "104",
@@ -142,7 +142,7 @@
   {
     "id": "2207b04d-588f-4c7c-b2e8-949c327a1b6e",
     "patient_code": "SAMPLE-CF-20260910-011",
-    "display_name": "SAMPLE 가상환자 11",
+    "display_name": "한O남 환자",
     "birth_date": "1947-12-12",
     "ward": "SAMPLE 1병동",
     "room": "104",
@@ -156,7 +156,7 @@
   {
     "id": "32f575c1-97dc-47b6-8f08-63de882e2ae4",
     "patient_code": "SAMPLE-CF-20260910-012",
-    "display_name": "SAMPLE 가상환자 12",
+    "display_name": "오O옥 환자",
     "birth_date": "1948-01-13",
     "ward": "SAMPLE 1병동",
     "room": "104",
@@ -170,7 +170,7 @@
   {
     "id": "5fc0f7b4-61a6-4d33-bc70-173bc9f3ffae",
     "patient_code": "SAMPLE-CF-20260910-013",
-    "display_name": "SAMPLE 가상환자 13",
+    "display_name": "서O진 환자",
     "birth_date": "1949-02-14",
     "ward": "SAMPLE 1병동",
     "room": "105",
@@ -184,7 +184,7 @@
   {
     "id": "d9257fba-7d77-41c7-a881-06f1b9cdb244",
     "patient_code": "SAMPLE-CF-20260910-014",
-    "display_name": "SAMPLE 가상환자 14",
+    "display_name": "신O길 환자",
     "birth_date": "1950-03-15",
     "ward": "SAMPLE 1병동",
     "room": "105",
@@ -198,7 +198,7 @@
   {
     "id": "a198773c-0725-448d-bfe1-7d2d0c1d7df3",
     "patient_code": "SAMPLE-CF-20260910-015",
-    "display_name": "SAMPLE 가상환자 15",
+    "display_name": "권O미 환자",
     "birth_date": "1951-04-16",
     "ward": "SAMPLE 1병동",
     "room": "105",
@@ -212,7 +212,7 @@
   {
     "id": "6e6e7e94-212d-49c6-97c0-23c6dbdbdedf",
     "patient_code": "SAMPLE-CF-20260910-016",
-    "display_name": "SAMPLE 가상환자 16",
+    "display_name": "황O성 환자",
     "birth_date": "1952-05-17",
     "ward": "SAMPLE 1병동",
     "room": "106",
@@ -226,7 +226,7 @@
   {
     "id": "98035830-b5c8-403b-a267-3a8e6fd578d8",
     "patient_code": "SAMPLE-CF-20260910-017",
-    "display_name": "SAMPLE 가상환자 17",
+    "display_name": "안O례 환자",
     "birth_date": "1953-06-18",
     "ward": "SAMPLE 1병동",
     "room": "106",
@@ -240,7 +240,7 @@
   {
     "id": "b51b975b-eaca-4d52-94cd-5cce8a506794",
     "patient_code": "SAMPLE-CF-20260910-018",
-    "display_name": "SAMPLE 가상환자 18",
+    "display_name": "송O환 환자",
     "birth_date": "1954-07-19",
     "ward": "SAMPLE 1병동",
     "room": "106",
@@ -254,7 +254,7 @@
   {
     "id": "7c0e7f73-4f92-40d0-b4c0-02e22625f5e2",
     "patient_code": "SAMPLE-CF-20260910-019",
-    "display_name": "SAMPLE 가상환자 19",
+    "display_name": "전O선 환자",
     "birth_date": "1955-08-20",
     "ward": "SAMPLE 1병동",
     "room": "107",
@@ -268,7 +268,7 @@
   {
     "id": "e1a887f9-84c6-405b-a991-eff336e1bb52",
     "patient_code": "SAMPLE-CF-20260910-020",
-    "display_name": "SAMPLE 가상환자 20",
+    "display_name": "홍O재 환자",
     "birth_date": "1956-09-21",
     "ward": "SAMPLE 1병동",
     "room": "107",
@@ -282,7 +282,7 @@
   {
     "id": "4f710851-a26f-4f08-a7fa-859d2403e1f8",
     "patient_code": "SAMPLE-CF-20260910-021",
-    "display_name": "SAMPLE 가상환자 21",
+    "display_name": "유O애 환자",
     "birth_date": "1957-10-22",
     "ward": "SAMPLE 1병동",
     "room": "107",
@@ -296,7 +296,7 @@
   {
     "id": "94eebae6-8e59-4d8c-aeb7-3c80bd3ae0d2",
     "patient_code": "SAMPLE-CF-20260910-022",
-    "display_name": "SAMPLE 가상환자 22",
+    "display_name": "고O석 환자",
     "birth_date": "1958-11-23",
     "ward": "SAMPLE 1병동",
     "room": "108",
@@ -310,7 +310,7 @@
   {
     "id": "2fdff7ea-0099-450c-be4c-fb456420d649",
     "patient_code": "SAMPLE-CF-20260910-023",
-    "display_name": "SAMPLE 가상환자 23",
+    "display_name": "문O정 환자",
     "birth_date": "1959-12-24",
     "ward": "SAMPLE 1병동",
     "room": "108",
@@ -324,7 +324,7 @@
   {
     "id": "87bc1e43-85d0-4fad-b9af-856aff793c4c",
     "patient_code": "SAMPLE-CF-20260910-024",
-    "display_name": "SAMPLE 가상환자 24",
+    "display_name": "양O섭 환자",
     "birth_date": "1960-01-25",
     "ward": "SAMPLE 1병동",
     "room": "108",
@@ -338,7 +338,7 @@
   {
     "id": "c72e800b-91c2-4a0a-9d8d-a5bb33234c1b",
     "patient_code": "SAMPLE-CF-20260910-025",
-    "display_name": "SAMPLE 가상환자 25",
+    "display_name": "손O임 환자",
     "birth_date": "1936-02-26",
     "ward": "SAMPLE 1병동",
     "room": "109",
@@ -352,7 +352,7 @@
   {
     "id": "703a09c6-0bad-432d-8914-c1dd8f31d206",
     "patient_code": "SAMPLE-CF-20260910-026",
-    "display_name": "SAMPLE 가상환자 26",
+    "display_name": "배O현 환자",
     "birth_date": "1937-03-27",
     "ward": "SAMPLE 1병동",
     "room": "109",
@@ -366,7 +366,7 @@
   {
     "id": "8ae51acd-0c32-43ef-bf80-a1ba21e0ef7f",
     "patient_code": "SAMPLE-CF-20260910-027",
-    "display_name": "SAMPLE 가상환자 27",
+    "display_name": "백O분 환자",
     "birth_date": "1938-04-01",
     "ward": "SAMPLE 1병동",
     "room": "109",
@@ -380,7 +380,7 @@
   {
     "id": "6a9b1188-37cd-421b-b1e8-3922a9d16de9",
     "patient_code": "SAMPLE-CF-20260910-028",
-    "display_name": "SAMPLE 가상환자 28",
+    "display_name": "허O만 환자",
     "birth_date": "1939-05-02",
     "ward": "SAMPLE 1병동",
     "room": "110",
@@ -394,7 +394,7 @@
   {
     "id": "3c13c95a-da4b-4a34-9f1e-115e9216b84c",
     "patient_code": "SAMPLE-CF-20260910-029",
-    "display_name": "SAMPLE 가상환자 29",
+    "display_name": "남O실 환자",
     "birth_date": "1940-06-03",
     "ward": "SAMPLE 1병동",
     "room": "110",
@@ -408,7 +408,7 @@
   {
     "id": "593ca9c1-02bb-483d-ab4d-6689641cc2a7",
     "patient_code": "SAMPLE-CF-20260910-030",
-    "display_name": "SAMPLE 가상환자 30",
+    "display_name": "심O태 환자",
     "birth_date": "1941-07-04",
     "ward": "SAMPLE 1병동",
     "room": "110",
