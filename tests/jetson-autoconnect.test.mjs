@@ -6,7 +6,8 @@ test('restore saved Jetson address and support direct Jetson Chromium launch',()
  assert.equal(automaticJetsonAddress('https://another.example.ts.net','Mac',''),'https://another.example.ts.net');
  assert.equal(automaticJetsonAddress('','Mozilla/5.0 (X11; Linux aarch64) Chrome/120',''),defaultJetsonOrigin);
  assert.equal(automaticJetsonAddress('','Mac','?edge=capture'),defaultJetsonOrigin);
- assert.equal(automaticJetsonAddress('','Mac',''),'');
+ for(const platform of ['Mac','Windows','Linux aarch64','Android','iPhone'])
+   assert.equal(automaticJetsonAddress('',platform,''),defaultJetsonOrigin);
  assert.equal(edgeConnection(defaultJetsonOrigin,'').key,'');
  assert.throws(()=>edgeConnection('https://evil.test',''));
 });

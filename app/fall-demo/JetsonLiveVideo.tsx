@@ -6,12 +6,16 @@ import {useJetsonSession} from './JetsonSession';
 export default function JetsonLiveVideo({visible,captureId,onReady}:{visible:boolean;captureId:string;onReady:(ready:boolean)=>void}){
   const session=useJetsonSession(),video=useRef<HTMLVideoElement>(null);
   const request=useRef(session.request);useEffect(()=>{request.current=session.request;},[session.request]);
-  const [message,setMessage]=useState('실시간 영상 연결 중…'),[fps,setFps]=useState(0);
+  const [message,setMessage]=useState('실시간 영상 연결 중…'),[fps,setFps]=useState(0),[bufferMs,setBufferMs]=useState<number|null>(null);
+  const restart=useRef<()=>void>(()=>{});
   useEffect(()=>{
     if(!visible||!session.connection||!captureId){onReady(false);return;}
     let disposed=false,peer:RTCPeerConnection|null=null,retry:ReturnType<typeof setTimeout>|undefined;
     let remoteId='',lastFrame=0,presented=0,lastCount=0,lastTime=performance.now(),frameCallback=0,lastVideoTime=-1,connectAt=performance.now();
     const el=video.current!;
+    let onscreen=false,checking=false,previousDelay=0,previousEmitted=0,slowSamples=0;
+    const observer=new IntersectionObserver(entries=>{onscreen=entries[0]?.isIntersecting??false;if(onscreen){lastFrame=0;connectAt=performance.now();}});
+    observer.observe(el);
     const markFrame=()=>{lastFrame=performance.now();presented++;if(!disposed&&el.requestVideoFrameCallback)frameCallback=el.requestVideoFrameCallback(markFrame);};
     if(el.requestVideoFrameCallback)frameCallback=el.requestVideoFrameCallback(markFrame);
     const monitor=setInterval(()=>{
@@ -21,19 +25,41 @@ export default function JetsonLiveVideo({visible,captureId,onReady}:{visible:boo
       onReady(live);setFps(live?rate:0);
       if(live)setMessage('실시간 영상 수신 중');
       else if(peer?.connectionState==='connected')setMessage('영상 갱신 대기 · 멈춤이 계속되면 자동으로 다시 연결합니다.');
-      if(peer?.connectionState==='connected'&&now-(lastFrame||connectAt)>8000)reconnect();
+      // Browsers may suspend off-screen/background video presentation. That is
+      // not a broken network connection and must not cause a reconnect loop.
+      if(onscreen&&!document.hidden&&peer?.connectionState==='connected'&&now-(lastFrame||connectAt)>8000)reconnect();
+      if(peer?.connectionState==='connected'&&!checking&&!document.hidden){
+        const pc=peer;checking=true;
+        void pc.getStats().then(stats=>{
+          if(disposed||peer!==pc)return;
+          stats.forEach(report=>{
+            if(report.type!=='inbound-rtp'||report.kind!=='video')return;
+            const emitted=report.jitterBufferEmittedCount,delay=report.jitterBufferDelay;
+            if(typeof emitted==='number'&&typeof delay==='number'&&emitted>previousEmitted){
+              const ms=Math.max(0,1000*(delay-previousDelay)/(emitted-previousEmitted));setBufferMs(Math.round(ms));
+              slowSamples=ms>2000?slowSamples+1:0;
+              if(onscreen&&slowSamples>=3&&performance.now()-connectAt>20000)reconnect();
+            }
+            previousDelay=delay||0;previousEmitted=emitted||0;
+          });
+        }).catch(()=>{}).finally(()=>{checking=false;});
+      }
     },1000);
     function close(){
       const id=remoteId;remoteId='';if(id)void request.current('/rtc/close',{id}).catch(()=>{});
       if(peer){peer.onconnectionstatechange=null;peer.ontrack=null;peer.close();peer=null;}
-      el.srcObject=null;lastFrame=0;onReady(false);
+      el.srcObject=null;lastFrame=0;previousDelay=0;previousEmitted=0;slowSamples=0;setBufferMs(null);onReady(false);
     }
     function reconnect(){if(disposed||retry)return;close();setMessage('실시간 영상 재연결 중…');retry=setTimeout(()=>{retry=undefined;void start();},2500);}
+    restart.current=reconnect;
     async function start(){
       if(disposed)return;
       try{
         const pc=new RTCPeerConnection({iceServers:[]});peer=pc;connectAt=performance.now();
-        pc.addTransceiver('video',{direction:'recvonly'});
+        const tr=pc.addTransceiver('video',{direction:'recvonly'});
+        // Feature detection keeps older Chromium/Safari working. This is a
+        // preferred buffer duration, not a promise of zero network latency.
+        if('jitterBufferTarget' in tr.receiver){try{(tr.receiver as RTCRtpReceiver&{jitterBufferTarget:number}).jitterBufferTarget=0;}catch{/* Browser chooses its supported minimum. */}}
         pc.ontrack=e=>{if(disposed||peer!==pc)return;el.srcObject=new MediaStream([e.track]);void el.play().catch(()=>setMessage('영상 재생 버튼을 눌러 주세요.'));};
         pc.onconnectionstatechange=()=>{if(!disposed&&peer===pc&&['failed','disconnected','closed'].includes(pc.connectionState))reconnect();};
         await pc.setLocalDescription(await pc.createOffer());
@@ -47,14 +73,15 @@ export default function JetsonLiveVideo({visible,captureId,onReady}:{visible:boo
         await pc.setRemoteDescription({type:'answer',sdp:answer.sdp});
         setMessage('젯슨과 실시간 영상 통로를 연결하는 중…');
         setTimeout(()=>{if(!disposed&&peer===pc&&pc.connectionState!=='connected')reconnect();},20000);
-      }catch(e){if(!disposed){setMessage(e instanceof Error?e.message:'실시간 영상 연결 실패');if(!retry){close();retry=setTimeout(()=>{retry=undefined;void start();},5000);}}}
+      }catch(e){if(!disposed){setMessage(e instanceof Error&&/[가-힣]/.test(e.message)?e.message:'젯슨 영상 응답 대기 · 자동으로 다시 연결합니다.');if(!retry){close();retry=setTimeout(()=>{retry=undefined;void start();},5000);}}}
     }
     void start();
-    return()=>{disposed=true;clearInterval(monitor);clearTimeout(retry);if(frameCallback)el.cancelVideoFrameCallback?.(frameCallback);close();};
+    return()=>{disposed=true;observer.disconnect();restart.current=()=>{};clearInterval(monitor);clearTimeout(retry);if(frameCallback)el.cancelVideoFrameCallback?.(frameCallback);close();};
   },[session.connection,visible,captureId,onReady]);
   return <>
     <video ref={video} autoPlay muted playsInline aria-label="젯슨 실시간 웹캠 영상" style={{display:visible?'block':'none',width:'100%',height:'100%',objectFit:'fill',background:'#111'}}/>
-    <span role="status" style={{position:'absolute',left:8,bottom:8,padding:'4px 8px',borderRadius:5,background:'rgba(0,0,0,.75)',color:'#fff',fontSize:12,pointerEvents:'none'}}>{message}{fps>0?` · ${fps} fps`:''}</span>
+    <span role="status" style={{position:'absolute',left:8,bottom:8,maxWidth:'calc(100% - 16px)',padding:'4px 8px',borderRadius:5,background:'rgba(0,0,0,.75)',color:'#fff',fontSize:12,pointerEvents:'none'}}>{message}{fps>0?` · ${fps} fps`:''}{bufferMs!==null?` · 재생 대기 ${(bufferMs/1000).toFixed(1)}초`:''}</span>
+    <button type="button" style={{position:'absolute',top:8,right:8,fontSize:12,padding:'5px 8px'}} onClick={()=>restart.current()}>최신 영상 다시 받기</button>
     {message==='영상 재생 버튼을 눌러 주세요.'&&<button style={{position:'absolute',top:8,left:8}} onClick={()=>void video.current?.play()}>영상 재생</button>}
   </>;
 }

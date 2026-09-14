@@ -78,8 +78,8 @@ export default function JetsonEdge({roomId,count,visible,onAlert,connectionContr
     <details className="phone-connection-details">
       <summary>처음 연결하는 방법</summary>
       <ol style={{paddingLeft:20,fontSize:'.85rem',lineHeight:1.7,overflowWrap:'anywhere'}}>
-        <li>젯슨과 맥에서 Tailscale을 켜세요. 젯슨의 영상·분석 프로그램은 부팅 후 자동으로 시작합니다.</li>
-        <li>처음 한 번 젯슨 주소를 입력하고 <strong>젯슨 연결</strong>을 누르세요. 등록된 Tailscale 계정은 연결 키 없이 연결됩니다.</li>
+        <li>젯슨과 영상을 볼 기기(윈도우·맥 등)에서 Tailscale을 켜세요. 젯슨의 영상·분석 프로그램은 부팅 후 자동으로 시작합니다.</li>
+        <li>등록된 두 Tailscale 계정 중 하나로 연결한 뒤 이 웹사이트에 로그인하세요. 기본 젯슨 주소로 자동 연결되며, 8자리 코드는 필요 없습니다.</li>
         <li>이 브라우저는 주소만 기억합니다. 다음 로그인 때 자동으로 다시 연결하며, 젯슨이 켜질 때까지 기다립니다.</li>
       </ol>
       <p>주소는 젯슨 터미널의 <code>tailscale serve status</code>에서 확인합니다. 계정 연결이 안 되면 ‘연결 키로 연결하기’를 펼쳐 <code>cat ~/careflow-edge-20260914/device.key</code>로 확인한 키를 넣으세요. 키는 채팅으로 보내지 마세요.</p>
@@ -88,7 +88,7 @@ export default function JetsonEdge({roomId,count,visible,onAlert,connectionContr
           <button type="button" onClick={connect}>젯슨 연결</button>
           <button type="button" onClick={()=>{session.disconnect();setKey('');setSaving(false);}}>연결 종료</button>
           <button type="button" onClick={()=>{try{localStorage.removeItem('careflow.jetson.address');}catch{/* Storage unavailable. */}session.disconnect();setAddress('');setKey('');}}>저장 주소 지우기</button>
-          <p>주소만 기억하고 다음 로그인 때 다시 연결합니다. 연결 키는 저장하지 않습니다.</p>
+          <p>로그인하면 기본 젯슨에 자동 연결합니다. 다른 주소를 입력하면 그 주소만 기억하며, 연결 키는 저장하지 않습니다.</p>
         </div>
         <div role="tabpanel" id={`${tabId}-beds-panel`} aria-labelledby={`${tabId}-beds`} hidden={tab!=='beds'}>
           <h3>침대 영역 설정</h3><p>젯슨에서 설정한 구역을 불러옵니다. 위치가 틀어졌을 때 네 모서리를 보정하세요.</p>

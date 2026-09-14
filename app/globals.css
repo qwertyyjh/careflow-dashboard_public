@@ -1207,11 +1207,11 @@ button, input { font:inherit; } button { cursor:pointer; }
 .sample-mode { color:rgba(255,255,255,.82); font-size:12px; font-weight:600; }
 .sample-mode span { display:inline-block; width:7px; height:7px; margin-right:6px; border-radius:50%; background:#f0c85e; vertical-align:1px; }
 .sidebar-footer p { margin:10px 0 0; color:rgba(255,255,255,.55); font-size:12px; line-height:1.6; }
-.page-context { padding:42px 6vw 28px; background:var(--page); }
+.page-context { padding:30px clamp(14px,1.5vw,24px) 24px; background:var(--page); }
 .page-context h1 { font-size:clamp(20px,2.6vw,28px); font-weight:500; }
 .page-context span { display:block; margin-top:8px; font-size:14px; }
 .page-context .page-privacy-note { margin-top:5px; }
-.dashboard { max-width:none; padding:0 6vw 60px; }
+.dashboard { max-width:none; padding:0 clamp(14px,1.5vw,24px) 60px; }
 .kpi-grid { grid-template-columns:repeat(4,minmax(0,1fr)); gap:var(--careflow-shape-gap); }
 .kpi-grid .metric {
   min-height:140px;
