@@ -45,3 +45,9 @@ yarn-error.log*
 /camera-relay/.local-sessions/
 /camera-relay/.local-config/
 /.release-state/
+
+# Jetson runtime secrets and device-specific state
+/jetson-edge/device.key
+/jetson-edge/vendor/
+/jetson-edge/settings/
+/jetson-edge/__pycache__/

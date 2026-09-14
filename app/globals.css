@@ -4901,3 +4901,6 @@ body .app.app.menu-open .html-sidebar.mobile-open .sidebar-control-actions .auth
 .camera-tab-body .camera-view-select { display:grid; gap:6px; margin-top:12px; }
 .camera-tab-body .camera-view-select select { width:100%; padding:8px; border:1px solid var(--line); border-radius:8px; background:var(--panel); color:var(--ink); }
 .camera-tab-body .camera-view-select small { font-size:11px; line-height:1.5; color:var(--muted); overflow-wrap:anywhere; }
+
+.jetson-session-status { position: fixed; bottom: 12px; right: 12px; z-index: 80; max-width: min(520px, calc(100vw - 24px)); padding: 10px 14px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; border: 1px solid #708f83; border-radius: 12px; background: #f1faf5; color: #183d30; box-shadow: 0 2px 12px #0002; font-size: 13px; }
+.jetson-session-status button { padding: 4px 8px; border: 1px solid currentColor; border-radius: 6px; }

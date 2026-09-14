@@ -1,0 +1,303 @@
+"""Private Tailscale Serve backend. Python 3.8+; never bind to a LAN/public address."""
+import argparse
+import copy
+import hmac
+import json
+import os
+# Dependencies must be installed deliberately; never auto-install at runtime.
+os.environ['YOLO_AUTOINSTALL'] = 'false'
+import re
+import secrets
+import threading
+import time
+import uuid
+from collections import deque
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import urlsplit
+from rules import Temporal, observe, valid_polygon, overlap
+
+
+class State:
+    def __init__(self):
+        self.lock = threading.RLock()
+        self.boot = str(uuid.uuid4())
+        self.config = None
+        self.version = 0
+        self.capture_id = str(uuid.uuid4())
+        self.frame = None
+        self.frame_at = 0
+        self.size = (0, 0)
+        self.jpeg = None
+        self.jpeg_at = 0
+        self.analysis_at = 0
+        self.applied = 0
+        self.results = {}
+        self.events = deque(maxlen=200)
+        self.seq = 0
+        self.error = '카메라·모델 준비 중'
+        self.rules = {}
+
+    def snapshot(self):
+        with self.lock:
+            now = time.monotonic()
+            fresh = now-self.frame_at < 2 and now-self.analysis_at < 2
+            return dict(bootId=self.boot, config=copy.deepcopy(self.config), configVersion=self.version,
+                        appliedVersion=self.applied, captureId=self.capture_id, width=self.size[0], height=self.size[1],
+                        state='active' if fresh and self.config and self.applied == self.version else 'unknown',
+                        detail=self.error, frameAgeMs=round((now-self.jpeg_at)*1000) if self.jpeg_at else None,
+                        results=copy.deepcopy(self.results) if fresh else {}, events=list(self.events), sequence=self.seq,
+                        storage='memory-only', model='YOLOv8-Pose')
+
+    def configure(self, body):
+        with self.lock:
+            if type(body.get('configVersion')) is not int or body['configVersion'] != self.version:
+                return 409, {'error': '다른 화면에서 설정이 바뀌었습니다. 다시 연결하세요.'}
+            if body.get('bootId') != self.boot or body.get('captureId') != self.capture_id or time.monotonic()-self.frame_at > 2:
+                return 409, {'error': '현재 영상에서 구역을 다시 지정하세요.'}
+            beds = body.get('beds')
+            if (not re.fullmatch(r'[0-9]{1,4}', str(body.get('roomId', ''))) or
+                (body.get('width'), body.get('height')) != self.size or
+                not isinstance(beds, list) or len(beds) not in (1, 2, 4, 6) or
+                any(not isinstance(b, dict) or not re.fullmatch('[1-6]', str(b.get('id', ''))) or not valid_polygon(b.get('points')) for b in beds) or
+                len({b['id'] for b in beds}) != len(beds) or not valid_polygon(body.get('floor'))):
+                return 400, {'error': '침대·바닥 네 모서리와 영상 크기를 확인하세요.'}
+            # Duplicate/overlapping beds make attribution ambiguous: reject them.
+            for i, a in enumerate(beds):
+                for b in beds[i+1:]:
+                    if overlap(a['points'], b['points']):
+                        return 400, {'error': '침대 구역은 서로 겹치지 않게 지정하세요.'}
+            self.version += 1
+            self.config = dict(roomId=str(body['roomId']), beds=copy.deepcopy(beds), floor=copy.deepcopy(body['floor']),
+                               width=self.size[0], height=self.size[1], configVersion=self.version, captureId=self.capture_id)
+            self.rules = {b['id']: Temporal() for b in beds}
+            self.applied, self.analysis_at, self.results = 0, 0, {}
+            self.error = '젯슨의 새 구역 적용 대기'
+            return 200, self.snapshot()
+
+    def analyze(self, people, config, captured_at, now=None):
+        now = time.monotonic() if now is None else now
+        with self.lock:
+            if not self.config or self.config != config:
+                return
+            result = observe(people, config) if now-captured_at <= .75 else {b['id']: ('unknown', None) for b in config['beds']}
+            self.applied = self.version
+            self.analysis_at = now
+            self.error = '측면 영상 분석 중 · 판단 불가는 정상 판정이 아닙니다'
+            self.results = {key: value[0] for key, value in result.items()}
+            for region, (observation, track) in result.items():
+                if self.rules[region].update(observation, track, captured_at):
+                    self.seq += 1
+                    self.events.append(dict(id=str(uuid.uuid4()), sequence=self.seq, roomId=config['roomId'], regionId=region,
+                                            configVersion=self.version, at=time.time()*1000, acknowledged=False, kind='fall_suspected'))
+
+
+def make_server(state, token, origins, port=8765):
+    class Handler(BaseHTTPRequestHandler):
+        def log_message(self, *_args): pass  # Never log tokens, query strings, or image data.
+
+        def setup(self):
+            super().setup()
+            self.connection.settimeout(5)
+
+        def handle(self):
+            # Bound total connection lifetime, including slow header/body trickles.
+            def expire():
+                try: self.connection.shutdown(2)
+                except OSError: pass
+            deadline = threading.Timer(5, expire)
+            deadline.daemon = True
+            deadline.start()
+            try: super().handle()
+            except (BrokenPipeError, ConnectionResetError): pass
+            finally: deadline.cancel()
+
+        def reply(self, status, body, mime='application/json'):
+            data = json.dumps(body, ensure_ascii=False, allow_nan=False).encode() if mime == 'application/json' else body
+            self.send_response(status)
+            origin = self.headers.get('Origin')
+            if origin in origins:
+                self.send_header('Access-Control-Allow-Origin', origin)
+                self.send_header('Vary', 'Origin')
+            self.send_header('Cache-Control', 'no-store')
+            self.send_header('X-Content-Type-Options', 'nosniff')
+            self.send_header('Content-Type', mime)
+            self.send_header('Content-Length', str(len(data)))
+            self.end_headers()
+            self.wfile.write(data)
+
+        def allowed(self):
+            if self.headers.get('Origin') not in origins:
+                self.reply(403, {'error': '허용된 웹사이트에서 연결하세요.'}); return False
+            supplied = self.headers.get('Authorization', '')
+            if not hmac.compare_digest(supplied.encode(), ('Bearer '+token).encode()):
+                self.reply(401, {'error': '장치 연결 키를 확인하세요.'}); return False
+            if '?' in self.path or '#' in self.path:
+                self.reply(400, {'error': '허용되지 않은 주소'}); return False
+            return True
+
+        def do_OPTIONS(self):
+            if self.headers.get('Origin') not in origins:
+                return self.reply(403, {'error': '허용되지 않은 웹사이트'})
+            self.send_response(204)
+            self.send_header('Access-Control-Allow-Origin', self.headers['Origin'])
+            self.send_header('Vary', 'Origin')
+            self.send_header('Access-Control-Allow-Methods', 'GET, PUT, POST, OPTIONS')
+            self.send_header('Access-Control-Allow-Headers', 'Authorization, Content-Type')
+            self.send_header('Access-Control-Allow-Private-Network', 'true')
+            self.send_header('Access-Control-Max-Age', '300')
+            self.end_headers()
+
+        def do_GET(self):
+            if not self.allowed(): return
+            if self.path == '/status': return self.reply(200, state.snapshot())
+            if self.path == '/frame':
+                with state.lock:
+                    jpeg, at = state.jpeg, state.jpeg_at
+                if not jpeg or time.monotonic()-at > 2:
+                    return self.reply(503, {'error': '새 영상이 없습니다'})
+                return self.reply(200, jpeg, 'image/jpeg')
+            self.reply(404, {'error': '경로 없음'})
+
+        def body(self):
+            if self.headers.get('Content-Type') != 'application/json' or self.headers.get('Transfer-Encoding'):
+                raise ValueError()
+            size = int(self.headers.get('Content-Length', '0'))
+            if not 0 < size <= 16384: raise ValueError()
+            data = json.loads(self.rfile.read(size), parse_constant=lambda _x: None)
+            if not isinstance(data, dict): raise ValueError()
+            return data
+
+        def do_PUT(self):
+            if not self.allowed(): return
+            try:
+                body = self.body()
+                if self.path != '/config': return self.reply(404, {'error': '경로 없음'})
+                code, response = state.configure(body)
+                self.reply(code, response)
+            except (ValueError, TypeError, KeyError): self.reply(400, {'error': '설정 형식 오류'})
+
+        def do_POST(self):
+            if not self.allowed(): return
+            try:
+                body = self.body()
+                if self.path != '/ack': return self.reply(404, {'error': '경로 없음'})
+                with state.lock:
+                    if body.get('bootId') != state.boot: return self.reply(409, {'error': '장치가 재시작되었습니다'})
+                    for event in state.events:
+                        if event['id'] == body.get('id'):
+                            event['acknowledged'] = True
+                            return self.reply(200, {'ok': True})
+                self.reply(404, {'error': '사건을 찾지 못했습니다'})
+            except (ValueError, TypeError): self.reply(400, {'error': '요청 형식 오류'})
+
+    class BoundedServer(ThreadingHTTPServer):
+        slots = threading.BoundedSemaphore(16)
+
+        def process_request(self, request, address):
+            if not self.slots.acquire(blocking=False):
+                self.shutdown_request(request)
+                return
+            try: super().process_request(request, address)
+            except Exception:
+                self.slots.release()
+                raise
+
+        def process_request_thread(self, request, address):
+            try: super().process_request_thread(request, address)
+            finally: self.slots.release()
+
+    server = BoundedServer(('127.0.0.1', port), Handler)
+    server.daemon_threads = True
+    return server
+
+
+def capture_loop(state, device, stop):
+    import cv2
+    while not stop.is_set():
+        cap = cv2.VideoCapture(device, cv2.CAP_V4L2)
+        cap.set(cv2.CAP_PROP_FRAME_WIDTH, 640)
+        cap.set(cv2.CAP_PROP_FRAME_HEIGHT, 360)
+        cap.set(cv2.CAP_PROP_BUFFERSIZE, 1)
+        with state.lock:
+            state.capture_id = str(uuid.uuid4())
+            state.config, state.rules, state.jpeg, state.frame = None, {}, None, None
+            state.analysis_at, state.frame_at = 0, 0
+        try:
+            while not stop.is_set():
+                ok, frame = cap.read()
+                if not ok: break
+                at = time.monotonic()
+                with state.lock:
+                    size = (frame.shape[1], frame.shape[0])
+                    if size != state.size:
+                        state.config, state.rules = None, {}
+                        state.capture_id = str(uuid.uuid4())
+                    state.frame, state.frame_at, state.size = frame, at, size
+                ok, jpg = cv2.imencode('.jpg', frame, [cv2.IMWRITE_JPEG_QUALITY, 65])
+                if ok:
+                    with state.lock: state.jpeg, state.jpeg_at = jpg.tobytes(), at
+        finally:
+            cap.release()
+            with state.lock: state.error = '웹캠 연결 끊김'
+        stop.wait(2)
+
+
+def inference_loop(state, weights, stop):
+    try:
+        from ultralytics import YOLO
+        model = YOLO(weights, task='pose')
+        last = 0
+        while not stop.wait(.02):
+            with state.lock:
+                frame, at, config = state.frame, state.frame_at, copy.deepcopy(state.config)
+            if frame is None or at == last or not config: continue
+            last = at
+            output = model.track(frame, persist=True, imgsz=320, conf=.35, verbose=False, device=0, tracker='bytetrack.yaml')[0]
+            people = []
+            if output.keypoints is not None and output.boxes.id is not None:
+                coords = output.keypoints.xyn.cpu().tolist()
+                confidence = output.keypoints.conf.cpu().tolist()
+                ids = output.boxes.id.cpu().tolist()
+                people = [dict(track=int(track), points=[[p[0], p[1], c] for p, c in zip(xy, scores)]) for track, xy, scores in zip(ids, coords, confidence)]
+            state.analyze(people, config, at)
+    except Exception:
+        with state.lock:
+            state.error = 'YOLO 실행 실패 · 젯슨의 모델·JetPack·추적기 설치를 확인하세요'
+            state.analysis_at = 0
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--origin', action='append', required=True)
+    parser.add_argument('--token-file', required=True)
+    parser.add_argument('--weights', required=True)
+    parser.add_argument('--device', default='/dev/video0')
+    parser.add_argument('--port', type=int, default=8765)
+    args = parser.parse_args()
+    for origin in args.origin:
+        url = urlsplit(origin)
+        if url.username or url.password or url.query or url.fragment or url.path or not url.hostname or not (url.scheme == 'https' or url.scheme == 'http' and url.hostname in ('localhost', '127.0.0.1')):
+            parser.error('--origin must be an exact HTTPS origin, or localhost for testing')
+    if not Path(args.weights).is_file(): parser.error('기존 YOLOv8-Pose 모델 파일이 필요합니다. 자동 다운로드하지 않습니다.')
+    if not re.fullmatch(r'/dev/video[0-9]+', args.device): parser.error('웹캠 장치 경로를 확인하세요')
+    keypath = Path(args.token_file)
+    if not keypath.exists():
+        with os.fdopen(os.open(str(keypath), os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600), 'w') as f:
+            f.write(secrets.token_urlsafe(32))
+    if keypath.stat().st_mode & 0o077: parser.error('연결 키 파일은 chmod 600 권한이 필요합니다')
+    token = keypath.read_text().strip()
+    if not re.fullmatch(r'[A-Za-z0-9_-]{43,128}', token): parser.error('유효한 장치 키가 필요합니다')
+    state, stop = State(), threading.Event()
+    server = make_server(state, token, set(args.origin), args.port)
+    for target, value in ((capture_loop, args.device), (inference_loop, args.weights)):
+        threading.Thread(target=target, args=(state, value, stop), daemon=True).start()
+    print('CareFlow Jetson: 127.0.0.1:%s · Tailscale Serve로 연결 · 새 구역 지정 필요' % args.port)
+    try: server.serve_forever()
+    except KeyboardInterrupt: pass
+    finally:
+        stop.set()
+        server.server_close()
+
+
+if __name__ == '__main__': main()

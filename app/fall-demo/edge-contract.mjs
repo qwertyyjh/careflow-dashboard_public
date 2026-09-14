@@ -1,0 +1,17 @@
+// Validate the untrusted device boundary before displaying events or sending a key.
+export function edgeConnection(address,key){
+  let url;try{url=new URL(address.trim());}catch{throw Error('Tailscale Serve HTTPS 주소를 입력하세요.');}
+  if(url.protocol!=='https:'||!url.hostname.endsWith('.ts.net')||url.username||url.password||url.search||url.hash||url.port||url.pathname!=='/')throw Error('Tailscale Serve의 https://장치이름.…ts.net 주소를 입력하세요.');
+  if(!/^[A-Za-z0-9_-]{43,128}$/.test(key))throw Error('젯슨의 장치 연결 키를 입력하세요.');
+  return {origin:url.origin,key};
+}
+export function validateEdgeStatus(s){
+  const int=n=>Number.isSafeInteger(n)&&n>=0;
+  const id=x=>typeof x==='string'&&x.length>0&&x.length<=128;
+  if(!s||!id(s.bootId)||!id(s.captureId)||!int(s.configVersion)||!int(s.appliedVersion)||!int(s.sequence)||!int(s.width)||!int(s.height)||s.width>8192||s.height>8192||!['active','unknown'].includes(s.state)||typeof s.detail!=='string'||s.detail.length>1000||!s.results||typeof s.results!=='object'||Array.isArray(s.results)||!Array.isArray(s.events)||s.events.length>200)throw Error('젯슨 응답 형식이 다릅니다.');
+  const polygon=p=>Array.isArray(p)&&p.length===4&&p.every(v=>v&&['x','y'].every(k=>Number.isFinite(v[k])&&v[k]>=0&&v[k]<=1));
+  if(Object.entries(s.results).some(([k,v])=>!(/^[1-6]$/.test(k))||!['normal','lying','unknown'].includes(v)))throw Error('젯슨 판정 형식이 다릅니다.');
+  if(s.config!==null&&(!s.config||!/^\d{1,4}$/.test(s.config.roomId)||!Array.isArray(s.config.beds)||![1,2,4,6].includes(s.config.beds.length)||s.config.beds.some(b=>!b||!(/^[1-6]$/.test(b.id))||!polygon(b.points))||!polygon(s.config.floor)))throw Error('젯슨 구역 형식이 다릅니다.');
+  for(const e of s.events)if(!e||!id(e.id)||!/^\d{1,4}$/.test(e.roomId)||!(/^[1-6]$/.test(e.regionId))||!Number.isFinite(e.at)||e.at<0||e.at>8640000000000000||typeof e.acknowledged!=='boolean'||!int(e.sequence)||!int(e.configVersion))throw Error('젯슨 사건 형식이 다릅니다.');
+  return s;
+}

@@ -1,0 +1,129 @@
+"""Side-view demonstration rules. No clinical accuracy claim. No model dependency."""
+import math
+
+
+def valid_polygon(poly):
+    if not isinstance(poly, list) or len(poly) != 4:
+        return False
+    if any(not isinstance(p, dict) or any(type(p.get(k)) not in (int, float) or
+           not math.isfinite(p[k]) or not 0 <= p[k] <= 1 for k in ('x', 'y')) for p in poly):
+        return False
+    cross = []
+    area = 0
+    for i, a in enumerate(poly):
+        b, c = poly[(i + 1) % 4], poly[(i + 2) % 4]
+        cross.append((b['x']-a['x'])*(c['y']-b['y'])-(b['y']-a['y'])*(c['x']-b['x']))
+        area += a['x']*b['y']-b['x']*a['y']
+    return abs(area)/2 >= .01 and (all(c > .0001 for c in cross) or all(c < -.0001 for c in cross))
+
+
+def distance(p, poly):
+    result = 2
+    for i, a in enumerate(poly):
+        b = poly[(i+1) % len(poly)]
+        dx, dy = b['x']-a['x'], b['y']-a['y']
+        t = max(0, min(1, ((p['x']-a['x'])*dx+(p['y']-a['y'])*dy)/(dx*dx+dy*dy)))
+        result = min(result, math.hypot(p['x']-a['x']-t*dx, p['y']-a['y']-t*dy))
+    return result
+
+
+def inside(p, poly):
+    if distance(p, poly) < 1e-8:
+        return True
+    yes = False
+    for i, a in enumerate(poly):
+        b = poly[(i+1) % len(poly)]
+        if (a['y'] > p['y']) != (b['y'] > p['y']) and p['x'] < (b['x']-a['x'])*(p['y']-a['y'])/(b['y']-a['y'])+a['x']:
+            yes = not yes
+    return yes
+
+
+def overlap(a, b):
+    """Separating-axis test for validated convex polygons, including touching edges."""
+    for poly in (a, b):
+        for i, p in enumerate(poly):
+            q = poly[(i+1) % len(poly)]
+            nx, ny = -(q['y']-p['y']), q['x']-p['x']
+            left = [v['x']*nx+v['y']*ny for v in a]
+            right = [v['x']*nx+v['y']*ny for v in b]
+            if max(left) < min(right) or max(right) < min(left): return False
+    return True
+
+
+def classify(points, beds, floor, width, height):
+    """COCO 17 normalized keypoints [x,y,confidence]; ambiguous/occluded => unknown."""
+    if len(points) != 17:
+        return 'unknown'
+    results = []
+    for ids in ((5, 11, 13, 15), (6, 12, 14, 16)):
+        values = [points[i] for i in ids]
+        if any(len(p) < 3 or not all(math.isfinite(float(v)) for v in p[:3]) or p[2] < .35 or not (0 <= p[0] <= 1 and 0 <= p[1] <= 1) for p in values):
+            continue
+        norm = [dict(x=p[0], y=p[1]) for p in values]
+        s, h, k, a = [(p[0]*width, p[1]*height) for p in values]
+        d = lambda p, q: math.hypot(p[0]-q[0], p[1]-q[1])
+        if d(s, h) < height*.05 or d(h, a) < height*.08:
+            results.append('unknown'); continue
+        straight = d(h, a)/max(.0001, d(h, k)+d(k, a)) > .8
+        upright = h[1] > s[1] and abs(s[1]-h[1]) > 1.5*abs(s[0]-h[0])
+        if upright and a[1] > h[1] and abs(h[1]-a[1]) > 1.5*abs(h[0]-a[0]) and straight:
+            results.append('normal'); continue
+        if any(all(inside(p, bed) for p in norm) for bed in beds):
+            results.append('normal'); continue
+        # Never infer floor support when any visible body part overlaps a bed.
+        if any(inside(p, bed) or distance(p, bed) < .025 for bed in beds for p in norm):
+            results.append('unknown'); continue
+        horizontal = abs(s[0]-h[0]) > 1.5*abs(s[1]-h[1]) and abs(h[0]-a[0]) > 1.5*abs(h[1]-a[1])
+        results.append('lying' if horizontal and straight and all(inside(p, floor) for p in norm) else 'unknown')
+    return results[0] if results and all(r == results[0] for r in results) else 'unknown'
+
+
+class Temporal:
+    def __init__(self):
+        self.last = self.since = self.recovery = self.track = None
+        self.latched = False
+
+    def update(self, observation, track, now):
+        if self.last is not None and (now <= self.last or now-self.last > .75) or track != self.track:
+            self.since = self.recovery = None
+        self.last, self.track = now, track
+        if observation == 'unknown':
+            self.since = self.recovery = None
+        elif observation == 'normal':
+            self.since = None
+            if self.recovery is None: self.recovery = now
+            if now-self.recovery >= 3: self.latched = False
+        elif observation == 'lying':
+            self.recovery = None
+            if not self.latched:
+                if self.since is None: self.since = now
+                if now-self.since >= 3:
+                    self.latched = True
+                    return True
+        return False
+
+
+def observe(people, config):
+    beds = [r['points'] for r in config['beds']]
+    owners = {r['id']: [] for r in config['beds']}
+    ambiguous = False
+    for person in people:
+        pts = person['points']
+        hips = [pts[i] for i in (11, 12) if len(pts) == 17 and len(pts[i]) >= 3 and pts[i][2] >= .35]
+        if not hips or person.get('track') is None:
+            ambiguous = True; continue
+        center = dict(x=sum(p[0] for p in hips)/len(hips), y=sum(p[1] for p in hips)/len(hips))
+        if not all(math.isfinite(v) and 0 <= v <= 1 for v in center.values()):
+            ambiguous = True; continue
+        distances = sorted((0 if inside(center, r['points']) else distance(center, r['points']), r['id']) for r in config['beds'])
+        if len(distances) > 1 and distances[1][0]-distances[0][0] <= .025:
+            ambiguous = True; continue
+        owners[distances[0][1]].append(person)
+    result = {}
+    for region, occupants in owners.items():
+        if ambiguous or len(occupants) != 1:
+            result[region] = ('unknown', None)
+        else:
+            p = occupants[0]
+            result[region] = (classify(p['points'], beds, config['floor'], config['width'], config['height']), p['track'])
+    return result

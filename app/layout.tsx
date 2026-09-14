@@ -3,6 +3,7 @@ import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
 import "./menu-layout.css";
 import FallWarning from './fall-demo/FallWarning';
+import JetsonSessionProvider from './fall-demo/JetsonSession';
 
 export const viewport = {
   width: "device-width",
@@ -40,8 +41,7 @@ export default function RootLayout({
       <body
         className={`${geistSans.variable} ${geistMono.variable} antialiased`}
       >
-        {children}
-        <FallWarning />
+        <JetsonSessionProvider>{children}<FallWarning /></JetsonSessionProvider>
       </body>
     </html>
   );

@@ -42,6 +42,8 @@ import { FallEventList } from "./fall-demo/BedAnalysis";
 import RoomAnalysis from './fall-demo/RoomAnalysis';
 import JetsonLink from './fall-demo/JetsonLink';
 import JetsonEdge from './fall-demo/JetsonEdge';
+import {useJetsonSession} from './fall-demo/JetsonSession';
+import JetsonEvents from './fall-demo/JetsonEvents';
 import { legacyBirthYear, patientAgeLabel } from "./patient-age";
 
 type Tab =
@@ -2435,11 +2437,12 @@ function FallAlertWorkspace({
   activeAlarms: Alarm[];
   onAlerts: () => void;
 }) {
+  const edgeSession=useJetsonSession();
   const videoRef = useRef<HTMLVideoElement>(null);
-  const [source, setSource] = useState(() => typeof window !== 'undefined'&&new URLSearchParams(window.location.search).get('edge')==='receive'?'Jetson Nano':typeof window !== "undefined" && new URLSearchParams(window.location.search).get("camera") === "receive" ? "스마트폰 카메라" : "SAMPLE 영상");
+  const [source, setSource] = useState(() => edgeSession.connection?'Jetson Nano':typeof window !== 'undefined'&&new URLSearchParams(window.location.search).get('edge')==='receive'?'Jetson Nano':typeof window !== "undefined" && new URLSearchParams(window.location.search).get("camera") === "receive" ? "스마트폰 카메라" : "SAMPLE 영상");
   const [jetsonCapture]=useState(()=>typeof window!=='undefined'&&new URLSearchParams(window.location.search).get('edge')==='capture');
-  const [roomCount,setRoomCount]=useState(()=>{const n=typeof window!=='undefined'?Number(new URLSearchParams(window.location.search).get('beds')):1;return [1,2,4,6].includes(n)?n:1;});
-  const [roomId,setRoomId]=useState(()=>{const r=typeof window!=='undefined'?new URLSearchParams(window.location.search).get('room')||'101':'101';return /^\d{1,4}$/.test(r)?r:'101';});
+  const [roomCount,setRoomCount]=useState(()=>{const n=edgeSession.status?.config?.beds.length||(typeof window!=='undefined'?Number(new URLSearchParams(window.location.search).get('beds')):1);return [1,2,4,6].includes(n)?n:1;});
+  const [roomId,setRoomId]=useState(()=>{const r=edgeSession.status?.config?.roomId||(typeof window!=='undefined'?new URLSearchParams(window.location.search).get('room')||'101':'101');return /^\d{1,4}$/.test(r)?r:'101';});
   const [facing, setFacing] = useState<"user" | "environment">("environment");
   const [inputVersion, setInputVersion] = useState(0);
   const localFileUrl = useRef<string | null>(null);
@@ -3616,7 +3619,7 @@ function Dashboard({
       </>
     );
   if (tab === "alarms")
-    return <><FallEventList /><DataPanel store={allStore} kind={dataKind} setKind={setDataKind} /></>;
+    return <><JetsonEvents /><FallEventList /><DataPanel store={allStore} kind={dataKind} setKind={setDataKind} /></>;
   if (tab === "emr")
     return <DataPanel store={allStore} kind="patients" setKind={setDataKind} />;
   if (tab === "audit")
