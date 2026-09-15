@@ -59,3 +59,9 @@
 - source_id(다중 카메라), patients.status, staff.username/username_normalized/active, data_origin, 사건·알림·조치 시각은 유지한다.
 - 네이티브 DB 백업을 확인하고 트랜잭션 롤백 시험을 통과한 뒤 호환 서버를 먼저 운영에 반영한다. 그 후 같은 마이그레이션을 트랜잭션으로 적용하고 기존 행·유지 컬럼·사건 생성·알림 확인을 검증한다.
 - DDL은 db/mentor-simplification.sql의 정확한 여섯 컬럼만 대상으로 하며 CASCADE나 테이블 삭제로 오류를 우회하지 않는다.
+
+### Cloud SQL로 운영 연결을 다시 전환하는 경우
+
+- `connection-change-harness.mjs`의 `mode: cloudsql-switch`를 사용한다. 기존 학원 복귀 모드의 조건을 완화하거나 새 상태 파일로 우회하지 않는다.
+- 정확한 승인 인스턴스의 `/cloudsql/...` 소켓을 사용한다. `DB_SSL=false`는 로컬 소켓 구간 설정이며 원격 구간은 Cloud SQL 연결 프록시의 TLS 암호화·서버 신원 검증을 확인한다. 학원용 인증서 검증 생략 정책을 적용하지 않는다.
+- 1시간 이내 양쪽 백업, 승인된 여섯 삭제 컬럼만 제외한 최신 행 비교, preview DB 확인, 쓰기 롤백, careflow_app 비관리자·비소유자·RLS 우회 불가, 무료 체험·실청구 0원 근거 파일과 SHA-256을 전환 기록에 남긴다.
