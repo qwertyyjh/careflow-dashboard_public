@@ -317,6 +317,34 @@ body .app.app > header.html-header.html-header .device-popover {
   }
 }
 
+/* Mid-size screens: an open drawer takes its own column so the dashboard is
+ * never hidden underneath it while the reference spacing remains intact. */
+@media (min-width: 761px) and (max-width: 1100px) {
+  body .app.app.menu-open .app-body {
+    display:grid !important;
+    grid-template-columns:clamp(250px,39.3vw,370px) minmax(0,1fr) !important;
+    width:100% !important;
+    margin:0 !important;
+  }
+  body .app.app.menu-open .html-sidebar.mobile-open {
+    position:relative !important;
+    inset:auto !important;
+    grid-column:1 !important;
+    grid-row:1 !important;
+    width:100% !important;
+    min-width:0 !important;
+    max-width:none !important;
+    height:auto !important;
+    max-height:none !important;
+  }
+  body .app.app.menu-open .content {
+    grid-column:2 !important;
+    grid-row:1 !important;
+    min-width:0 !important;
+    width:100% !important;
+  }
+}
+
 /* Patient summaries use wide information cards, with the longest handoff note
  * reserved for the final full-width row. */
 .patient-focus-grid {

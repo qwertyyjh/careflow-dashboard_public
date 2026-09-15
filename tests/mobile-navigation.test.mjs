@@ -33,7 +33,7 @@ test("mobile reference header exposes six tabs and the mode banner", async () =>
   const page = await readFile(pagePath, "utf8");
   const css = await readFile(cssPath, "utf8");
   assert.match(page, /className="mobile-reference-nav"/);
-  for (const label of ["Main", "Overview", "Floor Map", "Patients", "Nurses", "Input"]) {
+  for (const label of ["Main", "Camera", "Patients", "Nurses", "Input"]) {
     assert.match(page, new RegExp(`label: "${label}"`));
   }
   assert.match(page, /className="mobile-mode-banner"/);

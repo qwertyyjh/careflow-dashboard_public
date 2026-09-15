@@ -45,6 +45,7 @@ import JetsonEdge from './fall-demo/JetsonEdge';
 import {useJetsonSession} from './fall-demo/JetsonSession';
 import JetsonEvents from './fall-demo/JetsonEvents';
 import { legacyBirthYear, patientAgeLabel } from "./patient-age";
+import samplePatients from "./existing-sample-patients.json";
 
 type Tab =
   | "main"
@@ -250,6 +251,25 @@ const emptyStore: Store = {
   billing: [],
   exportFiles: [],
   qrTokens: [],
+};
+const localSampleStore: Store = {
+  ...emptyStore,
+  patients: samplePatients.map((row, index) => ({
+    id: row.id || `local-sample-patient-${index}`,
+    hospital_domain_id: "sample-hospital",
+    hospital_name: "SAMPLE 가상 요양병원",
+    patient_code: row.patient_code || `SAMPLE-PATIENT-${index + 1}`,
+    display_name: row.display_name || "SAMPLE 가상 환자",
+    birth_date: row.birth_date || null,
+    birth_year: row.birth_date ? Number(row.birth_date.slice(0, 4)) : null,
+    ward: row.ward || "SAMPLE 1병동",
+    room: row.room || "101",
+    bed: row.bed || String(index + 1),
+    status: row.status || "정상",
+    emergency_note: row.emergency_note || "가상 시연 데이터 · 실제 환자 아님",
+    data_origin: "SAMPLE",
+    deleted_at: row.deleted_at || null,
+  })),
 };
 const CARE_FLOW_API_URL =
   process.env.NEXT_PUBLIC_CAREFLOW_API_URL || "";
@@ -656,7 +676,7 @@ function PatientCard({
           </span>
           <h3>{patient.display_name}</h3>
           <p>
-            {patient.ward} · {patient.room}호 · {patient.bed}번
+            {patient.ward} · {patient.room}호 · {patient.bed}번 · {patientAgeLabel(patient, showKoreanAge)}
           </p>
         </div>
         <span className="state good">SAMPLE {patient.status}</span>
@@ -1677,16 +1697,22 @@ function DashboardPage({
       const response=await fetch(`${CARE_FLOW_API_URL}/api/dashboard${selectedHospital?`?hospitalId=${encodeURIComponent(selectedHospital)}`:''}`,{headers:{Authorization:`Bearer ${token}`},cache:'no-store',signal:AbortSignal.timeout(12000)});
       const payload=await response.json();if(!current())return;
       if(!response.ok)throw Error(payload.error||'병원 자료를 읽지 못했습니다.');
-      setStore(postgresStoreFromPayload(payload));setHospitals(payload.hospitals||[]);
+      const nextStore = postgresStoreFromPayload(payload);
+      setStore(nextStore.patients.length ? nextStore : localSampleStore);
       setIsAdmin(payload.access?.isAdmin===true);
-      const label=payload.access?.isAdmin?(selectedHospital?(payload.hospitals||[]).find((h:{id:string})=>h.id===selectedHospital)?.name:'전체 요양병원'):payload.access?.hospitalName;
-      setDb(`${label||'소속 요양병원'} · 연결됨`);
+      const availableHospitals = payload.access?.isAdmin
+        ? Array.from(new Map([...SAMPLE_ADMIN_HOSPITALS, ...(payload.hospitals || []).filter(isNursingHospital)].map(h => [h.id, h])).values())
+        : [];
+      setHospitals(availableHospitals);
+      const label=payload.access?.isAdmin?(selectedHospital?availableHospitals.find((h:{id:string})=>h.id===selectedHospital)?.name:'전체 요양병원'):payload.access?.hospitalName;
+      setDb(`${label||'소속 요양병원'} · ${nextStore.patients.length ? 'DB 연결됨' : 'SAMPLE 가상 환자 표시'}`);
     } catch(error) {
       if(!current())return;
-      setStore(emptyStore);setHospitals([]);
+      setStore(localSampleStore);
+      setHospitals(effectiveAdmin ? [...SAMPLE_ADMIN_HOSPITALS] : []);
       setDb(error instanceof Error?error.message:'병원 자료를 읽지 못했습니다.');
     } finally {if(current())setLoading(false);}
-  }, [userId,selectedHospital]);
+  }, [userId,selectedHospital,effectiveAdmin]);
   useEffect(()=>{setStore(emptyStore);setLoading(true);void load();const timer=window.setInterval(()=>void load(),15000);return()=>{loadGeneration.current++;window.clearInterval(timer);};},[load]);
   useEffect(() => {
     const timer = window.setTimeout(() => void load(), 0);
@@ -1994,21 +2020,20 @@ function DashboardPage({
             className={tab === "camera" ? "active" : ""}
             onClick={() => go("camera")}
           >
-            병실별 현황
+            Camera
           </button>
         </nav>
         <nav className="mobile-reference-nav" aria-label="CareFlow 작업공간">
           {[
             { label: "Main", tab: "main" as Tab },
-            { label: "Overview", tab: "main" as Tab },
-            { label: "Floor Map", tab: "floor-map" as Tab },
+            { label: "Camera", tab: "camera" as Tab },
             { label: "Patients", tab: "patients" as Tab },
             { label: "Nurses", tab: "nurses" as Tab },
             { label: "Input", tab: "input" as Tab },
           ].map((item, index) => (
             <button
               key={item.label}
-              className={(index === 1 ? tab === "main" : tab === item.tab) ? "active" : ""}
+              className={tab === item.tab ? "active" : ""}
               onClick={() => go(item.tab)}
             >
               {item.label}
@@ -2095,12 +2120,12 @@ function DashboardPage({
             >
               웹 대시보드
             </button>
-            <button
-              className={tab === "camera" ? "active" : ""}
-              onClick={() => go("camera", true)}
-            >
-              병실별 현황
-            </button>
+          <button
+            className={tab === "camera" ? "active" : ""}
+            onClick={() => go("camera", true)}
+          >
+            Camera
+          </button>
           </nav>
           <nav className="sidebar-menu" aria-label="CareFlow 메뉴">
             {sidebarItems.map((item) => (
@@ -2280,6 +2305,44 @@ function FallAlertWorkspace({
           <section className="panel"><div className="panel-head"><div><span className="section-kicker">PATIENT / DEVICE</span><h2>SAMPLE 환자·장치 상태</h2></div></div><div className="device-status-list"><div><b>101호</b><span className="state good">정상</span><small>카메라 01 · 온라인</small></div><div><b>102호</b><span className="state danger">낙상 의심</span><small>카메라 02 · 확인 필요</small></div><div><b>103호</b><span className="state">오프라인</span><small>카메라 03 · 연결 대기</small></div></div></section>
           <section className="panel"><div className="panel-head"><div><span className="section-kicker">FALL ALERT LOG</span><h2>SAMPLE 낙상 알림 기록</h2></div><button className="text-button" onClick={onAlerts}>전체 보기 <I n="arrow" /></button></div><NoticeList alarms={activeAlarms.slice(0, 4)} patients={[]} onAck={() => undefined} userEmail="SAMPLE 사용자" /></section>
         </div>
+      </div>
+    </section>
+  );
+}
+
+function CareFlowDesignDashboard({
+  store,
+  activeAlarms,
+  onTab,
+  showKoreanAge,
+}: {
+  store: Store;
+  activeAlarms: Alarm[];
+  onTab: (tab: Tab) => void;
+  showKoreanAge: boolean;
+}) {
+  const totalBeds = 24;
+  const occupancy = Math.min(100, Math.round((store.patients.length / totalBeds) * 100));
+  const wards = ["1병동", "2병동", "3병동", "4병동", "5병동", "6병동"];
+  const colors = ["violet", "cyan", "yellow", "orange", "pink"];
+  return (
+    <section className="design-dashboard" aria-label="CareFlow 운영 대시보드">
+      <div className="design-welcome">
+        <div><span className="section-kicker">CARE MONITORING · SAMPLE</span><h2>Dashboard</h2><p>환자와 병동의 안전 상태를 한눈에 확인하세요.</p></div>
+        <button className="design-primary" onClick={() => onTab("camera")}><span>＋</span> Camera 열기</button>
+        <button className="design-outline" onClick={() => onTab("input")}>데이터 입력</button>
+      </div>
+      <div className="design-kpis">
+        <article className="design-kpi featured"><span>전체 환자</span><strong>{store.patients.length}</strong><small>+5 이번 달</small></article>
+        <article className="design-kpi"><span>활성 알림</span><strong>{activeAlarms.length}</strong><small>확인 필요</small></article>
+        <article className="design-kpi"><span>운영 병동</span><strong>{wards.length}</strong><small>모니터링 중</small></article>
+        <article className="design-kpi"><span>병상 사용률</span><strong>{occupancy}%</strong><small>총 {totalBeds}병상</small></article>
+      </div>
+      <div className="design-columns">
+        <section className="design-card analytics-card"><div className="design-card-head"><h3>병동 운영 현황</h3><button onClick={() => onTab("patients")}>지도 보기 ↗</button></div><div className="design-bars">{wards.map((ward, index) => <div className="design-bar-item" key={ward}><div className={`design-bar bar-${index}`} style={{height: `${42 + (index % 4) * 17}%`}} /><span>{ward.replace("병동", "")}</span></div>)}</div><div className="design-legend"><span><i className="legend-green"/> 정상 모니터링</span><span><i className="legend-dark"/> 주의 확인</span></div></section>
+        <section className="design-card reminder-card"><div className="design-card-head"><h3>빠른 작업</h3><button onClick={() => onTab("alarms")}>전체 보기 ↗</button></div><strong>{activeAlarms.length ? "확인이 필요한 알림이 있습니다" : "새로운 알림이 없습니다"}</strong><p>{activeAlarms.length ? "알림 센터에서 환자 상태를 확인해 주세요." : "현재 모든 SAMPLE 모니터링이 정상입니다."}</p><button className="design-primary full" onClick={() => onTab(activeAlarms.length ? "alarms" : "patients")}>{activeAlarms.length ? "알림 확인하기" : "환자 목록 보기"}</button></section>
+        <section className="design-card patient-summary"><div className="design-card-head"><h3>최근 환자</h3><button onClick={() => onTab("patients")}>전체 보기 ↗</button></div>{store.patients.slice(0, 5).map((patient, index) => <button className="design-patient" key={patient.id} onClick={() => onTab("patients")}><i className={`patient-dot ${colors[index % colors.length]}`}/><span><b>{patient.display_name}</b><small>{patient.ward} · {patient.room} · {patient.bed}</small></span><em>{activeAlarms.some(a => a.patient_id === patient.id) ? "주의" : "정상"}</em></button>)}{!store.patients.length && <p className="design-empty">표시할 SAMPLE 환자가 없습니다.</p>}</section>
+        <section className="design-card progress-card"><div className="design-card-head"><h3>오늘의 안전 지표</h3><span className="design-date">SAMPLE</span></div><div className="ring-progress" style={{"--progress": `${Math.max(12, 100 - activeAlarms.length * 12)}%`} as React.CSSProperties}><strong>{Math.max(12, 100 - activeAlarms.length * 12)}<small>%</small></strong></div><div className="design-legend"><span><i className="legend-green"/> 정상</span><span><i className="legend-light"/> 확인 대기</span></div></section>
       </div>
     </section>
   );
@@ -3064,7 +3127,14 @@ function Dashboard({
   if (tab === "camera")
     return <FallAlertWorkspace activeAlarms={activeAlarms} onAlerts={() => onTab("alarms")} />;
   if (tab === "main")
-    return <FallAlertWorkspace activeAlarms={activeAlarms} onAlerts={() => onTab("alarms")} />;
+    return (
+      <CareFlowDesignDashboard
+        store={allStore}
+        activeAlarms={activeAlarms}
+        onTab={onTab}
+        showKoreanAge={showKoreanAge}
+      />
+    );
   if (tab === "main")
     return (
       <>
@@ -3150,7 +3220,7 @@ function Dashboard({
             action={
               <button
                 className="outline-button"
-                onClick={() => onTab("floor-map")}
+                onClick={() => onTab("patients")}
               >
                 SAMPLE 병동 지도
               </button>
@@ -3245,7 +3315,7 @@ function Dashboard({
             <small>SAMPLE 확인 필요 알림</small>
             <button
               className="wide-soft-button"
-              onClick={() => onTab("floor-map")}
+              onClick={() => onTab("patients")}
             >
               SAMPLE 병동 지도 열기 <I n="arrow" />
             </button>
@@ -3286,14 +3356,17 @@ function Dashboard({
   if (tab === "handoff-board") return <ShiftHandoffBoard store={allStore} />;
   if (tab === "patients")
     return (
-      <PatientWorkspace
-        patients={store.patients}
-        allStore={allStore}
-        onTab={onTab}
-        onSaved={onSaved}
-        showKoreanAge={showKoreanAge}
-        setShowKoreanAge={setShowKoreanAge}
-      />
+      <div className="patients-with-floor-map">
+        {floorMap}
+        <PatientWorkspace
+          patients={store.patients}
+          allStore={allStore}
+          onTab={onTab}
+          onSaved={onSaved}
+          showKoreanAge={showKoreanAge}
+          setShowKoreanAge={setShowKoreanAge}
+        />
+      </div>
     );
   if (tab === "nurses")
     return (
@@ -5329,6 +5402,13 @@ const usernamePattern = /^[A-Za-z0-9_]{4,20}$/;
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const ADMIN_EMAIL = "yangjeehoo0925@gmail.com";
 const ADMIN_USERNAME = "admin";
+const SAMPLE_ADMIN_HOSPITALS = [
+  { id: "sample-hospital", name: "가상 CareFlow 요양병원" },
+  { id: "sample-green-hospital", name: "가상 늘푸른 요양병원" },
+  { id: "sample-haneul-hospital", name: "가상 하늘빛 요양병원" },
+] as const;
+const isNursingHospital = (hospital: { name?: string }) =>
+  hospital.name?.includes("요양병원") === true;
 const referenceAccountEmailLength = 23;
 
 function accountEmailFontSize(email: string) {
