@@ -99,13 +99,6 @@ export async function updateState(statePath, event) {
     try { previous = JSON.parse(await readFile(statePath, "utf8")); }
     catch (error) { if (error.code !== "ENOENT") throw error; }
     const state = transition(previous, event);
-    if (event.type === "begin-fix") {
-    requireValue(previous?.phase === "published", "게시 후 실제 검증 실패를 수정할 때만 사용할 수 있습니다.");
-    const target = targetOf(event.target);
-    requireValue(target.projectId === previous.target.projectId && target.versionId !== previous.target.versionId, "같은 사이트의 수정 버전이 필요합니다.");
-    requireValue(event.proof?.failure?.length >= 12 && event.proof?.evidencePath && event.proof?.regressionPassed === true, "재현된 운영 오류와 수정 회귀 검증 근거가 필요합니다.");
-    return {phase:"starting",target,attempts:previous.attempts+1,fix:{from:previous.target,failure:event.proof.failure,evidencePath:event.proof.evidencePath}};
-  }
   if (event.type === "begin-rollback") {
       const backup=JSON.parse(await readFile(event.proof.backupPath,"utf8"));
       requireValue(backup.status === "succeeded" && backup.deploymentId && Object.keys(state.target).every(key=>state.target[key]===backup[key]),"성공한 이전 배포 백업과 복구 대상이 일치하지 않습니다.");
