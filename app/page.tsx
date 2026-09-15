@@ -117,6 +117,9 @@ type Alarm = {
   acknowledged_at: string | null;
   patient_id: string;
   data_origin: string;
+  fall_status?: string;
+  processed_at?: string | null;
+  handling_note?: string | null;
 };
 type Infusion = {
   id: string;
@@ -318,6 +321,9 @@ function postgresStoreFromPayload(payload: {
       acknowledged_at: typeof row.acknowledged_at === "string" ? row.acknowledged_at : null,
       patient_id: text(row.patient_id, ""),
       data_origin: text(row.data_origin, "SAMPLE"),
+      fall_status: text(row.fall_status, "FALL_SUSPECTED"),
+      processed_at: typeof row.processed_at === "string" ? row.processed_at : null,
+      handling_note: typeof row.handling_note === "string" ? row.handling_note : null,
     })),
   };
 }
@@ -599,12 +605,18 @@ function NoticeList({
   patients,
   onAck,
   userEmail = "현재 사용자",
+  onAction,
 }: {
   alarms: Alarm[];
   patients: Patient[];
   onAck: (id: string) => void;
   userEmail?: string;
+  onAction?: (id: string, outcome: string, note: string) => Promise<boolean>;
 }) {
+  const [actionId,setActionId]=useState<string|null>(null);
+  const [outcome,setOutcome]=useState('RESOLVED');
+  const [note,setNote]=useState('');
+  const [saving,setSaving]=useState(false);
   if (!alarms.length)
     return <div className="empty">SAMPLE MOCKUP 미조치 알림이 없습니다.</div>;
   return (
@@ -635,13 +647,18 @@ function NoticeList({
               · 처리 상태: {alarm.acknowledged_at ? "완료" : "미처리"}
             </small>
           </div>
-          <button
-            className="ack-btn"
-            disabled={Boolean(alarm.acknowledged_at)}
-            onClick={() => onAck(alarm.id)}
-          >
-            <I n="check" /> {alarm.acknowledged_at ? "확인됨" : "확인"}
-          </button>
+          <div className="notice-actions">
+            <button className="ack-btn" disabled={Boolean(alarm.acknowledged_at)} onClick={() => onAck(alarm.id)}>
+              <I n="check" /> {alarm.acknowledged_at ? "확인됨" : "확인"}
+            </button>
+            {onAction&&<button className="outline-button" onClick={()=>setActionId(actionId===alarm.id?null:alarm.id)}>현장 조치 기록</button>}
+          </div>
+          {onAction&&actionId===alarm.id&&<form className="fall-action-form" onSubmit={async e=>{e.preventDefault();setSaving(true);const ok=await onAction(alarm.id,outcome,note);setSaving(false);if(ok){setActionId(null);setNote('');}}}>
+            <label>현장 확인 결과<select value={outcome} onChange={e=>setOutcome(e.target.value)}><option value="RESOLVED">안전 확인·조치 완료</option><option value="CONFIRMED">낙상 확인</option><option value="FALSE_ALARM">오감지 확인</option></select></label>
+            <label>조치 내용<textarea required minLength={2} maxLength={1000} value={note} onChange={e=>setNote(e.target.value)} placeholder="환자 상태, 시행한 조치, 추가 관찰 또는 보고 내용을 입력하세요." /></label>
+            <small>영상 판정만으로 확정하지 말고 현장에서 환자 상태를 확인한 뒤 기록하세요.</small>
+            <button className="primary-button" disabled={saving}>{saving?'저장 중…':'조치 기록 저장'}</button>
+          </form>}
         </article>
       ))}
     </div>
@@ -1918,6 +1935,22 @@ function DashboardPage({
       .eq("data_origin", "SAMPLE");
     if (!error) await load();
   };
+  const recordAction = async (id: string, outcome: string, note: string) => {
+    try {
+      const token = await identityAuth?.currentUser?.getIdToken();
+      if (!token) return false;
+      const response = await fetch(`${CARE_FLOW_API_URL}/api/alarms/${encodeURIComponent(id)}/action`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ outcome, note }),
+      });
+      if (!response.ok) return false;
+      await load();
+      return true;
+    } catch {
+      return false;
+    }
+  };
   return (
     <main
       ref={appRef}
@@ -2185,6 +2218,7 @@ function DashboardPage({
                 activeAlarms={activeAlarms}
                 onTab={go}
                 onAck={acknowledge}
+                onAction={recordAction}
                 onSaved={load}
                 initialQrCode={initialQrCode}
                 fontScale={fontScale}
@@ -2960,6 +2994,7 @@ function Dashboard({
   activeAlarms,
   onTab,
   onAck,
+  onAction,
   onSaved,
   initialQrCode,
   fontScale,
@@ -2977,6 +3012,7 @@ function Dashboard({
   activeAlarms: Alarm[];
   onTab: (tab: Tab) => void;
   onAck: (id: string) => void;
+  onAction: (id: string, outcome: string, note: string) => Promise<boolean>;
   onSaved: () => Promise<void>;
   initialQrCode?: string;
   fontScale: number;
@@ -3187,6 +3223,7 @@ function Dashboard({
               alarms={allStore.alarms.slice(0, 8)}
               patients={allStore.patients}
               onAck={onAck}
+              onAction={onAction}
               userEmail={userEmail}
             />
           </section>
@@ -3348,6 +3385,7 @@ function Dashboard({
             alarms={activeAlarms}
             patients={allStore.patients}
             onAck={onAck}
+            onAction={onAction}
             userEmail={userEmail}
           />
         </section>

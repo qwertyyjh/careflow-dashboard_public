@@ -8,7 +8,7 @@ import { createFallRouter } from './fall-demo.js';
 import { createJetsonPairRouter } from './jetson-pair.js';
 import { createIdentityGuards } from './identity-guards.js';
 import { createHospitalAdminRouter } from './hospital-admin.js';
-import { hospitalDashboard, hospitalAlarmAck } from './hospital-data.js';
+import { hospitalDashboard, hospitalAlarmAck, hospitalFallAction } from './hospital-data.js';
 import { createStaffAccountsRouter } from './staff-accounts.js';
 import { createGlobalAdminCheck } from './global-admin.js';
 import { databaseConfig } from './db-config.js';
@@ -219,6 +219,7 @@ app.post('/api/auth/lookup-username', async (req, res) => {
 
 app.get('/api/dashboard', requireBusinessIdentity, hospitalDashboard(pool));
 app.post('/api/alarms/:id/acknowledge', requireBusinessIdentity, hospitalAlarmAck(pool));
+app.post('/api/alarms/:id/action', requireBusinessIdentity, hospitalFallAction(pool));
 
 app.get('/api/admin/access', requireAdminIdentity, (_req, res) => {
   res.json({ ok: true, admin: true });

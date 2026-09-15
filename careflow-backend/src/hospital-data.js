@@ -1,5 +1,5 @@
 import {scopeValues} from './hospital-access.js';
-import {hasFallEvents,unifiedDashboard,unifiedAlarmAck} from './fall-events.js';
+import {hasFallEvents,unifiedDashboard,unifiedAlarmAck,recordFallAction} from './fall-events.js';
 
 export function hospitalDashboard(pool) {
   return async(req,res)=>{
@@ -47,4 +47,10 @@ export function hospitalAlarmAck(pool) {
       res.json({ok:true,alarm:result.rows[0]});
     }catch{res.status(503).json({ok:false,error:'알림 확인을 저장하지 못했습니다.'});}
   };
+}
+
+export function hospitalFallAction(pool) {
+  return async(req,res)=>hasFallEvents(pool)
+    .then(active=>active?recordFallAction(pool,req,res):res.status(409).json({error:'현장 조치 기록을 지원하는 DB 전환이 필요합니다.'}))
+    .catch(()=>res.status(503).json({error:'현장 조치 기록 상태를 확인하지 못했습니다.'}));
 }
