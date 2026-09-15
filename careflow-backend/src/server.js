@@ -1,6 +1,7 @@
 import 'dotenv/config';
 import express from 'express';
 import pg from 'pg';
+import {tenantDatabase} from './tenant-db.js';
 import cors from 'cors';
 import { createCameraPairRouter } from './camera-pair.js';
 import { createFallRouter } from './fall-demo.js';
@@ -55,7 +56,7 @@ const isApprovedAdmin = createGlobalAdminCheck({email:ADMIN_EMAIL,uid:ADMIN_UID}
 const requireAdminIdentity = async (req, res, next) => {
   await requireIdentity(req, res, async () => {
     try {
-      if (await isApprovedAdmin(req.identityUser)) return next();
+      if (await isApprovedAdmin(req.identityUser)) {req.db=tenantDatabase(pool,{isAdmin:true,uid:req.identity.uid});return next();}
       return res.status(403).json({ ok: false, error: 'Admin access required' });
     } catch {
       return res.status(403).json({ ok: false, error: 'Admin access required' });
@@ -75,9 +76,10 @@ const isUsernameLookupAllowed = (ip) => {
   return true;
 };
 
-const {requireIdentity, requireBusinessIdentity} = createIdentityGuards({auth, isApprovedAdmin});
+const {requireIdentity, requireBusinessIdentity} = createIdentityGuards({auth, isApprovedAdmin,pool});
 
-app.use('/api', createStaffAccountsRouter({auth,requireIdentity,requireAdminIdentity,isApprovedAdmin,adminEmail:ADMIN_EMAIL,adminUsername:ADMIN_USERNAME}));
+app.use('/api', (_req,res,next)=>{res.set('Cache-Control','no-store');next();});
+app.use('/api', createStaffAccountsRouter({auth,requireIdentity,requireAdminIdentity,isApprovedAdmin,pool,adminEmail:ADMIN_EMAIL,adminUsername:ADMIN_USERNAME}));
 app.use('/api/admin', createHospitalAdminRouter({auth,requireAdminIdentity,isApprovedAdmin}));
 
 const retiredPairing=async(_req,res,next)=>{

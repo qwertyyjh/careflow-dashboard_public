@@ -95,7 +95,7 @@ class VideoRTC:
 
             async def recv(self):
                 while self.readyState == 'live':
-                    await asyncio.sleep(max(.002, self.sent + 1/30 - time.monotonic()))
+                    await asyncio.sleep(max(.002, self.sent + 1/max(1, min(30, state.video_fps)) - time.monotonic()))
                     with state.lock:
                         if state.capture_id != capture or time.monotonic()-state.frame_at > 2:
                             raise MediaStreamError

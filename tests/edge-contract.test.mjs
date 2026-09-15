@@ -45,3 +45,21 @@ test('automatic floor status is bounded and old devices remain compatible',()=>{
  assert.equal(validateEdgeStatus(status()).autoFloor,undefined);
  for(const value of [{available:'true',state:'ready',coverage:.1},{available:true,state:'normal',coverage:.1},{available:true,state:'ready',coverage:2},{available:true,state:'ready',coverage:NaN}])assert.throws(()=>validateEdgeStatus({...status(),autoFloor:value}));
 });
+
+test('multi-camera response rejects duplicate cameras and cross-camera events',async()=>{
+ const {validateCameraStatuses}=await import('../app/fall-demo/edge-contract.mjs');
+ const cameras=['a','b','c'].map(cameraId=>({...status(),cameraId,cameraLabel:cameraId,events:[{id:'same-event',cameraId,cameraLabel:cameraId,roomId:'101',regionId:'1',at:Date.now(),acknowledged:false,configVersion:1,sequence:1}]}));
+ assert.equal(validateCameraStatuses({cameras}).length,3);
+ assert.throws(()=>validateCameraStatuses({cameras:[cameras[0],cameras[0]]}));
+ assert.throws(()=>validateCameraStatuses({cameras:[]}));
+ assert.throws(()=>validateCameraStatuses({cameras:[...cameras,cameras[0]]}));
+ const bad=structuredClone(cameras);bad[1].events[0].cameraId='a';assert.throws(()=>validateCameraStatuses({cameras:bad}));
+});
+
+
+test('disabled floor accepts only empty geometry and preserves bed validation',()=>{
+ const quad=[{x:0,y:0},{x:1,y:0},{x:1,y:1},{x:0,y:1}];
+ const good={...status(),config:{roomId:'101',beds:[{id:'1',points:quad}],floorMode:'disabled',floor:[],floorRegions:[]}};
+ assert.equal(validateEdgeStatus(good),good);
+ for(const patch of [{floor:quad},{floorRegions:[quad]},{floorMode:'manual'},{floorMode:'auto'},{beds:[{id:'1',points:[]}]}])assert.throws(()=>validateEdgeStatus({...good,config:{...good.config,...patch}}));
+});

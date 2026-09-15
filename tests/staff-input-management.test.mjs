@@ -15,14 +15,14 @@ test("SAMPLE data input exposes doctor and nurse records", () => {
   assert.match(page, /option value="간호사">간호사/);
 });
 
-test("staff records support editing and persistent display ordering", () => {
+test("staff records support editing and automatic name ordering", () => {
   assert.match(page, /function StaffManagement/);
   assert.match(page, /from\("staff"\)\s*\.update\(/);
-  assert.match(page, /display_order: index \+ 1/);
-  assert.match(page, /SAMPLE 의료진 순서 저장/);
+  assert.doesNotMatch(page, /SAMPLE 의료진 순서 저장|display_order/);
   assert.match(page, /onSaved\(\);/);
-  assert.match(page, /select\("id,display_name,role,active,data_origin,display_order"\)/);
-  assert.match(page, /order\("display_order", \{ ascending: true \}\)/);
+  const backend = fs.readFileSync(new URL("../careflow-backend/src/fall-events.js", import.meta.url), "utf8");
+  assert.match(backend, /ORDER BY name,id/);
+  assert.match(backend, /ORDER BY ward,room,bed,name,id/);
 });
 
 test("staff management stays usable on narrow screens", () => {

@@ -1,0 +1,6 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {tenantDatabase} from '../careflow-backend/src/tenant-db.js';
+function fixture(){const log=[];const client={async query(sql,args){log.push({sql,args});if(sql==='FAIL')throw Error('query failure');return {rows:[]};},release(){log.push({sql:'RELEASE'});}};return {log,pool:{connect:async()=>client}};}
+test('every checkout resets admin, hospital and identity; settings are transaction local',async()=>{const {pool,log}=fixture();await tenantDatabase(pool,{isAdmin:true,uid:'admin'}).query('SELECT 1');await tenantDatabase(pool,{hospitalId:'hospital-b',uid:'b'}).query('SELECT 2');const settings=log.filter(x=>x.sql.includes('set_config'));assert.deepEqual(settings.map(x=>x.args),[['','true','admin'],['hospital-b','false','b']]);assert.ok(settings.every(x=>x.sql.match(/,true\)/g).length===3));assert.equal(log.filter(x=>x.sql==='COMMIT').length,2);assert.equal(log.filter(x=>x.sql==='RELEASE').length,2);});
+test('failed query rolls back before releasing a reusable connection',async()=>{const {pool,log}=fixture();await assert.rejects(tenantDatabase(pool,{hospitalId:'a'}).query('FAIL'));assert.deepEqual(log.slice(-2).map(x=>x.sql),['ROLLBACK','RELEASE']);});

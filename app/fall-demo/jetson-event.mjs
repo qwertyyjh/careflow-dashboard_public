@@ -4,7 +4,8 @@ export function jetsonEventPayload(event) {
   const detectedAt=new Date(event.at);
   return {
     eventId:event.id,
-    sourceId:`jetson:${event.roomId}:${event.regionId}:${event.id}`,
+    ...(event.jetson?{jetson:event.jetson}:{}),
+    sourceId:`jetson:${event.roomId}:${event.regionId}:${event.cameraId?event.cameraId+":" : ""}${event.id}`,
     startedAt:new Date(event.at-3000).toISOString(),
     detectedAt:detectedAt.toISOString(),
     eventType:'fall_suspected',

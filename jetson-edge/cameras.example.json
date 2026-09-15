@@ -1,0 +1,5 @@
+[
+  {"id":"cam-1","label":"1번 카메라","device":"/dev/video0","zones":"/home/jetson/careflow-edge-20260914/zones-cam-1.json"},
+  {"id":"cam-2","label":"2번 카메라","device":"/dev/video2","zones":"/home/jetson/careflow-edge-20260914/zones-cam-2.json"},
+  {"id":"cam-3","label":"3번 카메라","device":"/dev/video4","zones":"/home/jetson/careflow-edge-20260914/zones-cam-3.json"}
+]

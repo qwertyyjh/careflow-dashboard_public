@@ -90,8 +90,14 @@ def floor_loop(state, model_path, stop):
     model=SegformerForSemanticSegmentation.from_pretrained(model_path,local_files_only=True,use_safetensors=True).eval().cuda()
     if model.config.id2label.get(3)!='floor' or model.config.id2label.get(0)!='wall':
         raise ValueError('Expected ADE20K floor/wall labels')
-    guard=SceneGuard(); identity=None; last=0; previous=None; uncertain=0; moved=False
-    while not stop.wait(.5):
+    states = state if isinstance(state, list) else [state]
+    contexts = {s.camera_id: dict(guard=SceneGuard(), identity=None, last=0, previous=None, uncertain=0, moved=False) for s in states}
+    index = 0
+    while not stop.wait(.5 / len(states)):
+        state = states[index]
+        index = (index + 1) % len(states)
+        context = contexts[state.camera_id]
+        guard, identity, last, previous, uncertain, moved = (context[k] for k in ('guard','identity','last','previous','uncertain','moved'))
         with state.lock:
             frame,at,config=state.frame,state.frame_at,state.config
             key=(state.capture_id,state.version)
@@ -99,14 +105,17 @@ def floor_loop(state, model_path, stop):
         if not config or config.get('floorMode')!='auto' or frame is None or time.monotonic()-at>2: continue
         if key!=identity:
             guard=SceneGuard();previous=None;last=0;uncertain=0;moved=False;identity=key
+            context.update(guard=guard, previous=None, last=0, uncertain=0, moved=False, identity=key)
         check=guard.check(frame)
         moved=moved or check=='moved'
         uncertain=uncertain+1 if check=='uncertain' else 0
+        context.update(uncertain=uncertain, moved=moved)
         if moved or uncertain>=3:
             with state.lock:
                 if key==(state.capture_id,state.version):
                     state.floor_mask=None;state.floor_status='camera-moved' if moved else 'uncertain'
             previous=None
+            context["previous"] = None
             continue
         if check!='stable': continue
         if time.monotonic()-last<5: continue
@@ -118,9 +127,11 @@ def floor_loop(state, model_path, stop):
             labels=labels[0].cpu().numpy();conf=conf[0].cpu().numpy()
         mask=merge_floor(labels,conf,previous,config['beds'],boxes)
         last=time.monotonic()
+        context["last"] = last
         # Never publish a result for a replaced camera/configuration or stale frame.
         with state.lock:
             if key!=(state.capture_id,state.version) or last-at>2: continue
             state.floor_mask=mask;state.floor_at=last
             state.floor_status='ready' if mask.any() else 'uncertain'
             previous=mask
+            context["previous"] = mask

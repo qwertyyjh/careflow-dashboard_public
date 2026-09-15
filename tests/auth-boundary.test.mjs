@@ -72,7 +72,8 @@ test("registered accounts render each Firebase email with its server-managed use
   assert.match(page,/account.username \|\| "-"/);
   assert.match(accounts,/customClaims\?\.careflowUsername/);
   assert.match(accounts,/hospital_domain_id:claims\.careflowHospitalId/);
-  assert.doesNotMatch(accounts,/SELECT auth_subject|public\.staff/);
+  assert.match(accounts,/SELECT auth_subject,hospital_domain_id/);
+  assert.match(accounts,/member\?\.hospital_domain_id/);
 });
 
 test("password reset renders one resend action", async () => {

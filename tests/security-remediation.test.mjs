@@ -1,4 +1,5 @@
 import test from 'node:test';
+import {hospitalPool} from './helpers/hospital-pool.mjs';
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
 import {EventEmitter,once} from 'node:events';
@@ -28,7 +29,7 @@ test('business guard blocks unapproved, unverified, revoked, deleted and disable
     return {uid,email:`${uid}@example.test`,emailVerified:uid!=='unverified',disabled:uid==='disabled',displayName:uid,
       customClaims:uid==='allowed'?{careflowActive:true,careflowHospitalId:'hospital-a',careflowRole:'간호사'}:{}};
   }};
-  const guards=createIdentityGuards({auth,isApprovedAdmin:async u=>u.email==='mapped-admin@example.test'});
+  const guards=createIdentityGuards({auth,pool:hospitalPool(new Map([['allowed',{id:'staff-allowed',active:true,role:'간호사',hospital_domain_id:'hospital-a'}]])),isApprovedAdmin:async u=>u.email==='mapped-admin@example.test'});
   const app=express();app.get('/data',guards.requireBusinessIdentity,(req,res)=>res.json({email:req.identity.email}));
   app.get('/claim',guards.requireIdentity,(_req,res)=>res.sendStatus(200));
   const f=await serve(app);
@@ -44,7 +45,7 @@ test('business guard blocks unapproved, unverified, revoked, deleted and disable
     assert.ok(calls.length>0&&calls.every(v=>v===true));
   } finally {await f.close();}
 });
-test('all general business entry points use Firebase hospital claims and registration keeps its own approval',async()=>{
+test('all general business entry points use verified identity and database membership and registration keeps its own approval',async()=>{
   const source=await readFile(new URL('../careflow-backend/src/server.js',import.meta.url),'utf8');
   for(const [method,url] of [['get','/api/dashboard'],['post','/api/alarms/:id/acknowledge'],['post','/api/cameras/aqara/session']]) {
     assert.ok(source.includes(`app.${method}('${url}', requireBusinessIdentity,`));
@@ -53,8 +54,8 @@ test('all general business entry points use Firebase hospital claims and registr
   assert.ok(accounts.includes("router.post('/auth/claim-username',requireIdentity"));
   assert.ok(accounts.includes('careflowSignupAllowed'));
   assert.ok(accounts.includes("router.get('/account/profile',requireIdentity"));
-  assert.doesNotMatch(accounts,/public\.staff|WHERE auth_subject/);
-  assert.ok(source.includes('createIdentityGuards({auth, isApprovedAdmin})'));
+  assert.match(accounts,/WHERE auth_subject=\$1/);
+  assert.ok(source.includes('createIdentityGuards({auth, isApprovedAdmin,pool})'));
 
 });
 test('TLS verifies certificates even with URL and PGSSLMODE bypass options; explicit non-TLS remains explicit',()=>{
@@ -139,4 +140,14 @@ test('relay protects playlist and segments, revokes on replacement/stop/exit/exp
     assert.equal((await request(fourth)).status,404);
     assert.equal(await readFile(path.join(root,'unrelated.txt'),'utf8'),'keep');
   } finally {await relay.close();await f.close();await rm(root,{recursive:true,force:true});}
+});
+
+test('user-approved academy TLS exception remains encrypted and rejects other endpoints',()=>{
+  const approved={DB_HOST:'project-db-campus.smhrd.com',DB_PORT:'3310',DB_NAME:'careflow',DB_SSL:'true',DB_TLS_POLICY:'academy-encrypted-unverified'};
+  assert.deepEqual(databaseConfig(approved).ssl,{rejectUnauthorized:false});
+  for(const changes of [{DB_HOST:'elsewhere.example'},{DB_PORT:'5432'},{DB_NAME:'other'},{DB_SSL:'false'},{DATABASE_URL:'postgres://u:p@elsewhere.example:3310/careflow'}]){
+    assert.throws(()=>databaseConfig({...approved,...changes}),/authorized only/);
+  }
+  assert.equal(databaseConfig({...approved,DB_TLS_POLICY:'verify'}).ssl.rejectUnauthorized,true);
+  assert.throws(()=>databaseConfig({...approved,DB_TLS_POLICY:'typo'}),/Unknown/);
 });

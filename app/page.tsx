@@ -8,8 +8,8 @@ import {
   useRef,
   useState,
 } from "react";
-import existingSamplePatients from "./existing-sample-patients.json";
-import {sampleStaff} from "./sample-roster.mjs";
+
+
 import { supabase } from "./supabase-client";
 import HospitalAssignments from "./HospitalAssignments";
 import {
@@ -83,6 +83,8 @@ type PatientSortOrder =
   | "room-asc"
   | "room-desc";
 type Patient = {
+  hospital_domain_id?: string;
+  hospital_name?: string;
   id: string;
   patient_code: string;
   display_name: string;
@@ -94,16 +96,16 @@ type Patient = {
   status: string;
   emergency_note: string | null;
   data_origin: string;
-  display_order: number;
   deleted_at: string | null;
 };
 type Staff = {
+  hospital_domain_id?: string;
+  hospital_name?: string;
   id: string;
   display_name: string;
   role: string;
   active: boolean;
   data_origin: string;
-  display_order: number;
 };
 type Alarm = {
   id: string;
@@ -249,16 +251,11 @@ const emptyStore: Store = {
   exportFiles: [],
   qrTokens: [],
 };
-const fallAlertSampleStore: Store = {
-  ...emptyStore,
-  patients: existingSamplePatients.map(row => ({...row,birth_year:null})),
-  staff: sampleStaff.map(({name,...row}) => ({...row,display_name:name})),
-  alarms: [],
-};
 const CARE_FLOW_API_URL =
   process.env.NEXT_PUBLIC_CAREFLOW_API_URL || "";
 
 function postgresStoreFromPayload(payload: {
+  hospitals?: Array<{id:string;name:string}>;
   patients?: Array<Record<string, unknown>>;
   staff?: Array<Record<string, unknown>>;
   alarms?: Array<Record<string, unknown>>;
@@ -269,6 +266,8 @@ function postgresStoreFromPayload(payload: {
     ...emptyStore,
     patients: (payload.patients ?? []).map((row, index) => ({
       id: text(row.id, `postgres-patient-${index}`),
+      hospital_domain_id:text(row.hospital_domain_id,""),
+      hospital_name:payload.hospitals?.find(h=>h.id===row.hospital_domain_id)?.name||"미배정",
       patient_code: text(row.patient_code, `PATIENT-${index + 1}`),
       display_name: text(row.display_name, "환자 정보 없음"),
       birth_date: typeof row.birth_date === "string" ? row.birth_date : null,
@@ -279,16 +278,16 @@ function postgresStoreFromPayload(payload: {
       status: text(row.status, "정상"),
       emergency_note: typeof row.emergency_note === "string" ? row.emergency_note : null,
       data_origin: text(row.data_origin, "SAMPLE"),
-      display_order: typeof row.display_order === "number" ? row.display_order : index + 1,
       deleted_at: typeof row.deleted_at === "string" ? row.deleted_at : null,
     })),
     staff: (payload.staff ?? []).map((row, index) => ({
       id: text(row.id, `postgres-staff-${index}`),
+      hospital_domain_id:text(row.hospital_domain_id,""),
+      hospital_name:payload.hospitals?.find(h=>h.id===row.hospital_domain_id)?.name||"미배정",
       display_name: text(row.display_name, "근무자 정보 없음"),
       role: text(row.role, "역할 미지정"),
       active: row.active !== false,
       data_origin: text(row.data_origin, "SAMPLE"),
-      display_order: typeof row.display_order === "number" ? row.display_order : index + 1,
     })),
     alarms: (payload.alarms ?? []).map((row, index) => ({
       id: text(row.id, `postgres-alarm-${index}`),
@@ -842,15 +841,12 @@ function PatientWorkspace({
   const [viewMode, setViewMode] = useState<PatientViewMode>("patient");
   const [sortOrder, setSortOrder] = useState<PatientSortOrder>("name-asc");
   const [editing, setEditing] = useState(false);
-  const [reordering, setReordering] = useState(false);
-  const [orderedPatients, setOrderedPatients] = useState<Patient[]>(patients);
   const [editingPatientId, setEditingPatientId] = useState(
     patients[0]?.id ?? "",
   );
   const [draft, setDraft] = useState<PatientEditDraft | null>(
     patients[0] ? patientEditDraft(patients[0], allStore) : null,
   );
-  const [draggedPatientId, setDraggedPatientId] = useState<string | null>(null);
   const [message, setMessage] = useState("");
   const [saving, setSaving] = useState(false);
 
@@ -861,13 +857,7 @@ function PatientWorkspace({
   const selectedPatient = patients.find(
     (patient) => patient.id === editingPatientId,
   );
-  const displayPatients =
-    orderedPatients.length === patients.length &&
-    orderedPatients.every((patient) =>
-      patients.some((item) => item.id === patient.id),
-    )
-      ? orderedPatients
-      : patients;
+  const displayPatients = patients;
   const activeSortOptions = patientSortOptions[viewMode];
   const activeSortOrder = activeSortOptions.some(
     (option) => option.value === sortOrder,
@@ -1026,51 +1016,8 @@ function PatientWorkspace({
     }
   };
 
-  const saveOrder = async () => {
-    if (!supabase) return;
-    setSaving(true);
-    setMessage("");
-    const now = new Date().toISOString();
-    const results = await Promise.all(
-      displayPatients.map((patient, index) =>
-        supabase
-          .from("patients")
-          .update({ display_order: index + 1, updated_at: now })
-          .eq("id", patient.id)
-          .eq("data_origin", "SAMPLE"),
-      ),
-    );
-    const error = results.find((result) => result.error)?.error;
-    if (error) setMessage(`순서 저장 실패: ${formatDbError(error)}`);
-    else {
-      await onSaved();
-      setReordering(false);
-      setMessage("SAMPLE 환자 표시 순서가 저장되었습니다.");
-    }
-    setSaving(false);
-  };
-  const movePatient = (targetId: string) => {
-    if (!draggedPatientId || draggedPatientId === targetId) return;
-    setOrderedPatients((current) => {
-      const source = current.length === patients.length ? current : patients;
-      const next = [...source];
-      const from = next.findIndex((patient) => patient.id === draggedPatientId);
-      const to = next.findIndex((patient) => patient.id === targetId);
-      if (from < 0 || to < 0) return current;
-      const [moved] = next.splice(from, 1);
-      next.splice(to, 0, moved);
-      return next;
-    });
-    setDraggedPatientId(null);
-  };
   const toggleEditing = () => {
-    setReordering(false);
     setEditing((current) => !current);
-    setMessage("");
-  };
-  const toggleReordering = () => {
-    setEditing(false);
-    setReordering((current) => !current);
     setMessage("");
   };
   const changeViewMode = (nextMode: PatientViewMode) => {
@@ -1086,30 +1033,6 @@ function PatientWorkspace({
       >
         편집
       </button>
-      {reordering ? (
-        <>
-          <button
-            className="primary-button"
-            disabled={saving}
-            onClick={() => void saveOrder()}
-          >
-            {saving ? "저장 중…" : "순서 저장"}
-          </button>
-          <button
-            className="outline-button"
-            onClick={() => {
-              setOrderedPatients(patients);
-              setReordering(false);
-            }}
-          >
-            취소
-          </button>
-        </>
-      ) : (
-        <button className="outline-button" onClick={toggleReordering}>
-          순서 변경
-        </button>
-      )}
       <button className="outline-button" onClick={() => onTab("input")}>
         + SAMPLE 환자 입력
       </button>
@@ -1405,25 +1328,13 @@ function PatientWorkspace({
   const cards =
     viewMode === "patient" ? (
       <section
-        className={`patient-grid patient-mode-grid ${reordering ? "reorder-mode" : ""}`}
+        className="patient-grid patient-mode-grid"
       >
         {sortedPatients.map((patient) => (
           <div
-            className={`patient-drag-item ${reordering ? "is-draggable" : ""}`}
+            className="patient-drag-item"
             key={patient.id}
-            draggable={reordering}
-            onDragStart={() => setDraggedPatientId(patient.id)}
-            onDragOver={(event) => {
-              if (reordering) event.preventDefault();
-            }}
-            onDrop={() => movePatient(patient.id)}
-            onDragEnd={() => setDraggedPatientId(null)}
           >
-            {reordering && (
-              <span className="drag-handle" aria-hidden="true">
-                ☷
-              </span>
-            )}
             {patientCard(patient)}
           </div>
         ))}
@@ -1497,13 +1408,6 @@ function PatientWorkspace({
             ))}
           </select>
         </div>
-        {reordering && (
-          <p className="reorder-help">
-            환자 카드를 드래그해 표시 순서를 바꾼 뒤 <b>순서 저장</b>을
-            눌러주세요. 정렬 기준을 선택하면 저장된 표시 순서보다 선택한
-            기준이 우선 적용됩니다.
-          </p>
-        )}
       </section>
       {editPanel}
       {message && !editPanel && (
@@ -1663,7 +1567,10 @@ function DashboardPage({
   const headerRef = useRef<HTMLElement>(null);
   const navRef = useRef<HTMLElement>(null);
   const [store, setStore] = useState<Store>(emptyStore);
-  const [db, setDb] = useState("SAMPLE MOCKUP DB 연결 확인 중");
+  const [db, setDb] = useState("소속 요양병원 확인 중");
+  const [hospitals,setHospitals]=useState<Array<{id:string;name:string}>>([]);
+  const [selectedHospital,setSelectedHospital]=useState("");
+  const loadGeneration=useRef(0);
   const [loading, setLoading] = useState(true);
   const [showKoreanAge, setShowKoreanAge] = useState(false);
   const [isAdmin, setIsAdmin] = useState(false);
@@ -1762,193 +1669,25 @@ function DashboardPage({
     };
   }, [fontScale]);
   const load = useCallback(async () => {
-    if (!supabase) {
-      try {
-        const token = await identityAuth?.currentUser?.getIdToken();
-        if (!token) throw new Error("인증 토큰이 없습니다.");
-        const response = await fetch(`${CARE_FLOW_API_URL}/api/dashboard`, {
-          headers: { Authorization: `Bearer ${token}` },
-        });
-        if (response.status === 401 || response.status === 403) {
-          const denied = await response.json();
-          setStore(emptyStore);
-          setDb(denied.error || "관리자에게 소속 요양병원 지정을 요청해 주세요.");
-          setLoading(false);
-          return;
-        }
-        if (!response.ok) throw new Error("PostgreSQL API 조회에 실패했습니다.");
-        const payload = await response.json();
-        setStore(postgresStoreFromPayload(payload));
-        setDb("PostgreSQL careflow 연결됨");
-      } catch {
-        setStore(fallAlertSampleStore);
-        setDb("가상 데이터 미리보기 · DB 연결 대기");
-      }
-      setLoading(false);
-      return;
-    }
-    const onlySample = <T,>(request: {
-      eq: (column: string, value: string) => T;
-    }): T => request.eq("data_origin", "SAMPLE");
-    const [
-      patients,
-      staff,
-      alarms,
-      infusions,
-      medications,
-      vitals,
-      handoffs,
-      handoffDrafts,
-      handoffStates,
-      therapy,
-      billing,
-      exportFiles,
-      qrTokens,
-    ] = await Promise.all([
-      supabase
-        .from("patients")
-        .select(
-          "id,patient_code,display_name,birth_date,birth_year,ward,room,bed,status,emergency_note,data_origin,display_order,deleted_at",
-        )
-        .eq("data_origin", "SAMPLE")
-        .is("deleted_at", null)
-        .order("display_order", { ascending: true })
-        .order("created_at", { ascending: true }),
-      onlySample(
-        supabase
-          .from("staff")
-          .select("id,display_name,role,active,data_origin,display_order")
-          .order("display_order", { ascending: true })
-          .order("display_name"),
-      ),
-      onlySample(
-        supabase
-          .from("alarm_events")
-          .select(
-            "id,alarm_type,message,severity,occurred_at,acknowledged_at,patient_id,data_origin",
-          )
-          .order("occurred_at", { ascending: false }),
-      ),
-      onlySample(
-        supabase
-          .from("infusion_records")
-          .select(
-            "id,patient_id,fluid_name,total_volume_ml,remaining_volume_ml,rate_ml_per_hour,status,note,created_at,data_origin",
-          )
-          .order("created_at", { ascending: false }),
-      ),
-      onlySample(
-        supabase
-          .from("medication_orders")
-          .select(
-            "id,patient_id,medication_name,dose,route,schedule_text,status,note,created_at,data_origin",
-          )
-          .order("created_at", { ascending: false }),
-      ),
-      onlySample(
-        supabase
-          .from("vital_signs")
-          .select(
-            "id,patient_id,measured_at,temperature_c,systolic_bp,diastolic_bp,pulse,oxygen_saturation,note,data_origin",
-          )
-          .order("measured_at", { ascending: false }),
-      ),
-      onlySample(
-        supabase
-          .from("handoff_notes")
-          .select(
-            "id,patient_id,shift_name,content,priority,created_at,data_origin",
-          )
-          .order("created_at", { ascending: false }),
-      ),
-      onlySample(
-        supabase
-          .from("sample_handoff_drafts")
-          .select("id,patient_id,shift_name,content,updated_at,data_origin")
-          .order("updated_at", { ascending: false }),
-      ),
-      onlySample(
-        supabase
-          .from("sample_handoff_shift_states")
-          .select(
-            "id,shift_date,shift_name,status,approved_at,approved_by,approval_signature,data_origin",
-          )
-          .order("shift_date", { ascending: false }),
-      ),
-      onlySample(
-        supabase
-          .from("sample_therapy_schedule_entries")
-          .select(
-            "id,patient_id,schedule_date,time_slot,bed_number,therapy_type,status,note,created_at,updated_at,data_origin",
-          )
-          .order("schedule_date", { ascending: true }),
-      ),
-      onlySample(
-        supabase
-          .from("sample_billing_records")
-          .select(
-            "id,patient_id,billing_date,item_name,amount_won,payment_status,note,created_at,updated_at,data_origin",
-          )
-          .order("billing_date", { ascending: false }),
-      ),
-      onlySample(
-        supabase
-          .from("sample_export_files")
-          .select(
-            "id,file_name,export_type,storage_bucket,storage_path,file_size_bytes,created_at,updated_at,created_by,last_edited_by,note,workbook_metadata,data_origin",
-          )
-          .order("created_at", { ascending: false }),
-      ),
-      supabase
-        .from("qr_tokens")
-        .select("id,patient_id,token_code,token_hash,revoked_at,data_origin")
-        .eq("data_origin", "SAMPLE")
-        .is("revoked_at", null),
-    ]);
-    if (
-      [
-        patients,
-        staff,
-        alarms,
-        infusions,
-        medications,
-        vitals,
-        handoffs,
-        handoffDrafts,
-        handoffStates,
-        therapy,
-        billing,
-        exportFiles,
-        qrTokens,
-      ].some((result) => result.error)
-    ) {
-      setDb("SAMPLE MOCKUP DB 연결 오류");
-      setLoading(false);
-      return;
-    }
-    const patientRows = (patients.data ?? []) as Patient[];
-    const qrRows = await ensureQrTokens(
-      patientRows,
-      (qrTokens.data ?? []) as QrToken[],
-    );
-    setStore({
-      patients: patientRows,
-      staff: (staff.data ?? []) as Staff[],
-      alarms: (alarms.data ?? []) as Alarm[],
-      infusions: (infusions.data ?? []) as Infusion[],
-      medications: (medications.data ?? []) as Medication[],
-      vitals: (vitals.data ?? []) as Vital[],
-      handoffs: (handoffs.data ?? []) as Handoff[],
-      handoffDrafts: (handoffDrafts.data ?? []) as HandoffDraft[],
-      handoffStates: (handoffStates.data ?? []) as HandoffShiftState[],
-      therapy: (therapy.data ?? []) as TherapyEntry[],
-      billing: (billing.data ?? []) as BillingRecord[],
-      exportFiles: (exportFiles.data ?? []) as ExportFile[],
-      qrTokens: qrRows,
-    });
-    setDb("SAMPLE MOCKUP 데이터 연결됨");
-    setLoading(false);
-  }, []);
+    const generation=++loadGeneration.current;
+    const current=()=>generation===loadGeneration.current&&identityAuth?.currentUser?.uid===userId;
+    try {
+      const token=await identityAuth?.currentUser?.getIdToken();
+      if(!token||identityAuth?.currentUser?.uid!==userId)throw Error('로그인이 필요합니다.');
+      const response=await fetch(`${CARE_FLOW_API_URL}/api/dashboard${selectedHospital?`?hospitalId=${encodeURIComponent(selectedHospital)}`:''}`,{headers:{Authorization:`Bearer ${token}`},cache:'no-store',signal:AbortSignal.timeout(12000)});
+      const payload=await response.json();if(!current())return;
+      if(!response.ok)throw Error(payload.error||'병원 자료를 읽지 못했습니다.');
+      setStore(postgresStoreFromPayload(payload));setHospitals(payload.hospitals||[]);
+      setIsAdmin(payload.access?.isAdmin===true);
+      const label=payload.access?.isAdmin?(selectedHospital?(payload.hospitals||[]).find((h:{id:string})=>h.id===selectedHospital)?.name:'전체 요양병원'):payload.access?.hospitalName;
+      setDb(`${label||'소속 요양병원'} · 연결됨`);
+    } catch(error) {
+      if(!current())return;
+      setStore(emptyStore);setHospitals([]);
+      setDb(error instanceof Error?error.message:'병원 자료를 읽지 못했습니다.');
+    } finally {if(current())setLoading(false);}
+  }, [userId,selectedHospital]);
+  useEffect(()=>{setStore(emptyStore);setLoading(true);void load();const timer=window.setInterval(()=>void load(),15000);return()=>{loadGeneration.current++;window.clearInterval(timer);};},[load]);
   useEffect(() => {
     const timer = window.setTimeout(() => void load(), 0);
     return () => window.clearTimeout(timer);
@@ -2394,6 +2133,7 @@ function DashboardPage({
                   : `SAMPLE ${labels[tab]}`}
             </h1>
             <span>{db} · EMR 보조 서비스</span>
+            {isAdmin&&<label>병원 조회 <select aria-label="관리자 병원 조회" value={selectedHospital} onChange={e=>{setStore(emptyStore);setSelectedHospital(e.target.value);}}><option value="">전체 요양병원</option>{hospitals.map(h=><option key={h.id} value={h.id}>{h.name}</option>)}</select></label>}
             <span className="page-privacy-note">
               SAMPLE MOCKUP · 실환자 정보는 저장하지 않습니다.
             </span>
@@ -2403,8 +2143,17 @@ function DashboardPage({
               <section className="panel empty">
                 SAMPLE MOCKUP 데이터를 불러오는 중입니다.
               </section>
+            ) : isAdmin && !selectedHospital && !["admin","account"].includes(tab) ? (
+              <section className="panel">
+                <h2>전체 요양병원 현황</h2>
+                <p>환자 {store.patients.length}명 · 가상 간호사 {store.staff.filter(s=>s.role==='간호사').length}명 · 가상 의사 {store.staff.filter(s=>s.role==='의사').length}명</p>
+                <p>병원을 선택하면 해당 병원의 환자·근무 인력·병실 현황을 확인할 수 있습니다.</p>
+                <div className="table-wrap"><table><thead><tr><th>요양병원</th><th>환자</th><th>간호사</th><th>의사</th><th>조회</th></tr></thead><tbody>{hospitals.map(h=><tr key={h.id}><td>{h.name}</td><td>{store.patients.filter(p=>p.hospital_domain_id===h.id).length}명</td><td>{store.staff.filter(s=>s.hospital_domain_id===h.id&&s.role==='간호사').length}명</td><td>{store.staff.filter(s=>s.hospital_domain_id===h.id&&s.role==='의사').length}명</td><td><button className="primary-button" onClick={()=>{setStore(emptyStore);setSelectedHospital(h.id);}}>병원 보기</button></td></tr>)}</tbody></table></div>
+                {!hospitals.length&&<p role="status">{db}</p>}
+              </section>
             ) : (
               <Dashboard
+                key={`${userId}:${selectedHospital}`}
                 tab={tab}
                 store={{ ...store, patients: filteredPatients }}
                 allStore={store}
@@ -2851,6 +2600,7 @@ function AdminWorkspace({ userId }: { userId: string }) {
   }, [loadAccounts]);
   const add = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    if (busy) return;
     const normalized = email.trim().toLowerCase();
     if (!emailPattern.test(normalized)) {
       setMessage("유효한 이메일 주소를 입력해 주세요.");
@@ -2995,10 +2745,11 @@ function AdminWorkspace({ userId }: { userId: string }) {
           </label>
           <div className="form-actions">
             <button className="primary-button" disabled={busy}>
-              허용 목록에 추가
+              {busy ? "처리 중…" : "허용 목록에 추가"}
             </button>
           </div>
         </form>
+        <p className="form-help">가입 전 이메일도 바로 추가할 수 있습니다. 추가한 이메일로 회원가입 후 이메일 인증을 진행해 주세요.</p>
         {message && (
           <p
             className={message.includes("실패") ? "form-error" : "form-success"}
@@ -3550,7 +3301,7 @@ function Dashboard({
         <section className="panel">
           <Title
             ey="SAMPLE STAFF"
-            title={`SAMPLE 전체 간호 인력 (${allStore.staff.length}명)`}
+            title={`가상 근무 인력 ${allStore.staff.length}명 · 간호사 ${allStore.staff.filter(p=>p.role==='간호사').length}명 · 의사 ${allStore.staff.filter(p=>p.role==='의사').length}명`}
           />
           <div className="staff-list">
             {allStore.staff.map((person) => (
@@ -3558,7 +3309,7 @@ function Dashboard({
                 <span className="avatar">{person.display_name.slice(-1)}</span>
                 <div>
                   <b>{person.display_name}</b>
-                  <small>SAMPLE {person.role} · MOCKUP 담당 병실</small>
+                  <small>{person.hospital_name} · {person.role} · SAMPLE</small>
                 </div>
                 <span className={`duty ${person.active ? "on" : "break"}`}>
                   {person.active ? "SAMPLE 근무중" : "SAMPLE 휴게"}
@@ -4563,11 +4314,6 @@ function InputPanel({
           room: sample(value("room")),
           bed: sample(value("bed")),
           status: "입원",
-          display_order:
-            Math.max(
-              0,
-              ...patients.map((patient) => patient.display_order || 0),
-            ) + 1,
           emergency_note: value("emergency_note")
             ? sample(value("emergency_note"))
             : null,
@@ -4578,8 +4324,6 @@ function InputPanel({
         display_name: sample(value("display_name")),
         role: value("role") || "간호사",
         active: value("active") !== "false",
-        display_order:
-          Math.max(0, ...staff.map((person) => person.display_order || 0)) + 1,
         data_origin: "SAMPLE",
       }));
     if (kind === "vital")
@@ -4975,18 +4719,13 @@ function StaffManagement({
   staff: Staff[];
   onSaved: () => Promise<void>;
 }) {
-  const [orderedStaff, setOrderedStaff] = useState<Staff[]>([]);
   const [editingId, setEditingId] = useState("");
   const [draftName, setDraftName] = useState("");
   const [draftRole, setDraftRole] = useState("간호사");
   const [draftActive, setDraftActive] = useState(true);
   const [busyId, setBusyId] = useState("");
   const [message, setMessage] = useState("");
-  const displayedStaff =
-    orderedStaff.length === staff.length &&
-    orderedStaff.every((person, index) => person.id === staff[index]?.id)
-      ? orderedStaff
-      : staff;
+  const displayedStaff = [...staff].sort((a, b) => a.display_name.localeCompare(b.display_name, "ko", { numeric: true }) || a.id.localeCompare(b.id));
 
   const startEditing = (person: Staff) => {
     setEditingId(person.id);
@@ -5016,49 +4755,14 @@ function StaffManagement({
       return;
     }
     setEditingId("");
-    setOrderedStaff([]);
     setMessage("SAMPLE 의료진 정보가 DB에 저장되었습니다.");
-    await onSaved();
-  };
-  const moveStaff = (index: number, direction: -1 | 1) => {
-    const next = [...displayedStaff];
-    const target = index + direction;
-    if (!next[target]) return;
-    [next[index], next[target]] = [next[target], next[index]];
-    setOrderedStaff(next);
-    setMessage("순서가 변경되었습니다. 아래 저장 버튼을 눌러 반영하세요.");
-  };
-  const saveStaffOrder = async () => {
-    if (!supabase) return;
-    setBusyId("order");
-    setMessage("");
-    const results = await Promise.all(
-      displayedStaff.map((person, index) =>
-        supabase
-          .from("staff")
-          .update({
-            display_order: index + 1,
-            updated_at: new Date().toISOString(),
-          })
-          .eq("id", person.id)
-          .eq("data_origin", "SAMPLE"),
-      ),
-    );
-    setBusyId("");
-    const error = results.find((result) => result.error)?.error;
-    if (error) {
-      setMessage(`순서 저장 실패: ${formatDbError(error)}`);
-      return;
-    }
-    setOrderedStaff([]);
-    setMessage("SAMPLE 의료진 표시 순서가 DB에 저장되었습니다.");
     await onSaved();
   };
   return (
     <section className="panel staff-manager">
       <Title ey="SAMPLE STAFF MANAGER" title="SAMPLE 의사·간호사 관리" />
       <p className="muted">
-        SAMPLE 의료진의 이름·직무·근무 상태를 수정하고, 위·아래 버튼으로 표시 순서를 변경할 수 있습니다.
+        SAMPLE 의료진의 이름·직무·근무 상태를 수정할 수 있습니다. 목록은 이름순으로 표시합니다.
       </p>
       <div className="staff-manager-list">
         {displayedStaff.map((person, index) => (
@@ -5079,22 +4783,6 @@ function StaffManagement({
                 onClick={() => startEditing(person)}
               >
                 수정
-              </button>
-              <button
-                className="outline-button"
-                aria-label={`${person.display_name} 위로`}
-                disabled={index === 0 || busyId !== ""}
-                onClick={() => moveStaff(index, -1)}
-              >
-                ↑
-              </button>
-              <button
-                className="outline-button"
-                aria-label={`${person.display_name} 아래로`}
-                disabled={index === displayedStaff.length - 1 || busyId !== ""}
-                onClick={() => moveStaff(index, 1)}
-              >
-                ↓
               </button>
             </div>
             {editingId === person.id && (
@@ -5126,9 +4814,6 @@ function StaffManagement({
         ))}
       </div>
       <div className="form-actions staff-order-actions">
-        <button className="primary-button" disabled={busyId !== "" || displayedStaff.length < 2} onClick={() => void saveStaffOrder()}>
-          SAMPLE 의료진 순서 저장
-        </button>
         {message && (
           <span className={message.includes("실패") ? "form-error" : "form-success"}>{message}</span>
         )}
@@ -5150,9 +4835,10 @@ function PatientManagement({
     () =>
       [...patients].sort(
         (a, b) =>
-          a.display_order - b.display_order ||
-          a.room.localeCompare(b.room) ||
-          a.bed.localeCompare(b.bed),
+          a.ward.localeCompare(b.ward, "ko", { numeric: true }) ||
+          a.room.localeCompare(b.room, "ko", { numeric: true }) ||
+          a.bed.localeCompare(b.bed, "ko", { numeric: true }) ||
+          a.display_name.localeCompare(b.display_name, "ko") || a.id.localeCompare(b.id),
       ),
     [patients],
   );
@@ -5213,9 +4899,6 @@ function PatientManagement({
           ? sample(value("emergency_note"))
           : "SAMPLE MOCKUP 특이사항 없음",
         data_origin: "SAMPLE",
-        display_order:
-          Math.max(0, ...ordered.map((patient) => patient.display_order || 0)) +
-          1,
       });
     setBusyId("");
     if (error) {
@@ -5266,35 +4949,6 @@ function PatientManagement({
     }
     await setResult("SAMPLE 병실·침상 변경이 DB에 저장되었습니다.");
   };
-  const movePatient = async (patient: Patient, direction: -1 | 1) => {
-    if (!supabase) return;
-    const index = ordered.findIndex((item) => item.id === patient.id);
-    const other = ordered[index + direction];
-    if (!other) return;
-    setBusyId(patient.id);
-    setMessage("");
-    const now = new Date().toISOString();
-    const [first, second] = await Promise.all([
-      supabase
-        .from("patients")
-        .update({ display_order: other.display_order, updated_at: now })
-        .eq("id", patient.id)
-        .eq("data_origin", "SAMPLE"),
-      supabase
-        .from("patients")
-        .update({ display_order: patient.display_order, updated_at: now })
-        .eq("id", other.id)
-        .eq("data_origin", "SAMPLE"),
-    ]);
-    setBusyId("");
-    if (first.error || second.error) {
-      setMessage(
-        `순서 변경 실패: ${formatDbError(first.error ?? second.error)}`,
-      );
-      return;
-    }
-    await setResult("SAMPLE 환자 표시 순서가 DB에 저장되었습니다.");
-  };
   const removePatient = async (patient: Patient) => {
     if (
       !supabase ||
@@ -5326,9 +4980,9 @@ function PatientManagement({
   };
   return (
     <section className="panel patient-manager">
-      <Title ey="SAMPLE PATIENT MANAGER" title="SAMPLE 환자·병실 순서 관리" />
+      <Title ey="SAMPLE PATIENT MANAGER" title="SAMPLE 환자·병실 관리" />
       <p className="muted">
-        SAMPLE/MOCKUP 환자만 추가·이동·순서 변경할 수 있습니다. 삭제는 기록을
+        SAMPLE/MOCKUP 환자를 추가·이동할 수 있습니다. 목록은 병동·호실·침상·이름순으로 표시합니다. 삭제는 기록을
         지우지 않는 SAMPLE 논리 삭제입니다.
       </p>
       <form className="data-form patient-add-form" onSubmit={addPatient}>
@@ -5405,7 +5059,6 @@ function PatientManagement({
               <th>SAMPLE 환자</th>
               <th>SAMPLE 병실·침상</th>
               <th>SAMPLE 병실 변경</th>
-              <th>SAMPLE 순서</th>
               <th>SAMPLE 삭제</th>
             </tr>
           </thead>
@@ -5414,7 +5067,6 @@ function PatientManagement({
               <tr key={patient.id}>
                 <td data-label="SAMPLE 순서">
                   <b>{index + 1}</b>
-                  <small>DB {patient.display_order}</small>
                 </td>
                 <td data-label="SAMPLE 환자">
                   <b>{patient.display_name}</b>
@@ -5462,26 +5114,6 @@ function PatientManagement({
                       저장
                     </button>
                   </form>
-                </td>
-                <td data-label="SAMPLE 순서">
-                  <div className="row-actions">
-                    <button
-                      className="outline-button"
-                      disabled={index === 0 || busyId === patient.id}
-                      onClick={() => void movePatient(patient, -1)}
-                    >
-                      ↑ 위로
-                    </button>
-                    <button
-                      className="outline-button"
-                      disabled={
-                        index === ordered.length - 1 || busyId === patient.id
-                      }
-                      onClick={() => void movePatient(patient, 1)}
-                    >
-                      ↓ 아래
-                    </button>
-                  </div>
                 </td>
                 <td data-label="SAMPLE 삭제">
                   <button
@@ -5927,8 +5559,9 @@ function AuthScreen({
           body: JSON.stringify({ username: identityUsername, password }),
         });
         if (!claimResponse.ok) {
+          const failure = await claimResponse.json().catch(() => ({})) as { error?: string };
           await deleteUser(result.user);
-          throw new Error("이미 사용 중인 아이디입니다.");
+          throw new Error(failure.error ?? "회원가입 허용 여부를 확인하지 못했습니다.");
         }
         await sendEmailVerification(result.user);
         await identitySignOut(identityAuth);
@@ -6675,6 +6308,7 @@ export default function Home() {
   if (typeof window !== "undefined" && new URLSearchParams(window.location.search).get("camera") === "send") return <SmartphoneCapturePage />;
   return (
     <DashboardPage
+      key={session.uid}
       userId={session.uid}
       userEmail={session.email ?? "CareFlow 사용자"}
       userUsername={session.displayName ?? ""}

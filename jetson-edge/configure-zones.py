@@ -1,6 +1,7 @@
 """Local Jetson desktop editor. Key stays on device; uses the same checked API as the website."""
 import argparse
 import json
+import re
 import time
 import urllib.request
 from pathlib import Path
@@ -13,12 +14,15 @@ def main():
     p.add_argument('--token-file',required=True)
     p.add_argument('--origin',default='https://careflow-dashboard2.abraham0925.chatgpt.site')
     p.add_argument('--room',default='101')
+    p.add_argument('--camera-id', help='다중 카메라 설정 파일의 id')
     p.add_argument('--beds',type=int,choices=[1,2,4,6],default=1)
     a=p.parse_args()
+    if a.camera_id and not re.fullmatch(r"[A-Za-z0-9_-]{1,16}", a.camera_id): p.error("카메라 ID를 확인하세요")
+    prefix = "/cameras/" + a.camera_id if a.camera_id else ""
     key=Path(a.token_file).read_text().strip()
     def call(path,body=None):
         data=None if body is None else json.dumps(body).encode()
-        req=urllib.request.Request('http://127.0.0.1:8765'+path,data=data,method='GET' if data is None else 'PUT',headers={'Origin':a.origin,'Authorization':'Bearer '+key,'Content-Type':'application/json'})
+        req=urllib.request.Request('http://127.0.0.1:8765'+prefix+path,data=data,method='GET' if data is None else 'PUT',headers={'Origin':a.origin,'Authorization':'Bearer '+key,'Content-Type':'application/json'})
         with urllib.request.urlopen(req,timeout=3) as r: raw=r.read()
         return raw if path=='/frame' else json.loads(raw)
     s=call('/status');room=s.get('config',{}).get('roomId',a.room) if s.get('config') else a.room
@@ -39,7 +43,7 @@ def main():
             if target=='floor':floor=points[:]
             else:beds[target]=points[:]
             points=[];message='Four corners set. Press S to save to Jetson.'
-    title='CareFlow - Jetson bed zones'
+    title='CareFlow - Jetson bed zones' + (' - ' + a.camera_id if a.camera_id else '')
     cv2.namedWindow(title,cv2.WINDOW_AUTOSIZE);cv2.setMouseCallback(title,click)
     try:
         while True:

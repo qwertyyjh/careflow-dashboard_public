@@ -1,15 +1,17 @@
 import express from 'express';
 import {scopeValues} from './hospital-access.js';
 import {hasFallEvents,unifiedFallHandlers} from './fall-events.js';
+import {createJetsonEventHandler} from './jetson-events.js';
 export const EVENT_KEYS=['eventId','sourceId','startedAt','detectedAt','eventType','ruleVersion'];
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 export function validEvent(b, now=Date.now()) {
   if(!b||Array.isArray(b)||Object.keys(b).length!==EVENT_KEYS.length||Object.keys(b).some(k=>!EVENT_KEYS.includes(k)))return false;
   const start=Date.parse(b.startedAt),end=Date.parse(b.detectedAt);
-  return uuid.test(b.eventId)&&typeof b.sourceId==='string'&&/^[a-zA-Z0-9:_-]{1,80}$/.test(b.sourceId)&&b.eventType==='fall_suspected'&&['bed-demo-1','room-demo-1'].includes(b.ruleVersion)&&(b.ruleVersion!=='room-demo-1'||/^(room|jetson):[0-9]{1,4}:[1-6]:[0-9a-f-]{36}$/.test(b.sourceId))&&Number.isFinite(start)&&Number.isFinite(end)&&end-start>=3000&&end-start<=60000&&end<=now+30000&&end>=now-86400000;
+  return uuid.test(b.eventId)&&typeof b.sourceId==='string'&&/^[a-zA-Z0-9:_-]{1,80}$/.test(b.sourceId)&&b.eventType==='fall_suspected'&&['bed-demo-1','room-demo-1'].includes(b.ruleVersion)&&(b.ruleVersion!=='room-demo-1'||/^(?:room:[0-9]{1,4}:[1-6]:|jetson:[0-9]{1,4}:[1-6]:(?:[A-Za-z0-9_-]{1,16}:)?)[0-9a-f-]{36}$/.test(b.sourceId))&&Number.isFinite(start)&&Number.isFinite(end)&&end-start>=3000&&end-start<=60000&&end<=now+30000&&end>=now-86400000;
 }
 export function createFallRouter({pool,requireIdentity,auth,env=process.env}) {
   const unified=unifiedFallHandlers(pool);
+  const jetsonCreate=createJetsonEventHandler(pool,{env});
   const router=express.Router();
  router.use((_req,res,next)=>{res.setHeader('Cache-Control','no-store');next();});
   router.use(express.json({limit:'2kb'}),requireIdentity);
@@ -17,13 +19,14 @@ export function createFallRouter({pool,requireIdentity,auth,env=process.env}) {
     if(env.FALL_DEMO_ENABLED!=='true')return res.status(503).json({error:'낙상 알림 서버는 아직 활성화되지 않았습니다. 로컬 시험만 가능합니다.'});
     if(!pool)return res.status(503).json({error:'careflow DB 연결이 필요합니다.'});
     const allowed=new Set((env.FALL_DEMO_ALLOWED_UIDS||'').split(',').map(x=>x.trim()).filter(Boolean));
-    if(!allowed.has(req.identity.uid))return res.status(403).json({error:'발표용 낙상 알림 사용 권한이 없습니다.'});
+
     try {
       const user=await auth.getUser(req.identity.uid);
       if(user.disabled||!user.emailVerified)return res.status(403).json({error:'사용 가능한 인증 계정이 필요합니다.'});
       const db=await pool.query('SELECT current_database() AS name');
       if(db.rows[0]?.name!=='careflow')return res.status(503).json({error:'허용된 careflow DB가 아닙니다.'});
       req.threeTableSchema=await hasFallEvents(pool);
+      if(!req.threeTableSchema&&!allowed.has(req.identity.uid))return res.status(403).json({error:'발표용 낙상 알림 사용 권한이 없습니다.'});
       next();
     }catch{return res.status(503).json({error:'계정 또는 careflow DB 확인에 실패했습니다.'});}
   });
@@ -32,8 +35,8 @@ export function createFallRouter({pool,requireIdentity,auth,env=process.env}) {
     catch{return res.status(503).json({error:'발표용 알림 테이블 준비가 필요합니다.'});}
   });
   router.post('/events',async(req,res)=>{
+    if(req.threeTableSchema)return jetsonCreate(req,res);
     if(!validEvent(req.body))return res.status(400).json({error:'올바른 낙상 의심 사건 정보가 필요합니다. 영상은 전송할 수 없습니다.'});
-    if(req.threeTableSchema)return unified.create(req,res);
     let client;
     try{
       client=await pool.connect();await client.query('BEGIN');

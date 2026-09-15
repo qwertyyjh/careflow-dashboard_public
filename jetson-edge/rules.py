@@ -105,6 +105,8 @@ class Temporal:
 
 
 def observe(people, config, floor_support=None, require_model_fusion=False):
+    if config.get('floorMode') == 'disabled':
+        return {b['id']: ('unknown', None) for b in config['beds']}
     beds = [r['points'] for r in config['beds']]
     owners = {r['id']: [] for r in config['beds']}
     ambiguous = False

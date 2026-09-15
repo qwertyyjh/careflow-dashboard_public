@@ -10,6 +10,21 @@ export function databaseConfig(env = process.env) {
     ...fromUrl,
   };
   const mode = env.PGSSLMODE;
+  // Explicit user-approved exception (2026-09-15), scoped to the academy DB.
+  // Encryption remains enabled; this mode does NOT authenticate the server.
+  const policy = env.DB_TLS_POLICY || 'verify';
+  if (!['verify', 'academy-encrypted-unverified'].includes(policy)) {
+    throw new Error('Unknown DB TLS policy');
+  }
+  if (policy === 'academy-encrypted-unverified') {
+    if (env.DB_SSL !== 'true' || config.host !== 'project-db-campus.smhrd.com'
+      || Number(config.port) !== 3310 || config.database !== 'careflow') {
+      throw new Error('Unverified TLS is authorized only for the academy careflow endpoint');
+    }
+    config.ssl = {rejectUnauthorized: false};
+    delete config.connectionString;
+    return config;
+  }
   const ssl = fromUrl.ssl ?? (env.DB_SSL === 'true' ? true :
     mode && mode !== 'disable' ? true : false);
   if (ssl || env.DB_SSL === 'true') {

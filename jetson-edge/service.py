@@ -3,6 +3,7 @@ import argparse
 import base64
 import copy
 import hmac
+import hashlib
 import json
 import os
 # Dependencies must be installed deliberately; never auto-install at runtime.
@@ -22,9 +23,12 @@ from zone_storage import camera_signature, save_zones, load_zones
 
 
 class State:
-    def __init__(self, zones_path=None, auto_floor=False, require_model_fusion=False):
+    def __init__(self, zones_path=None, auto_floor=False, require_model_fusion=False, camera_id="camera-1", camera_label="카메라 1"):
+        self.camera_id, self.camera_label = camera_id, camera_label
+        self.event_signer = None
         self.zones_path = zones_path
         self.auto_floor = auto_floor
+        self.video_fps = 30
         self.gpu_lock = threading.Lock()
         self.floor_mask, self.floor_at, self.floor_status = None, 0, 'loading'
         self.camera_signature = None
@@ -52,13 +56,14 @@ class State:
 
     def active_floor(self):
         # Caller holds the state lock; published masks are immutable.
+        if not self.config or self.config.get('floorMode') != 'auto': return None
         return self.floor_mask if self.floor_status == 'ready' and time.monotonic()-self.floor_at < 12 else None
 
     def snapshot(self):
         with self.lock:
             now = time.monotonic()
             fresh = now-self.frame_at < 2 and now-self.analysis_at < 2
-            return dict(bootId=self.boot, config=copy.deepcopy(self.config), configVersion=self.version,
+            return dict(cameraId=self.camera_id, cameraLabel=self.camera_label, bootId=self.boot, config=copy.deepcopy(self.config), configVersion=self.version,
                         appliedVersion=self.applied, captureId=self.capture_id, width=self.size[0], height=self.size[1],
                         state='active' if fresh and self.config and self.applied == self.version else 'unknown',
                         detail=self.error, frameAgeMs=round((now-self.jpeg_at)*1000) if self.jpeg_at else None,
@@ -79,27 +84,30 @@ class State:
                 return 409, {'error': '다른 화면에서 설정이 바뀌었습니다. 다시 연결하세요.'}
             if body.get('bootId') != self.boot or body.get('captureId') != self.capture_id or time.monotonic()-self.frame_at > 2:
                 return 409, {'error': '현재 영상에서 구역을 다시 지정하세요.'}
+            mode = body.get('floorMode', (self.config or {}).get('floorMode', 'auto' if self.auto_floor else 'manual'))
+            disabled = mode == 'disabled'
             beds = body.get('beds')
             if (not re.fullmatch(r'[0-9]{1,4}', str(body.get('roomId', ''))) or
                 (body.get('width'), body.get('height')) != self.size or
                 not isinstance(beds, list) or len(beds) not in (1, 2, 4, 6) or
                 any(not isinstance(b, dict) or not re.fullmatch('[1-6]', str(b.get('id', ''))) or not valid_polygon(b.get('points')) for b in beds) or
-                len({b['id'] for b in beds}) != len(beds) or not valid_polygon(body.get('floor'))):
+                len({b['id'] for b in beds}) != len(beds) or
+                (body.get('floor') != [] if disabled else not valid_polygon(body.get('floor')))):
                 return 400, {'error': '침대·바닥 네 모서리와 영상 크기를 확인하세요.'}
             # Duplicate/overlapping beds make attribution ambiguous: reject them.
-            floors = body.get('floorRegions')
+            floors = body.get('floorRegions', [] if disabled else None)
             if floors is None:
                 # Older clients can edit the first floor without erasing the
                 # additional floor regions created by a newer client.
                 floors = [body['floor']] + (self.config or {}).get('floorRegions', [])[1:]
-            if not isinstance(floors, list) or not 1 <= len(floors) <= 4 or any(not valid_polygon(p) for p in floors) or floors[0] != body['floor']:
+            if (floors != [] if disabled else (not isinstance(floors, list) or not 1 <= len(floors) <= 4 or any(not valid_polygon(p) for p in floors) or floors[0] != body['floor'])):
                 return 400, {'error': '바닥 구역은 1~4개이며 각각 네 모서리가 필요합니다.'}
             for i, a in enumerate(beds):
                 for b in beds[i+1:]:
                     if overlap(a['points'], b['points']):
                         return 400, {'error': '침대 구역은 서로 겹치지 않게 지정하세요.'}
             mode = body.get('floorMode', (self.config or {}).get('floorMode', 'auto' if self.auto_floor else 'manual'))
-            if mode not in ('auto','manual') or mode == 'auto' and not self.auto_floor:
+            if mode not in ('auto','manual','disabled') or mode == 'auto' and not self.auto_floor:
                 return 400, {'error':'바닥 자동 인식 모델의 설치 상태를 확인하세요.'}
             next_config = dict(roomId=str(body['roomId']), beds=copy.deepcopy(beds), floor=copy.deepcopy(body['floor']),
                                floorRegions=copy.deepcopy(floors), floorMode=mode,
@@ -139,7 +147,7 @@ class State:
             result = observe(people, config, support, self.require_model_fusion) if now-captured_at <= .75 else {b['id']: ('unknown', None) for b in config['beds']}
             self.applied = self.version
             self.analysis_at = now
-            self.error = '측면 영상 분석 중 · 판단 불가는 정상 판정이 아닙니다'
+            self.error = '바닥 구역 없음 · 낙상 판정 중지' if config.get('floorMode') == 'disabled' else '측면 영상 분석 중 · 판단 불가는 정상 판정이 아닙니다'
             self.results = {key: value[0] for key, value in result.items()}
             for region, (observation, track) in result.items():
                 if self.rules[region].update(observation, track, captured_at):
@@ -149,13 +157,17 @@ class State:
                                  'teamClass': source['teamLabel'], 'teamConfidence': source['teamConfidence'],
                                  'inSafeZone': source['inSafeZone'], 'decision': 'three-model-zone-duration'}
                                 if self.require_model_fusion else None)
-                    self.events.append(dict(id=str(uuid.uuid4()), sequence=self.seq, roomId=config['roomId'], regionId=region,
-                                            configVersion=self.version, at=time.time()*1000, acknowledged=False,
+                    self.events.append(dict(cameraId=self.camera_id, cameraLabel=self.camera_label, id=str(uuid.uuid4()), sequence=self.seq, roomId=config['roomId'], regionId=region,
+                                            configVersion=self.version, at=int(time.time()*1000), acknowledged=False,
                                             kind='fall_suspected', **({'evidence': evidence} if evidence else {})))
+                    if self.event_signer:
+                        self.events[-1]['jetson'] = self.event_signer(self.events[-1])
 
 
-def make_server(state, token, origins, port=8765, rtc=None, allowed_users=()):
-    stream_slots = threading.BoundedSemaphore(4)
+def make_server(state, token, origins, port=8765, rtc=None, allowed_users=(), cameras=None, rtcs=None):
+    cameras = cameras or {state.camera_id: state}
+    rtcs = rtcs or {state.camera_id: rtc}
+    stream_slots = threading.BoundedSemaphore(6)
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, *_args): pass  # Never log tokens, query strings, or image data.
 
@@ -213,12 +225,29 @@ def make_server(state, token, origins, port=8765, rtc=None, allowed_users=()):
             self.send_header('Access-Control-Max-Age', '300')
             self.end_headers()
 
+        def select_camera(self):
+            path = self.path
+            if path.startswith('/cameras/'):
+                parts = path.split('/', 3)
+                selected = cameras.get(parts[2])
+                if selected is None or len(parts) != 4:
+                    self.reply(404, {'error': '카메라를 찾지 못했습니다'}); return None
+                self.path = '/' + parts[3]
+                return selected
+            if len(cameras) > 1:
+                self.reply(409, {'error': '카메라를 먼저 선택하세요'}); return None
+            return next(iter(cameras.values()))
+
         def do_GET(self):
             if not self.allowed(): return
+            if self.path == '/cameras':
+                return self.reply(200, {'cameras': [item.snapshot() for item in cameras.values()]})
+            state = self.select_camera()
+            if state is None: return
             if self.path == '/status': return self.reply(200, state.snapshot())
             if self.path == '/stream':
                 if not stream_slots.acquire(blocking=False):
-                    return self.reply(429, {'error': '동시 영상 연결은 최대 4개입니다.'})
+                    return self.reply(429, {'error': '동시 영상 연결은 최대 6개입니다.'})
                 try:
                     # Only authenticated requests get the longer stream deadline.
                     self.deadline.cancel()
@@ -268,6 +297,8 @@ def make_server(state, token, origins, port=8765, rtc=None, allowed_users=()):
 
         def do_PUT(self):
             if not self.allowed(): return
+            state = self.select_camera()
+            if state is None: return
             try:
                 body = self.body()
                 if self.path != '/config': return self.reply(404, {'error': '경로 없음'})
@@ -277,6 +308,9 @@ def make_server(state, token, origins, port=8765, rtc=None, allowed_users=()):
 
         def do_POST(self):
             if not self.allowed(): return
+            state = self.select_camera()
+            if state is None: return
+            rtc = rtcs.get(state.camera_id)
             try:
                 body = self.body()
                 if self.path in ('/rtc/offer', '/rtc/close'):
@@ -326,7 +360,7 @@ def capture_loop(state, device, stop):
         cap = cv2.VideoCapture(device, cv2.CAP_V4L2)
         cap.set(cv2.CAP_PROP_FRAME_WIDTH, 640)
         cap.set(cv2.CAP_PROP_FRAME_HEIGHT, 360)
-        cap.set(cv2.CAP_PROP_FPS, 30)
+        cap.set(cv2.CAP_PROP_FPS, state.video_fps)
         cap.set(cv2.CAP_PROP_BUFFERSIZE, 1)
         jpeg_at = 0
         with state.lock:
@@ -374,6 +408,9 @@ def _labels(model):
 
 
 def inference_loop(state, pose_weights, detect_weights, classifier_dir, stop):
+    from cameras import LatestFrames
+    states = state if isinstance(state, list) else [state]
+    scheduler = LatestFrames(states)
     classifier = None
     try:
         from ultralytics import YOLO
@@ -385,65 +422,83 @@ def inference_loop(state, pose_weights, detect_weights, classifier_dir, stop):
         if _labels(pose_model) != COLAB_LABELS or _labels(detect_model) != COLAB_LABELS:
             raise ValueError('CareFlow requires the reviewed five-class Colab models')
         classifier = TeamPoseClassifier(classifier_dir)
-        tracker = BoxTracker()
-        with state.lock:
-            state.model_name = Path(pose_weights).name
-            state.models = {'pose': Path(pose_weights).name, 'detect': Path(detect_weights).name,
-                            'classifier': classifier.engine_name, 'fusion': 'required'}
-        last = 0
+        trackers, identities = {}, {}
+        for state in states:
+            with state.lock:
+                state.model_name = Path(pose_weights).name
+                state.models = {'pose': Path(pose_weights).name, 'detect': Path(detect_weights).name,
+                                'classifier': classifier.engine_name, 'fusion': 'required'}
         while not stop.wait(.02):
-            with state.lock:
-                frame, at, config = state.frame, state.frame_at, copy.deepcopy(state.config)
-            if frame is None or at == last: continue
-            last = at
-            with state.gpu_lock:
-                output = pose_model.predict(frame, imgsz=320, conf=.25, max_det=30, agnostic_nms=True, verbose=False, device=0)[0]
-                detect_output = detect_model.predict(frame, imgsz=320, conf=.25, max_det=30, agnostic_nms=True, verbose=False, device=0)[0]
-            detector_items = []
-            if detect_output.boxes is not None:
-                for box, score, cls in zip(detect_output.boxes.xyxyn.cpu().tolist(), detect_output.boxes.conf.cpu().tolist(), detect_output.boxes.cls.cpu().tolist()):
-                    detector_items.append({'box': [max(0, min(1, v)) for v in box],
-                                           'detectConfidence': round(float(score), 4),
-                                           'detectLabel': str(detect_output.names[int(cls)])})
-            detections = []
-            people = []
-            if output.boxes is not None:
-                boxes = output.boxes.xyxyn.cpu().tolist()
-                scores, classes = output.boxes.conf.cpu().tolist(), output.boxes.cls.cpu().tolist()
-                tracks = tracker.update(boxes, at)
-                coords = output.keypoints.xyn.cpu().tolist() if output.keypoints is not None else []
-                keypoint_conf = output.keypoints.conf if output.keypoints is not None else None
-                keypoint_scores = keypoint_conf.cpu().tolist() if keypoint_conf is not None else []
-                beds = [item['points'] for item in config['beds']] if config else []
-                for index, (box, score, cls, track) in enumerate(zip(boxes, scores, classes, tracks)):
-                    box = [max(0, min(1, v)) for v in box]
-                    pose_label = str(output.names[int(cls)])
-                    matched = match_detection(box, detector_items)
-                    detection = dict(box=box, confidence=round(float(score), 4), label=pose_label[:80],
-                                     poseLabel=pose_label, poseConfidence=round(float(score), 4),
-                                     detectLabel=matched['detectLabel'] if matched else None,
-                                     detectConfidence=matched['detectConfidence'] if matched else None,
-                                     track=int(track) if track is not None else None)
-                    if config and track is not None and index < len(coords):
-                        confidences = keypoint_scores[index] if index < len(keypoint_scores) else [0.0] * len(coords[index])
-                        points = [[p[0], p[1], c] for p, c in zip(coords[index], confidences)]
-                        with state.gpu_lock:
-                            team = classifier.predict(points, beds)
-                        if team:
-                            detection.update(team)
-                            people.append(dict(track=int(track), points=points, poseLabel=pose_label,
-                                               detectLabel=matched['detectLabel'] if matched else None, **team))
-                    detections.append(detection)
-            with state.lock:
-                state.detections, state.detections_at = detections, at
-            if config: state.analyze(people, config, at)
+            state = scheduler.next(time.monotonic())
+            if state is None: continue
+            try:
+                with state.lock:
+                    frame, at, config = state.frame, state.frame_at, copy.deepcopy(state.config)
+                    identity = (state.capture_id, state.version)
+                    scheduler.last[state.camera_id] = (state.capture_id, at)
+                if identities.get(state.camera_id) != identity:
+                    trackers[state.camera_id] = BoxTracker()
+                    identities[state.camera_id] = identity
+                tracker = trackers[state.camera_id]
+                with state.gpu_lock:
+                    output = pose_model.predict(frame, imgsz=320, conf=.25, max_det=30, agnostic_nms=True, verbose=False, device=0)[0]
+                    detect_output = detect_model.predict(frame, imgsz=320, conf=.25, max_det=30, agnostic_nms=True, verbose=False, device=0)[0]
+                detector_items = []
+                if detect_output.boxes is not None:
+                    for box, score, cls in zip(detect_output.boxes.xyxyn.cpu().tolist(), detect_output.boxes.conf.cpu().tolist(), detect_output.boxes.cls.cpu().tolist()):
+                        detector_items.append({'box': [max(0, min(1, v)) for v in box],
+                                               'detectConfidence': round(float(score), 4),
+                                               'detectLabel': str(detect_output.names[int(cls)])})
+                detections = []
+                people = []
+                if output.boxes is not None:
+                    boxes = output.boxes.xyxyn.cpu().tolist()
+                    scores, classes = output.boxes.conf.cpu().tolist(), output.boxes.cls.cpu().tolist()
+                    tracks = tracker.update(boxes, at)
+                    coords = output.keypoints.xyn.cpu().tolist() if output.keypoints is not None else []
+                    keypoint_conf = output.keypoints.conf if output.keypoints is not None else None
+                    keypoint_scores = keypoint_conf.cpu().tolist() if keypoint_conf is not None else []
+                    beds = [item['points'] for item in config['beds']] if config else []
+                    for index, (box, score, cls, track) in enumerate(zip(boxes, scores, classes, tracks)):
+                        box = [max(0, min(1, v)) for v in box]
+                        pose_label = str(output.names[int(cls)])
+                        matched = match_detection(box, detector_items)
+                        detection = dict(box=box, confidence=round(float(score), 4), label=pose_label[:80],
+                                         poseLabel=pose_label, poseConfidence=round(float(score), 4),
+                                         detectLabel=matched['detectLabel'] if matched else None,
+                                         detectConfidence=matched['detectConfidence'] if matched else None,
+                                         track=int(track) if track is not None else None)
+                        if config and track is not None and index < len(coords):
+                            confidences = keypoint_scores[index] if index < len(keypoint_scores) else [0.0] * len(coords[index])
+                            points = [[p[0], p[1], c] for p, c in zip(coords[index], confidences)]
+                            with state.gpu_lock:
+                                team = classifier.predict(points, beds)
+                            if team:
+                                detection.update(team)
+                                people.append(dict(track=int(track), points=points, poseLabel=pose_label,
+                                                   detectLabel=matched['detectLabel'] if matched else None, **team))
+                        detections.append(detection)
+                with state.lock:
+                    if identity != (state.capture_id, state.version): continue
+                    state.detections, state.detections_at = detections, at
+                if config: state.analyze(people, config, at)
+            except Exception:
+                # A bad camera/frame must not stop the other cameras.
+                with state.lock:
+                    state.error = '이 카메라 분석 실패 · 입력·모델 상태를 확인하세요'
+                    state.analysis_at = 0
+                    state.detections, state.detections_at = [], 0
+                    state.rules = {b['id']: Temporal() for b in (state.config or {}).get('beds', [])}
+                trackers.pop(state.camera_id, None)
+                identities.pop(state.camera_id, None)
     except Exception as exc:
         print('CareFlow inference error: %s: %s' % (type(exc).__name__, str(exc)[:500]), flush=True)
         traceback.print_exc()
-        with state.lock:
-            state.error = '3개 모델 결합 실행 실패 · 젯슨의 모델·TensorRT·추적기 설치를 확인하세요'
-            state.analysis_at = 0
-            state.models = {}
+        for state in states:
+            with state.lock:
+                state.error = '3개 모델 결합 실행 실패 · 젯슨의 모델·TensorRT·추적기 설치를 확인하세요'
+                state.analysis_at = 0
+                state.models = {}
     finally:
         if classifier is not None:
             try: classifier.close()
@@ -458,6 +513,9 @@ def main():
     parser.add_argument('--detect-weights', required=True)
     parser.add_argument('--pose-classifier-dir', required=True)
     parser.add_argument('--device', default='/dev/video0')
+    parser.add_argument('--event-device-id', default='careflow-yahboom')
+    parser.add_argument('--event-signing-key-file', help='서버 등록용 별도 서명 키 파일')
+    parser.add_argument('--cameras-file', help='1~3대 카메라의 ID·장치·구역 파일 JSON')
     parser.add_argument('--port', type=int, default=8765)
     parser.add_argument('--allowed-users-file', help='Private JSON list of trusted Tailscale login names')
     parser.add_argument('--rtc-host', help='WebRTC UDP binds only to this Tailscale IP')
@@ -484,11 +542,22 @@ def main():
     if keypath.stat().st_mode & 0o077: parser.error('연결 키 파일은 chmod 600 권한이 필요합니다')
     token = keypath.read_text().strip()
     if not re.fullmatch(r'[A-Za-z0-9_-]{43,128}', token): parser.error('유효한 장치 키가 필요합니다')
-    state, stop = State(args.zones_file, bool(args.floor_weights), require_model_fusion=True), threading.Event()
-    rtc = None
+    from cameras import camera_definitions
+    try: definitions = camera_definitions(args.cameras_file, args.device, args.zones_file)
+    except (ValueError, OSError): parser.error('카메라 설정 파일의 ID·장치·구역 경로를 확인하세요')
+    states = [State(item['zones'], bool(args.floor_weights), True, item['id'], item['label']) for item in definitions]
+    if args.event_signing_key_file:
+        from event_signing import make_signer
+        signer = make_signer(args.event_device_id, Path(args.event_signing_key_file))
+        for state in states: state.event_signer = signer
+    gpu_lock = threading.Lock()
+    for state in states:
+        state.gpu_lock = gpu_lock
+        state.video_fps = 10 if len(states) > 1 else 30
+    stop, rtcs = threading.Event(), {}
     if args.rtc_host:
         from rtc_video import VideoRTC
-        rtc = VideoRTC(state, args.rtc_host)
+        rtcs = {state.camera_id: VideoRTC(state, args.rtc_host) for state in states}
     allowed_users = set()
     if args.allowed_users_file:
         userpath = Path(args.allowed_users_file)
@@ -496,7 +565,8 @@ def main():
         users = json.loads(userpath.read_text())
         if not isinstance(users, list) or not users or len(users)>20 or any(not isinstance(u,str) or not re.fullmatch(r'[A-Za-z0-9_.+@-]{3,254}',u) for u in users): parser.error('허용 계정 목록을 확인하세요')
         allowed_users = {u.lower() for u in users}
-    server = make_server(state, token, set(args.origin), args.port, rtc, allowed_users)
+    server = make_server(states[0], token, set(args.origin), args.port, allowed_users=allowed_users,
+                         cameras={state.camera_id: state for state in states}, rtcs=rtcs)
     def resilient_inference(state, pose_weights, detect_weights, classifier_dir, stop):
         while not stop.is_set():
             inference_loop(state, pose_weights, detect_weights, classifier_dir, stop)
@@ -506,21 +576,33 @@ def main():
         def resilient_floor():
             from auto_floor import floor_loop
             while not stop.is_set():
-                try: floor_loop(state, args.floor_weights, stop)
+                try: floor_loop(states, args.floor_weights, stop)
                 except Exception:
-                    with state.lock: state.floor_mask, state.floor_status = None, 'error'
+                    for state in states:
+                        with state.lock: state.floor_mask, state.floor_status = None, 'error'
                 if stop.wait(5): break
         threading.Thread(target=resilient_floor, daemon=True).start()
 
-    threading.Thread(target=capture_loop, args=(state, args.device, stop), daemon=True).start()
+    def resilient_capture(state, device, stop):
+        while not stop.is_set():
+            try: capture_loop(state, device, stop)
+            except Exception:
+                with state.lock:
+                    state.error = '카메라 입력 오류 · 자동 재연결 대기'
+                    state.frame, state.jpeg = None, None
+                    state.frame_at, state.analysis_at = 0, 0
+            if stop.wait(2): break
+
+    for state, definition in zip(states, definitions):
+        threading.Thread(target=resilient_capture, args=(state, definition["device"], stop), daemon=True).start()
     threading.Thread(target=resilient_inference,
-                     args=(state, args.weights, args.detect_weights, args.pose_classifier_dir, stop), daemon=True).start()
+                     args=(states, args.weights, args.detect_weights, args.pose_classifier_dir, stop), daemon=True).start()
     print('CareFlow Jetson: 127.0.0.1:%s · Tailscale Serve로 연결 · 새 구역 지정 필요' % args.port)
     try: server.serve_forever()
     except KeyboardInterrupt: pass
     finally:
         stop.set()
-        if rtc: rtc.close()
+        for rtc in rtcs.values(): rtc.close()
         server.server_close()
 
 

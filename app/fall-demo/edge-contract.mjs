@@ -18,9 +18,9 @@ export function validateEdgeStatus(s){
   if(s.modelFile!==undefined&&(typeof s.modelFile!=='string'||s.modelFile.length>160))throw Error('젯슨 모델 정보가 다릅니다.');
   if(s.models!==undefined&&(!s.models||typeof s.models!=='object'||Array.isArray(s.models)||Object.keys(s.models).some(k=>!['pose','detect','classifier','fusion'].includes(k))||Object.values(s.models).some(v=>typeof v!=='string'||v.length>160)||s.models.fusion!==undefined&&s.models.fusion!=='required'))throw Error('젯슨 결합 모델 정보가 다릅니다.');
   if(s.detections!==undefined&&(!Array.isArray(s.detections)||s.detections.length>30||s.detections.some(d=>!d||!Array.isArray(d.box)||d.box.length!==4||d.box.some(v=>!score(v))||!score(d.confidence)||typeof d.label!=='string'||d.label.length>80||(d.track!==null&&!int(d.track))||(d.poseLabel!==undefined&&!colab.has(d.poseLabel))||(d.poseConfidence!==undefined&&!score(d.poseConfidence))||(d.detectLabel!==undefined&&d.detectLabel!==null&&!colab.has(d.detectLabel))||(d.detectConfidence!==undefined&&d.detectConfidence!==null&&!score(d.detectConfidence))||(d.teamLabel!==undefined&&!team.has(d.teamLabel))||(d.teamConfidence!==undefined&&!score(d.teamConfidence))||(d.inSafeZone!==undefined&&typeof d.inSafeZone!=='boolean'))))throw Error('젯슨 사람 인식 정보가 다릅니다.');
-  if(s.config!==null&&(!s.config||!/^\d{1,4}$/.test(s.config.roomId)||!Array.isArray(s.config.beds)||![1,2,4,6].includes(s.config.beds.length)||s.config.beds.some(b=>!b||!(/^[1-6]$/.test(b.id))||!polygon(b.points))||!polygon(s.config.floor)))throw Error('젯슨 구역 형식이 다릅니다.');
-  if(s.config?.floorRegions!==undefined&&(!Array.isArray(s.config.floorRegions)||!s.config.floorRegions.length||s.config.floorRegions.length>4||s.config.floorRegions.some(p=>!polygon(p))||s.config.floorRegions[0].some((p,i)=>p.x!==s.config.floor[i].x||p.y!==s.config.floor[i].y)))throw Error('젯슨 바닥 구역 형식이 다릅니다.');
-  if(s.config?.floorMode!==undefined&&!['auto','manual'].includes(s.config.floorMode))throw Error('젯슨 바닥 방식이 다릅니다.');
+  if(s.config!==null&&(!s.config||!/^\d{1,4}$/.test(s.config.roomId)||!Array.isArray(s.config.beds)||![1,2,4,6].includes(s.config.beds.length)||s.config.beds.some(b=>!b||!(/^[1-6]$/.test(b.id))||!polygon(b.points))||(s.config.floorMode==='disabled'?(!Array.isArray(s.config.floor)||s.config.floor.length!==0):!polygon(s.config.floor))))throw Error('젯슨 구역 형식이 다릅니다.');
+  if(s.config?.floorRegions!==undefined&&(!Array.isArray(s.config.floorRegions)||(s.config.floorMode==='disabled'?s.config.floorRegions.length!==0:!s.config.floorRegions.length)||s.config.floorRegions.length>4||s.config.floorRegions.some(p=>!polygon(p))||s.config.floorRegions[0]?.some((p,i)=>p.x!==s.config.floor[i].x||p.y!==s.config.floor[i].y)))throw Error('젯슨 바닥 구역 형식이 다릅니다.');
+  if(s.config?.floorMode!==undefined&&!['auto','manual','disabled'].includes(s.config.floorMode))throw Error('젯슨 바닥 방식이 다릅니다.');
   if(s.autoFloor!==undefined&&(!s.autoFloor||typeof s.autoFloor.available!=='boolean'||!['loading','ready','uncertain','camera-moved','error'].includes(s.autoFloor.state)||!Number.isFinite(s.autoFloor.coverage)||s.autoFloor.coverage<0||s.autoFloor.coverage>1))throw Error('젯슨 자동 바닥 응답이 다릅니다.');
   for(const e of s.events){
     if(!e||!id(e.id)||!/^\d{1,4}$/.test(e.roomId)||!(/^[1-6]$/.test(e.regionId))||!Number.isFinite(e.at)||e.at<0||e.at>8640000000000000||typeof e.acknowledged!=='boolean'||!int(e.sequence)||!int(e.configVersion))throw Error('젯슨 사건 형식이 다릅니다.');
@@ -36,4 +36,16 @@ export function decodeEdgeFrame(line){
   if(p?.waiting===true)return null;
   if(typeof p?.captureId!=='string'||p.captureId.length>128||!p.captureId||typeof p?.jpeg!=='string'||p.jpeg.length<4||p.jpeg.length>2700000||!(/^[A-Za-z0-9+/]+={0,2}$/.test(p.jpeg))||!p.jpeg.startsWith('/9j/'))throw Error('JPEG 영상 형식이 다릅니다.');
   return p;
+}
+
+export function validateCameraStatuses(body){
+  if(!body||!Array.isArray(body.cameras)||body.cameras.length<1||body.cameras.length>3)throw Error('카메라 목록 형식이 다릅니다.');
+  const ids=new Set();
+  return body.cameras.map(camera=>{
+    if(typeof camera?.cameraId!=='string'||!/^[A-Za-z0-9_-]{1,16}$/.test(camera.cameraId)||ids.has(camera.cameraId)||typeof camera.cameraLabel!=='string'||!camera.cameraLabel.trim()||camera.cameraLabel.length>60)throw Error('카메라 식별 정보가 다릅니다.');
+    ids.add(camera.cameraId);
+    const status=validateEdgeStatus(camera);
+    if(status.events.some(e=>e.cameraId!==camera.cameraId||e.cameraLabel!==camera.cameraLabel))throw Error('다른 카메라 사건이 섞여 있습니다.');
+    return status;
+  });
 }

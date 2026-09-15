@@ -103,6 +103,20 @@ class ApiTests(unittest.TestCase):
         self.config.update(configVersion=1,captureId='old')
         self.assertEqual(self.call('PUT','/config',self.config)[0],409)
 
+    def test_disabled_floor_clears_geometry_and_never_emits_fall(self):
+        self.config.update(floorMode='disabled',floor=[],floorRegions=[])
+        code,result=self.call('PUT','/config',self.config)
+        self.assertEqual(code,200)
+        config=copy.deepcopy(self.state.config)
+        start=time.monotonic()
+        for i in range(10):self.state.analyze([person()],config,start+i*.5,now=start+i*.5)
+        self.assertEqual(list(self.state.events),[])
+        self.assertEqual(self.state.results,{'1':'unknown'})
+        self.assertEqual(self.state.applied,1)
+        self.assertIsNone(self.state.active_floor())
+        self.config.update(configVersion=1,floorMode='manual')
+        self.assertEqual(self.call('PUT','/config',self.config)[0],400)
+
     def test_invalid_body_and_stale_video(self):
         self.assertEqual(self.call('PUT','/config',[])[0],400)
         self.config['beds'][0]['points']=rectangle(.9,.9,.5,.5)
