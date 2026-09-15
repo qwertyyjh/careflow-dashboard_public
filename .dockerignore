@@ -1,0 +1,13 @@
+.git
+.env*
+.release-state
+.wrangler
+node_modules
+dist
+docs
+db
+standalone
+tests
+*.log
+*.zip
+*.tgz
