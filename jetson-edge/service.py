@@ -155,7 +155,7 @@ class State:
                     source = next((p for p in people if p.get('track') == track), {})
                     evidence = ({'poseClass': source['poseLabel'], 'detectClass': source['detectLabel'],
                                  'teamClass': source['teamLabel'], 'teamConfidence': source['teamConfidence'],
-                                 'inSafeZone': source['inSafeZone'], 'decision': 'three-model-zone-duration'}
+                                 'inSafeZone': source['inSafeZone'], 'decision': 'person-pose-classifier-zone-duration' if source.get('personFallback') else 'three-model-zone-duration'}
                                 if self.require_model_fusion else None)
                     self.events.append(dict(cameraId=self.camera_id, cameraLabel=self.camera_label, id=str(uuid.uuid4()), sequence=self.seq, roomId=config['roomId'], regionId=region,
                                             configVersion=self.version, at=int(time.time()*1000), acknowledged=False,
