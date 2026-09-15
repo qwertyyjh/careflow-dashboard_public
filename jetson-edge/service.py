@@ -407,7 +407,7 @@ def _labels(model):
     return tuple(str(names[index]) for index in sorted(names)) if isinstance(names, dict) else tuple(str(name) for name in names)
 
 
-def inference_loop(state, pose_weights, detect_weights, classifier_dir, stop):
+def inference_loop(state, pose_weights, detect_weights, classifier_dir, stop, fallback_weights=None):
     from cameras import LatestFrames
     states = state if isinstance(state, list) else [state]
     scheduler = LatestFrames(states)
@@ -417,6 +417,9 @@ def inference_loop(state, pose_weights, detect_weights, classifier_dir, stop):
         from model_fusion import BoxTracker, COLAB_LABELS, TeamPoseClassifier, match_detection
         pose_model = YOLO(pose_weights, task='pose')
         detect_model = YOLO(detect_weights, task='detect')
+        fallback_model = YOLO(fallback_weights, task='pose') if fallback_weights else None
+        if fallback_model and (list(getattr(fallback_model.model.model[-1], 'kpt_shape', ())) != [17, 3] or fallback_model.names != {0: 'person'}):
+            raise ValueError('Fallback must be a COCO person pose model')
         if pose_model.task != 'pose' or list(getattr(pose_model.model.model[-1], 'kpt_shape', ())) != [17, 3]:
             raise ValueError('CareFlow requires a COCO-17 pose model')
         if _labels(pose_model) != COLAB_LABELS or _labels(detect_model) != COLAB_LABELS:
@@ -427,7 +430,7 @@ def inference_loop(state, pose_weights, detect_weights, classifier_dir, stop):
             with state.lock:
                 state.model_name = Path(pose_weights).name
                 state.models = {'pose': Path(pose_weights).name, 'detect': Path(detect_weights).name,
-                                'classifier': classifier.engine_name, 'fusion': 'required'}
+                                'classifier': classifier.engine_name, 'fusion': 'required', 'personFallback': Path(fallback_weights).name if fallback_weights else None}
         while not stop.wait(.02):
             state = scheduler.next(time.monotonic())
             if state is None: continue
@@ -443,6 +446,11 @@ def inference_loop(state, pose_weights, detect_weights, classifier_dir, stop):
                 with state.gpu_lock:
                     output = pose_model.predict(frame, imgsz=320, conf=.25, max_det=30, agnostic_nms=True, verbose=False, device=0)[0]
                     detect_output = detect_model.predict(frame, imgsz=320, conf=.25, max_det=30, agnostic_nms=True, verbose=False, device=0)[0]
+                generic = False
+                if fallback_model and (output.boxes is None or len(output.boxes) == 0):
+                    with state.gpu_lock:
+                        output = fallback_model.predict(frame, imgsz=640, conf=.5, max_det=30, verbose=False, device=0)[0]
+                    generic = True
                 detector_items = []
                 if detect_output.boxes is not None:
                     for box, score, cls in zip(detect_output.boxes.xyxyn.cpu().tolist(), detect_output.boxes.conf.cpu().tolist(), detect_output.boxes.cls.cpu().tolist()):
@@ -476,7 +484,7 @@ def inference_loop(state, pose_weights, detect_weights, classifier_dir, stop):
                             if team:
                                 detection.update(team)
                                 people.append(dict(track=int(track), points=points, poseLabel=pose_label,
-                                                   detectLabel=matched['detectLabel'] if matched else None, **team))
+                                                   detectLabel=matched['detectLabel'] if matched else None, personFallback=generic, **team))
                         detections.append(detection)
                 with state.lock:
                     if identity != (state.capture_id, state.version): continue
@@ -511,6 +519,7 @@ def main():
     parser.add_argument('--token-file', required=True)
     parser.add_argument('--weights', required=True)
     parser.add_argument('--detect-weights', required=True)
+    parser.add_argument('--person-fallback-weights', help='Existing COCO person pose model for missed custom detections')
     parser.add_argument('--pose-classifier-dir', required=True)
     parser.add_argument('--device', default='/dev/video0')
     parser.add_argument('--event-device-id', default='careflow-yahboom')
@@ -569,7 +578,7 @@ def main():
                          cameras={state.camera_id: state for state in states}, rtcs=rtcs)
     def resilient_inference(state, pose_weights, detect_weights, classifier_dir, stop):
         while not stop.is_set():
-            inference_loop(state, pose_weights, detect_weights, classifier_dir, stop)
+            inference_loop(state, pose_weights, detect_weights, classifier_dir, stop, args.person_fallback_weights)
             if stop.wait(5): break
 
     if args.floor_weights:

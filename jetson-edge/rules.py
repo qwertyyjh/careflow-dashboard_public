@@ -104,6 +104,29 @@ class Temporal:
         return False
 
 
+def floor_reclining(person, config):
+    """A trained lying posture plus visible reclined torso in manual floor zones.
+
+    Bed membership is determined by saved geometry, not the classifier label's
+    training-location suffix. Bent knees do not imply a seated torso.
+    """
+    if config.get('floorMode') != 'manual' or not str(person.get('teamLabel', '')).startswith('lying_') or person.get('teamConfidence', 0) < .8:
+        return 'unknown'
+    pts = person['points']
+    if len(pts) != 17: return 'unknown'
+    torso = [pts[i] for i in (5, 6, 11, 12)]
+    if any(len(p) < 3 or not all(math.isfinite(v) for v in p[:3]) or p[2] < .6 or not (0 < p[0] < 1 and 0 < p[1] < 1) for p in torso): return 'unknown'
+    norm = [dict(x=p[0], y=p[1]) for p in torso]
+    beds = [b['points'] for b in config['beds']]
+    floors = config.get('floorRegions') or [config['floor']]
+    if any(inside(p,b) or distance(p,b)<.025 for p in norm for b in beds): return 'unknown'
+    if not all(any(inside(p,f) for f in floors) for p in norm): return 'unknown'
+    sx,sy=[sum(p[i] for p in torso[:2])/2 for i in (0,1)]
+    hx,hy=[sum(p[i] for p in torso[2:])/2 for i in (0,1)]
+    dx,dy=abs(sx-hx)*config['width'],abs(sy-hy)*config['height']
+    return 'lying' if dx > 1.2*dy and math.hypot(dx,dy) > config['height']*.07 else 'unknown'
+
+
 def observe(people, config, floor_support=None, require_model_fusion=False):
     if config.get('floorMode') == 'disabled':
         return {b['id']: ('unknown', None) for b in config['beds']}
@@ -132,6 +155,6 @@ def observe(people, config, floor_support=None, require_model_fusion=False):
             if require_model_fusion:
                 # Import here to avoid a module cycle: model_fusion reuses inside().
                 from model_fusion import fuse_observation
-                observation = fuse_observation(observation, p.get('teamLabel'), p.get('poseLabel'), p.get('detectLabel'))
+                observation = floor_reclining(p, config) if p.get('personFallback') else fuse_observation(observation, p.get('teamLabel'), p.get('poseLabel'), p.get('detectLabel'))
             result[region] = (observation, p['track'])
     return result
