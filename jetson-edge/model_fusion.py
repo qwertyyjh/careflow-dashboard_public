@@ -200,6 +200,7 @@ class TeamPoseClassifier:
                 TEAM_LABELS[max(range(len(scores)), key=lambda i: scores[i])] != label):
             raise RuntimeError('team classifier returned invalid probabilities')
         return {'teamLabel': label, 'teamConfidence': round(max(float(v) for v in scores), 4),
+                'teamLyingConfidence': round(sum(float(v) for label, v in zip(TEAM_LABELS, scores) if label.startswith('lying_')), 4),
                 'inSafeZone': bool(vector[0])}
 
     def close(self):

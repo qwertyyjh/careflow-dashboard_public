@@ -156,10 +156,12 @@ class State:
                     evidence = ({'poseClass': source['poseLabel'], 'detectClass': source['detectLabel'],
                                  'teamClass': source['teamLabel'], 'teamConfidence': source['teamConfidence'],
                                  'inSafeZone': source['inSafeZone'], 'decision': 'person-pose-classifier-zone-duration' if source.get('personFallback') else 'three-model-zone-duration'}
-                                if self.require_model_fusion else None)
+                                if self.require_model_fusion and source.get('teamLabel') else None)
                     self.events.append(dict(cameraId=self.camera_id, cameraLabel=self.camera_label, id=str(uuid.uuid4()), sequence=self.seq, roomId=config['roomId'], regionId=region,
                                             configVersion=self.version, at=int(time.time()*1000), acknowledged=False,
                                             kind='fall_suspected', **({'evidence': evidence} if evidence else {})))
+                    if not evidence and source.get('personFallback'):
+                        self.events[-1]['upperBodyEvidence'] = {'method': 'face-shoulders-elbows-manual-floor-duration', 'partialView': True}
                     if self.event_signer:
                         self.events[-1]['jetson'] = self.event_signer(self.events[-1])
 
@@ -483,8 +485,9 @@ def inference_loop(state, pose_weights, detect_weights, classifier_dir, stop, fa
                                 team = classifier.predict(points, beds)
                             if team:
                                 detection.update(team)
+                            if team or generic:
                                 people.append(dict(track=int(track), points=points, poseLabel=pose_label,
-                                                   detectLabel=matched['detectLabel'] if matched else None, personFallback=generic, **team))
+                                                   detectLabel=matched['detectLabel'] if matched else None, personFallback=generic, **(team or {})))
                         detections.append(detection)
                 with state.lock:
                     if identity != (state.capture_id, state.version): continue

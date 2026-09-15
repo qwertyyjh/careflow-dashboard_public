@@ -15,3 +15,30 @@ class RecliningTests(unittest.TestCase):
   self.assertEqual(floor_reclining(p,dict(c,floorMode='disabled')),'unknown')
   self.assertEqual(floor_reclining(p,dict(c,floor=rectangle(.8,.8,.1,.1))),'unknown')
   self.assertEqual(floor_reclining(p,dict(c,beds=[dict(id='1',points=c['floor'])])),'unknown')
+ def test_upright_fallback_rearms_after_three_seconds(self):
+  from rules import observe,Temporal
+  c=dict(floorMode='manual',beds=[dict(id='1',points=rectangle(.05,.1,.55,.3))],floor=rectangle(.01,.45,.98,.54),width=640,height=360)
+  p=person(True);p.update(personFallback=True,teamLabel='standing_out_of_bed',teamConfidence=.95)
+  self.assertEqual(observe([p],c,require_model_fusion=True)['1'][0],'normal')
+  t=Temporal()
+  for i in range(8):t.update('lying',1,i*.5)
+  self.assertTrue(t.latched)
+  for i in range(8,16):t.update(observe([p],c,require_model_fusion=True)['1'][0],1,i*.5)
+  self.assertFalse(t.latched)
+  self.assertEqual(sum(t.update('lying',1,i*.5) for i in range(16,24)),1)
+
+ def test_split_lying_probabilities(self):
+  p=person();p.update(teamLabel='lying_right_out_of_bed',teamConfidence=.66,teamLyingConfidence=.97)
+  c=dict(floorMode='manual',beds=[dict(id='1',points=rectangle(.05,.1,.55,.3))],floor=rectangle(.01,.45,.98,.54),width=640,height=360)
+  self.assertEqual(floor_reclining(p,c),'lying')
+  p['teamLyingConfidence']=.7
+  self.assertEqual(floor_reclining(p,c),'unknown')
+  p.update(teamLabel='sitting_in_bed',teamLyingConfidence=.95)
+  self.assertEqual(floor_reclining(p,c),'unknown')
+ def test_upper_torso_without_legs(self):
+  p=person();p.update(teamLabel='lying_in_bed',teamConfidence=.7,teamLyingConfidence=.95)
+  for i in (13,14,15,16):p['points'][i]=[0,0,0]
+  c=dict(floorMode='manual',beds=[dict(id='1',points=rectangle(.05,.1,.55,.3))],floor=rectangle(.01,.45,.98,.54),width=640,height=360)
+  self.assertEqual(floor_reclining(p,c),'lying')
+  p['points'][11]=[0,0,0]
+  self.assertEqual(floor_reclining(p,c),'unknown')

@@ -104,13 +104,39 @@ class Temporal:
         return False
 
 
+def upper_body_floor(person, config):
+    """Visible face, shoulders and elbows: a partial-view suspicion, not diagnosis.
+
+    Never invent hidden hips or pass zeros into the trained full-body classifier.
+    Two-dimensional zone membership is only an image-space support cue.
+    """
+    if config.get('floorMode') != 'manual' or not person.get('personFallback'): return 'unknown'
+    pts = person.get('points', [])
+    if len(pts) != 17: return 'unknown'
+    visible = [pts[i] for i in (0,5,6,7,8)]
+    if any(len(p)<3 or not all(math.isfinite(v) for v in p[:3]) or p[2]<.65 or not (0<p[0]<1 and 0<p[1]<1) for p in visible): return 'unknown'
+    floor = config.get('floorRegions') or [config['floor']]
+    beds = [b['points'] for b in config['beds']]
+    points = [dict(x=p[0],y=p[1]) for p in visible]
+    if not all(any(inside(p,f) for f in floor) for p in points): return 'unknown'
+    if any(inside(p,b) or distance(p,b)<.025 for p in points for b in beds): return 'unknown'
+    head,left,right,le,re=visible
+    sx,sy=(left[0]+right[0])/2,(left[1]+right[1])/2
+    dx,dy=abs(head[0]-sx)*config['width'],abs(head[1]-sy)*config['height']
+    if dx <= 1.5*dy or math.hypot(dx,dy)<config['height']*.04: return 'unknown'
+    # Elbows must extend away from the face along the reclined upper-body axis.
+    ex,ey=(le[0]+re[0])/2,(le[1]+re[1])/2
+    dot=((sx-head[0])*config['width'])*((ex-sx)*config['width'])+((sy-head[1])*config['height'])*((ey-sy)*config['height'])
+    return 'lying' if dot > 0 else 'unknown'
+
+
 def floor_reclining(person, config):
     """A trained lying posture plus visible reclined torso in manual floor zones.
 
     Bed membership is determined by saved geometry, not the classifier label's
     training-location suffix. Bent knees do not imply a seated torso.
     """
-    if config.get('floorMode') != 'manual' or not str(person.get('teamLabel', '')).startswith('lying_') or person.get('teamConfidence', 0) < .8:
+    if config.get('floorMode') != 'manual' or not str(person.get('teamLabel', '')).startswith('lying_') or person.get('teamLyingConfidence', person.get('teamConfidence', 0)) < .8:
         return 'unknown'
     pts = person['points']
     if len(pts) != 17: return 'unknown'
@@ -136,6 +162,9 @@ def observe(people, config, floor_support=None, require_model_fusion=False):
     for person in people:
         pts = person['points']
         hips = [pts[i] for i in (11, 12) if len(pts) == 17 and len(pts[i]) >= 3 and pts[i][2] >= .35]
+        partial = upper_body_floor(person, config) == 'lying'
+        if not hips and partial:
+            hips = [pts[5], pts[6]]
         if not hips or person.get('track') is None:
             ambiguous = True; continue
         center = dict(x=sum(p[0] for p in hips)/len(hips), y=sum(p[1] for p in hips)/len(hips))
@@ -155,6 +184,13 @@ def observe(people, config, floor_support=None, require_model_fusion=False):
             if require_model_fusion:
                 # Import here to avoid a module cycle: model_fusion reuses inside().
                 from model_fusion import fuse_observation
-                observation = floor_reclining(p, config) if p.get('personFallback') else fuse_observation(observation, p.get('teamLabel'), p.get('poseLabel'), p.get('detectLabel'))
+                if p.get('personFallback'):
+                    # A confirmed upright recovery must re-arm the existing
+                    # three-second latch, just as it does for custom models.
+                    observation = 'normal' if observation == 'normal' and p.get('teamLabel') == 'standing_out_of_bed' and p.get('teamConfidence', 0) >= .8 else floor_reclining(p, config)
+                    if observation == 'unknown' and not any(len(p['points'][i]) >= 3 and p['points'][i][2] >= .35 for i in (11,12)):
+                        observation = upper_body_floor(p, config)
+                else:
+                    observation = fuse_observation(observation, p.get('teamLabel'), p.get('poseLabel'), p.get('detectLabel'))
             result[region] = (observation, p['track'])
     return result
