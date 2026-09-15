@@ -150,7 +150,10 @@ def floor_reclining(person, config):
     sx,sy=[sum(p[i] for p in torso[:2])/2 for i in (0,1)]
     hx,hy=[sum(p[i] for p in torso[2:])/2 for i in (0,1)]
     dx,dy=abs(sx-hx)*config['width'],abs(sy-hy)*config['height']
-    return 'lying' if dx > 1.2*dy and math.hypot(dx,dy) > config['height']*.07 else 'unknown'
+    # Camera-facing reclining projects vertically too. Require stronger trained
+    # lying evidence when the side-view horizontal cue is absent.
+    orientation_supported = dx > 1.2*dy or person.get('teamLyingConfidence', 0) >= .95
+    return 'lying' if orientation_supported and math.hypot(dx,dy) > config['height']*.07 else 'unknown'
 
 
 def observe(people, config, floor_support=None, require_model_fusion=False):

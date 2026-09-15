@@ -42,3 +42,18 @@ class RecliningTests(unittest.TestCase):
   self.assertEqual(floor_reclining(p,c),'lying')
   p['points'][11]=[0,0,0]
   self.assertEqual(floor_reclining(p,c),'unknown')
+
+ def test_camera_facing_reclining_requires_strong_lying_evidence(self):
+  import json
+  from pathlib import Path
+  from rules import Temporal
+  x=json.loads((Path(__file__).parent/'fixtures'/'camera-facing-reclining.json').read_text())
+  p=dict(points=x['points'],teamLabel='lying_right_out_of_bed',teamConfidence=.58,teamLyingConfidence=.9999)
+  self.assertEqual(floor_reclining(p,x['config']),'lying')
+  t=Temporal()
+  self.assertFalse(any(t.update('lying',1,i*.5) for i in range(6)))
+  self.assertTrue(t.update('lying',1,3))
+  p['teamLyingConfidence']=.8
+  self.assertEqual(floor_reclining(p,x['config']),'unknown')
+  p.update(teamLabel='sitting_in_bed',teamLyingConfidence=.9999)
+  self.assertEqual(floor_reclining(p,x['config']),'unknown')
