@@ -27,6 +27,7 @@ import {
   sendPasswordResetEmail,
   signInWithEmailAndPassword,
   signInWithPopup,
+  signInWithRedirect,
   signOut as identitySignOut,
   updateProfile,
 } from "firebase/auth";
@@ -591,11 +592,22 @@ const dbErrorLabels: Record<string, string> = {
   "42501": "DB 권한 없음",
   PGRST116: "조회 결과가 없음",
 };
+const firebaseAuthErrorLabels: Record<string, string> = {
+  "auth/email-already-in-use": "이 이메일은 Firebase Authentication에 이미 등록되어 있습니다",
+  "auth/network-request-failed": "Firebase Authentication 네트워크 요청에 실패했습니다",
+  "auth/unauthorized-domain": "Firebase Authentication 허용 도메인이 아닙니다",
+  "auth/popup-blocked": "브라우저가 Firebase 로그인 팝업을 차단했습니다",
+  "auth/cancelled-popup-request": "Firebase 로그인 팝업 요청이 취소되었습니다",
+  "auth/invalid-api-key": "Firebase Authentication API 키 설정이 올바르지 않습니다",
+  "auth/invalid-credential": "Firebase Authentication 인증 정보가 올바르지 않습니다",
+  "auth/user-disabled": "Firebase Authentication 계정이 비활성화되어 있습니다",
+};
 function formatDbError(error: DbErrorLike | null | undefined) {
-  if (!error) return "알 수 없는 DB 오류";
+  if (!error) return "알 수 없는 Google Cloud DB 오류";
+  const authLabel = error.code ? firebaseAuthErrorLabels[error.code] : undefined;
   const code = error.code
-    ? `오류 코드 ${error.code}(${dbErrorLabels[error.code] ?? "Supabase DB 오류"})`
-    : "오류 코드 없음(일반 DB 오류)";
+    ? `오류 코드 ${error.code}(${authLabel ?? dbErrorLabels[error.code] ?? (error.code.startsWith("auth/") ? "Firebase Authentication 오류" : "Google Cloud SQL 오류")})`
+    : "오류 코드 없음(일반 Google Cloud DB 오류)";
   const constraint = error.message?.includes("patients_status_check")
     ? "환자 상태 값은 입원·전원·퇴원 중 하나여야 합니다."
     : "";
@@ -4144,7 +4156,7 @@ function ExcelWorkspace({
         });
       if (saved.error) throw saved.error;
       setMessage(
-        "SAMPLE XLSX가 생성되어 기기 로컬과 비공개 Supabase Storage·DB 보관함에 저장되었습니다.",
+        "SAMPLE XLSX가 생성되어 기기 로컬과 Google Cloud SQL·Cloud Storage 보관함에 저장되었습니다.",
       );
       await onSaved();
     } catch (error) {
@@ -4539,7 +4551,7 @@ function InputPanel({
       return;
     }
     event.currentTarget.reset();
-    setMessage("SAMPLE MOCKUP 데이터가 Supabase DB에 저장되었습니다.");
+    setMessage("SAMPLE MOCKUP 데이터가 Google Cloud SQL 데이터베이스에 저장되었습니다.");
     await onSaved();
   }
   const fields =
@@ -5499,13 +5511,21 @@ function accountEmailFontSize(email: string) {
 
 function formatAuthError(error: DbErrorLike | null | undefined) {
   const message = error?.message ?? "";
+  if (error?.code === "auth/email-already-in-use")
+    return "이 이메일은 Firebase Authentication에 이미 등록되어 있습니다. 로그인 탭에서 로그인해 주세요.";
+  if (error?.code === "auth/network-request-failed")
+    return "Firebase Authentication 서버에 연결하지 못했습니다. 젯슨의 인터넷 연결과 날짜·시간을 확인한 뒤 다시 시도해 주세요.";
+  if (error?.code === "auth/unauthorized-domain")
+    return "이 웹사이트 주소가 Google 로그인 허용 도메인에 등록되지 않았습니다. 관리자에게 Firebase authorized domain 설정을 요청해 주세요.";
+  if (error?.code === "auth/popup-blocked")
+    return "브라우저가 로그인 팝업을 차단했습니다. 리디렉션 방식으로 다시 시도해 주세요.";
   if (/invalid api key/i.test(message))
         return "Identity Platform 인증 설정 오류입니다. 관리자에게 설정 확인을 요청해 주세요.";
   if (/invalid login credentials/i.test(message))
     return "아이디 또는 비밀번호가 올바르지 않습니다.";
   if (/아이디 또는 비밀번호가 올바르지 않습니다/.test(message))
     return "아이디 또는 비밀번호가 올바르지 않습니다.";
-  if (/user already registered/i.test(message))
+  if (/user already registered|email-already-in-use/i.test(message))
     return "이미 가입된 이메일입니다. 로그인 탭을 이용해 주세요.";
   if (/password should be at least/i.test(message))
     return "비밀번호는 8자 이상 입력해 주세요.";
@@ -6036,8 +6056,30 @@ function AuthScreen({
     setBusy(true);
     setMessage("");
     try {
+      const userAgent = typeof navigator === "undefined" ? "" : navigator.userAgent;
+      // Jetson's Chromium frequently blocks the auxiliary popup. Starting
+      // with redirect preserves the click gesture and avoids a blank popup.
+      if (/(?:Chromium|Chrome)\//i.test(userAgent) && !/Edg\//i.test(userAgent)) {
+        setMessage("Google 로그인 화면으로 이동합니다…");
+        await signInWithRedirect(identityAuth, googleProvider);
+        return;
+      }
       await signInWithPopup(identityAuth, googleProvider);
     } catch (error) {
+      const code = (error as DbErrorLike).code;
+      // Chromium on the Jetson can block the auxiliary Google popup even
+      // though the same OAuth flow is valid. Redirect keeps the user gesture
+      // and does not weaken TLS or authentication checks.
+      if (code === "auth/popup-blocked" || code === "auth/cancelled-popup-request") {
+        try {
+          await signInWithRedirect(identityAuth, googleProvider);
+          return;
+        } catch (redirectError) {
+          setMessage(`Google 로그인 실패: ${formatAuthError(redirectError as DbErrorLike)}`);
+          setBusy(false);
+          return;
+        }
+      }
       setMessage(`Google 로그인 실패: ${formatAuthError(error as DbErrorLike)}`);
       setBusy(false);
     }

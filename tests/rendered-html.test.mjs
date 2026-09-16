@@ -47,6 +47,11 @@ test("contains the requested interactive feature markers", async () => {
   assert.match(page, /acknowledged_at/);
   assert.match(page, /identityAuth/);
   assert.match(page, /signInWithPopup/);
+  assert.match(page, /firebaseAuthErrorLabels/);
+  assert.match(page, /auth\/email-already-in-use/);
+  assert.match(page, /Firebase Authentication 서버에 연결하지 못했습니다/);
+  assert.match(page, /Google Cloud SQL 데이터베이스/);
+  assert.doesNotMatch(page, /Supabase DB 오류/);
   assert.match(page, /sendEmailVerification/);
   assert.match(page, /window\.matchMedia\("\(min-width: 1101px\)"\)/);
 });
