@@ -50,6 +50,28 @@ def overlap(a, b):
     return True
 
 
+def supported_by_regions(points, regions):
+    """Accept a reclining body whose visible joints are mostly on the floor.
+
+    A floor polygon is an image-space support cue, so a keypoint on its edge
+    or hidden by the body must not erase otherwise consistent floor evidence.
+    The torso center still has to be inside the saved floor region and at least
+    three of the four side-view joints must be supported. This is only used
+    after the horizontal/straight posture checks and never overrides bed
+    overlap exclusions.
+    """
+    if not points or not regions:
+        return False
+    flags = [any(inside(point, region) for region in regions) for point in points]
+    if all(flags):
+        return True
+    if len(points) != 4 or sum(flags) < 3:
+        return False
+    torso = dict(x=(points[0]['x'] + points[1]['x']) / 2,
+                 y=(points[0]['y'] + points[1]['y']) / 2)
+    return any(inside(torso, region) for region in regions)
+
+
 def classify(points, beds, floor, width, height, extra_floors=(), floor_support=None):
     """COCO 17 normalized keypoints [x,y,confidence]; ambiguous/occluded => unknown."""
     if len(points) != 17:
@@ -74,18 +96,20 @@ def classify(points, beds, floor, width, height, extra_floors=(), floor_support=
         if any(inside(p, bed) or distance(p, bed) < .025 for bed in beds for p in norm):
             results.append('unknown'); continue
         horizontal = abs(s[0]-h[0]) > 1.5*abs(s[1]-h[1]) and abs(h[0]-a[0]) > 1.5*abs(h[1]-a[1])
-        supported = floor_support(norm) if floor_support is not None else any(all(inside(p, area) for p in norm) for area in [floor, *extra_floors])
+        supported = (floor_support(norm) if floor_support is not None else
+                     supported_by_regions(norm, [floor, *extra_floors]))
         results.append('lying' if horizontal and straight and supported else 'unknown')
     return results[0] if results and all(r == results[0] for r in results) else 'unknown'
 
 
 class Temporal:
-    def __init__(self):
+    def __init__(self, max_gap=.75):
         self.last = self.since = self.recovery = self.track = None
         self.latched = False
+        self.max_gap = max(.75, float(max_gap))
 
     def update(self, observation, track, now):
-        if self.last is not None and (now <= self.last or now-self.last > .75) or track != self.track:
+        if self.last is not None and (now <= self.last or now-self.last > self.max_gap) or track != self.track:
             self.since = self.recovery = None
         self.last, self.track = now, track
         if observation == 'unknown':
@@ -118,7 +142,10 @@ def upper_body_floor(person, config):
     floor = config.get('floorRegions') or [config['floor']]
     beds = [b['points'] for b in config['beds']]
     points = [dict(x=p[0],y=p[1]) for p in visible]
-    if not all(any(inside(p,f) for f in floor) for p in points): return 'unknown'
+    if sum(any(inside(p, f) for f in floor) for p in points) < 4: return 'unknown'
+    torso = dict(x=(points[1]['x'] + points[2]['x']) / 2,
+                 y=(points[1]['y'] + points[2]['y']) / 2)
+    if not any(inside(torso, f) for f in floor): return 'unknown'
     if any(inside(p,b) or distance(p,b)<.025 for p in points for b in beds): return 'unknown'
     head,left,right,le,re=visible
     sx,sy=(left[0]+right[0])/2,(left[1]+right[1])/2
@@ -146,7 +173,7 @@ def floor_reclining(person, config):
     beds = [b['points'] for b in config['beds']]
     floors = config.get('floorRegions') or [config['floor']]
     if any(inside(p,b) or distance(p,b)<.025 for p in norm for b in beds): return 'unknown'
-    if not all(any(inside(p,f) for f in floors) for p in norm): return 'unknown'
+    if not supported_by_regions(norm, floors): return 'unknown'
     sx,sy=[sum(p[i] for p in torso[:2])/2 for i in (0,1)]
     hx,hy=[sum(p[i] for p in torso[2:])/2 for i in (0,1)]
     dx,dy=abs(sx-hx)*config['width'],abs(sy-hy)*config['height']

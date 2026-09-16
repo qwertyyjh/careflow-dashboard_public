@@ -4,7 +4,7 @@ import {createRequire} from 'node:module';const express=createRequire(new URL('.
 import {readFile,mkdir,rm,access} from 'node:fs/promises';import path from 'node:path';import {spawn} from 'node:child_process';
 const owner=process.env.RELAY_OWNER_UID,cert=process.env.RELAY_TLS_CERT,key=process.env.RELAY_TLS_KEY;
 if(!owner||!cert||!key)throw new Error('Set RELAY_OWNER_UID, RELAY_TLS_CERT, RELAY_TLS_KEY before starting.');
-const project='project-20214079-3e84-4fbb-b9e';const origins=new Set(['https://careflow-dashboard2.abraham0925.chatgpt.site']);
+const project='project-20214079-3e84-4fbb-b9e';const origins=new Set(['https://careflow-dashboard2.abraham0925.chatgpt.site','https://careflow-dashboard2-web-f6maldwbfa-du.a.run.app']);
 const allowed=new Set((process.env.RELAY_ALLOWED_HOSTS||'').split(',').map(s=>s.trim()).filter(Boolean));
 if(!allowed.size)throw new Error('Set exact camera IPv4 in RELAY_ALLOWED_HOSTS.');
 const app=express();let keys=null,keyExpiry=0,session=null,creating=false;

@@ -1,9 +1,11 @@
 import { identityAuth } from '../identity-client';
-// Always bypass Sites API/D1: small JSON requests go directly to Google Cloud.
+// Keep the browser-to-backend hop same-origin. The app route forwards only the
+// authenticated JSON request to Cloud Run, so a newly issued web origin cannot
+// be blocked by a stale backend CORS allow-list. Video never passes through it.
 export const FALL_API_ORIGIN = 'https://careflow-backend-test-482750088123.asia-northeast3.run.app';
-// Local preview uses the existing authenticated same-origin proxy. Production
-// keeps direct Cloud Run JSON calls; no video passes through this API.
-export function cameraApiOrigin(){return typeof location!=='undefined'&&['localhost','127.0.0.1','[::1]','::1'].includes(location.hostname)?'':FALL_API_ORIGIN;}
+// Retain the Cloud Run origin as an explicit diagnostic/reference value, while
+// normal browser requests use the authenticated same-origin proxy.
+export function cameraApiOrigin(){return '';}
 export async function fallRequest(path: string, body?: unknown) {
   const token=await identityAuth?.currentUser?.getIdToken();
   if(!token) throw new Error('로그인이 필요합니다.');

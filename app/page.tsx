@@ -3138,6 +3138,9 @@ function Dashboard({
         <div className="ward-map-room-grid">
           {activeWardMap.rooms.map((room) => {
             const roomInfo = rooms.find((item) => item.room.endsWith(room.replace("호", "")));
+            const roomPatients = allStore.patients
+              .filter((patient) => patient.room.endsWith(room.replace("호", "")))
+              .sort((a, b) => a.bed.localeCompare(b.bed, undefined, { numeric: true }));
             return (
               <button
                 key={room}
@@ -3148,6 +3151,15 @@ function Dashboard({
               >
                 <b>{room}</b>
                 <small>{roomInfo ? `SAMPLE ${roomInfo.count}/${roomInfo.beds}명` : "SAMPLE 상태 확인"}</small>
+                <span className="ward-map-patients" aria-label={`${room} SAMPLE 환자 ${roomPatients.length}명`}>
+                  {roomPatients.map((patient) => (
+                    <span className="ward-map-patient" key={patient.id} title={`${patient.display_name} · ${patient.bed}번`}>
+                      <I n="user" />
+                      <span>{patient.bed.replace(/\D/g, "")}번</span>
+                    </span>
+                  ))}
+                  {!roomPatients.length && <span className="ward-map-empty">빈 침상</span>}
+                </span>
               </button>
             );
           })}

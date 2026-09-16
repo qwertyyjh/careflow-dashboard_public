@@ -23,6 +23,15 @@ def person(standing=False, shift=0):
     return dict(track=1, points=pts)
 
 
+def floor_edge_person():
+    """Image-2-like reclining body with one ankle just beyond the zone edge."""
+    pts = [[0, 0, 0] for _ in range(17)]
+    values = [[.78, .68], [.86, .70], [.93, .73], [.99, .76]]
+    for ids in ((5, 11, 13, 15), (6, 12, 14, 16)):
+        for i, (x, y) in zip(ids, values): pts[i] = [x, y, .95]
+    return dict(track=1, points=pts)
+
+
 class RulesTests(unittest.TestCase):
     def setUp(self):
         self.bed=rectangle(.05,.1,.55,.3)
@@ -66,6 +75,24 @@ class RulesTests(unittest.TestCase):
         self.assertEqual(classify(person(shift=-.5)['points'],[self.bed],right,640,360,[self.floor]),'normal')
         narrow=rectangle(.05,.65,.18,.25)
         self.assertEqual(classify(person()['points'],[self.bed],right,640,360,[narrow]),'unknown')
+
+    def test_floor_edge_reclining_body_is_supported_without_turning_bed_lie_into_fall(self):
+        right=rectangle(.7,.5,.28,.48)
+        self.assertEqual(classify(floor_edge_person()['points'],[self.bed],right,640,360),'lying')
+        self.assertEqual(classify(person(shift=-.5)['points'],[self.bed],right,640,360,[self.floor]),'normal')
+
+    def test_model_fusion_accepts_image_two_style_fallback_for_three_seconds(self):
+        config=dict(beds=[dict(id='1',points=self.bed)],floor=self.floor,width=640,height=360,floorMode='manual')
+        candidate=floor_edge_person()
+        candidate.update(personFallback=True,teamLabel='lying_out_of_bed',teamConfidence=.96,
+                         teamLyingConfidence=.96,poseLabel='supine_in_bed',detectLabel='supine_in_bed',
+                         inSafeZone=False)
+        self.assertEqual(observe([candidate],config,require_model_fusion=True)['1'][0],'lying')
+        inside_bed=person(shift=-.5)
+        inside_bed.update(personFallback=True,teamLabel='lying_in_bed',teamConfidence=.96,
+                          teamLyingConfidence=.96,poseLabel='supine_in_bed',detectLabel='supine_in_bed',
+                          inSafeZone=True)
+        self.assertEqual(observe([inside_bed],config,require_model_fusion=True)['1'][0],'unknown')
 
     def test_multiple_people_do_not_merge(self):
         c=dict(beds=[dict(id='1',points=self.bed)],floor=self.floor,width=640,height=360)
@@ -152,7 +179,7 @@ class ApiTests(unittest.TestCase):
     def test_slow_inference_cannot_fire(self):
         self.assertEqual(self.call('PUT','/config',self.config)[0],200)
         start=time.monotonic()
-        for n in range(20): self.state.analyze([person()],self.state.config,start+n*.5,now=start+n*.5+1)
+        for n in range(20): self.state.analyze([person()],self.state.config,start+n*.5,now=start+n*.5+2)
         self.assertEqual(len(self.state.events),0)
         self.assertEqual(self.state.results,{'1':'unknown'})
 

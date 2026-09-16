@@ -21,6 +21,9 @@ from urllib.parse import urlsplit
 from rules import Temporal, observe, valid_polygon, overlap
 from zone_storage import camera_signature, save_zones, load_zones
 
+MAX_ANALYSIS_AGE = 1.5
+DETECTION_STALE_AGE = 1.5
+
 
 class State:
     def __init__(self, zones_path=None, auto_floor=False, require_model_fusion=False, camera_id="camera-1", camera_label="카메라 1"):
@@ -46,6 +49,9 @@ class State:
         self.applied = 0
         self.results = {}
         self.detections, self.detections_at = [], 0
+        self.inference_ms = None
+        self.analysis_frame_age_ms = None
+        self.detection_reason = '모델 분석 대기'
         self.model_name = ''
         self.models = {}
         self.require_model_fusion = require_model_fusion
@@ -70,7 +76,10 @@ class State:
                         modelFile=self.model_name,
                         models=copy.deepcopy(self.models),
                         autoFloor=dict(available=self.auto_floor, state=self.floor_status if self.active_floor() is not None or self.floor_status != 'ready' else 'uncertain', coverage=round(float(self.active_floor().mean()),4) if self.active_floor() is not None else 0),
-                        detections=copy.deepcopy(self.detections) if now-self.detections_at < .75 else [],
+                        detections=copy.deepcopy(self.detections) if now-self.detections_at < DETECTION_STALE_AGE else [],
+                        inferenceMs=self.inference_ms,
+                        analysisFrameAgeMs=self.analysis_frame_age_ms,
+                        detectionReason=self.detection_reason,
                         holdSeconds={key: round(min(3, max(0, rule.last-rule.since)), 1)
                                      for key, rule in self.rules.items()
                                      if fresh and rule.since is not None and rule.last is not None},
@@ -118,7 +127,7 @@ class State:
             self.version += 1
             self.config = next_config
             self.floor_mask, self.floor_at, self.floor_status = None, 0, 'loading'
-            self.rules = {b['id']: Temporal() for b in beds}
+            self.rules = {b['id']: Temporal(max_gap=MAX_ANALYSIS_AGE) for b in beds}
             self.applied, self.analysis_at, self.results = 0, 0, {}
             self.error = '젯슨의 새 구역 적용 대기'
             return 200, self.snapshot()
@@ -144,11 +153,23 @@ class State:
                 return
             from auto_floor import mask_support
             support = (lambda points: mask_support(self.active_floor(), points)) if config.get('floorMode') == 'auto' else None
-            result = observe(people, config, support, self.require_model_fusion) if now-captured_at <= .75 else {b['id']: ('unknown', None) for b in config['beds']}
+            frame_age = max(0, now-captured_at)
+            result = observe(people, config, support, self.require_model_fusion) if frame_age <= MAX_ANALYSIS_AGE else {b['id']: ('unknown', None) for b in config['beds']}
             self.applied = self.version
             self.analysis_at = now
+            self.analysis_frame_age_ms = round(frame_age*1000)
             self.error = '바닥 구역 없음 · 낙상 판정 중지' if config.get('floorMode') == 'disabled' else '측면 영상 분석 중 · 판단 불가는 정상 판정이 아닙니다'
             self.results = {key: value[0] for key, value in result.items()}
+            if frame_age > MAX_ANALYSIS_AGE:
+                self.detection_reason = '분석 프레임 지연 · 최신 프레임 재시도 중'
+            elif not people:
+                self.detection_reason = '사람 관절·분류 결과 없음 · fallback 모델 또는 카메라 각도 확인 필요'
+            elif any(value[0] == 'lying' for value in result.values()):
+                self.detection_reason = '침대 밖 눕기 후보 · 3초 유지 확인 중'
+            elif all(value[0] == 'normal' for value in result.values()):
+                self.detection_reason = '사람 자세 판단 가능'
+            else:
+                self.detection_reason = '사람은 검출됨 · 자세·구역·모델 결합 조건 보류'
             for region, (observation, track) in result.items():
                 if self.rules[region].update(observation, track, captured_at):
                     self.seq += 1
@@ -409,6 +430,19 @@ def _labels(model):
     return tuple(str(names[index]) for index in sorted(names)) if isinstance(names, dict) else tuple(str(name) for name in names)
 
 
+def _needs_person_fallback(output):
+    """Use the generic COCO pose model when custom pose evidence is unusable."""
+    if output.boxes is None or len(output.boxes) == 0 or output.keypoints is None:
+        return True
+    confidence = getattr(output.keypoints, 'conf', None)
+    if confidence is None:
+        return True
+    rows = confidence.cpu().tolist()
+    # A box without enough usable joints cannot reach the team classifier or
+    # the floor posture rule and must not be reported as "no person".
+    return not any(sum(float(score) >= .35 for score in row) >= 6 for row in rows)
+
+
 def inference_loop(state, pose_weights, detect_weights, classifier_dir, stop, fallback_weights=None):
     from cameras import LatestFrames
     states = state if isinstance(state, list) else [state]
@@ -420,7 +454,7 @@ def inference_loop(state, pose_weights, detect_weights, classifier_dir, stop, fa
         pose_model = YOLO(pose_weights, task='pose')
         detect_model = YOLO(detect_weights, task='detect')
         fallback_model = YOLO(fallback_weights, task='pose') if fallback_weights else None
-        if fallback_model and (list(getattr(fallback_model.model.model[-1], 'kpt_shape', ())) != [17, 3] or fallback_model.names != {0: 'person'}):
+        if fallback_model and (list(getattr(fallback_model.model.model[-1], 'kpt_shape', ())) != [17, 3] or _labels(fallback_model) != ('person',)):
             raise ValueError('Fallback must be a COCO person pose model')
         if pose_model.task != 'pose' or list(getattr(pose_model.model.model[-1], 'kpt_shape', ())) != [17, 3]:
             raise ValueError('CareFlow requires a COCO-17 pose model')
@@ -436,6 +470,7 @@ def inference_loop(state, pose_weights, detect_weights, classifier_dir, stop, fa
         while not stop.wait(.02):
             state = scheduler.next(time.monotonic())
             if state is None: continue
+            inference_started = time.monotonic()
             try:
                 with state.lock:
                     frame, at, config = state.frame, state.frame_at, copy.deepcopy(state.config)
@@ -449,9 +484,9 @@ def inference_loop(state, pose_weights, detect_weights, classifier_dir, stop, fa
                     output = pose_model.predict(frame, imgsz=320, conf=.25, max_det=30, agnostic_nms=True, verbose=False, device=0)[0]
                     detect_output = detect_model.predict(frame, imgsz=320, conf=.25, max_det=30, agnostic_nms=True, verbose=False, device=0)[0]
                 generic = False
-                if fallback_model and (output.boxes is None or len(output.boxes) == 0):
+                if fallback_model and _needs_person_fallback(output):
                     with state.gpu_lock:
-                        output = fallback_model.predict(frame, imgsz=640, conf=.5, max_det=30, verbose=False, device=0)[0]
+                        output = fallback_model.predict(frame, imgsz=384, conf=.25, max_det=30, agnostic_nms=True, verbose=False, device=0)[0]
                     generic = True
                 detector_items = []
                 if detect_output.boxes is not None:
@@ -492,6 +527,11 @@ def inference_loop(state, pose_weights, detect_weights, classifier_dir, stop, fa
                 with state.lock:
                     if identity != (state.capture_id, state.version): continue
                     state.detections, state.detections_at = detections, at
+                    state.inference_ms = round((time.monotonic()-inference_started)*1000)
+                    if not detections:
+                        state.detection_reason = '사람 검출 상자 없음 · fallback 모델 또는 카메라 각도 확인 필요'
+                    elif not people:
+                        state.detection_reason = '사람 상자는 있음 · 관절 신뢰도 또는 자세 분류 결과 부족'
                 if config: state.analyze(people, config, at)
             except Exception:
                 # A bad camera/frame must not stop the other cameras.
@@ -499,7 +539,7 @@ def inference_loop(state, pose_weights, detect_weights, classifier_dir, stop, fa
                     state.error = '이 카메라 분석 실패 · 입력·모델 상태를 확인하세요'
                     state.analysis_at = 0
                     state.detections, state.detections_at = [], 0
-                    state.rules = {b['id']: Temporal() for b in (state.config or {}).get('beds', [])}
+                    state.rules = {b['id']: Temporal(max_gap=MAX_ANALYSIS_AGE) for b in (state.config or {}).get('beds', [])}
                 trackers.pop(state.camera_id, None)
                 identities.pop(state.camera_id, None)
     except Exception as exc:
@@ -541,6 +581,9 @@ def main():
     if not Path(args.weights).is_file(): parser.error('기존 YOLOv8-Pose 모델 파일이 필요합니다. 자동 다운로드하지 않습니다.')
     if not Path(args.detect_weights).is_file(): parser.error('Colab YOLOv8 객체 탐지 모델 파일이 필요합니다. 자동 다운로드하지 않습니다.')
     if not Path(args.pose_classifier_dir).is_dir(): parser.error('팀장 TensorRT 자세 분류기 폴더가 필요합니다.')
+    fallback_weights = args.person_fallback_weights if args.person_fallback_weights and Path(args.person_fallback_weights).is_file() else None
+    if args.person_fallback_weights and fallback_weights is None:
+        print('CareFlow Jetson: fallback Pose 모델 없음 · 사용자 Pose 모델만 사용합니다.', flush=True)
     from model_fusion import file_sha256
     if file_sha256(args.weights) != 'b96a150c96ca80e552f909209c4e05c07efdbb8ee7bf63f3338ac17ba12cc23e':
         parser.error('검토한 Colab YOLOv8-Pose 모델과 파일 지문이 다릅니다.')
@@ -579,9 +622,9 @@ def main():
         allowed_users = {u.lower() for u in users}
     server = make_server(states[0], token, set(args.origin), args.port, allowed_users=allowed_users,
                          cameras={state.camera_id: state for state in states}, rtcs=rtcs)
-    def resilient_inference(state, pose_weights, detect_weights, classifier_dir, stop):
+    def resilient_inference(state, pose_weights, detect_weights, classifier_dir, stop, fallback):
         while not stop.is_set():
-            inference_loop(state, pose_weights, detect_weights, classifier_dir, stop, args.person_fallback_weights)
+            inference_loop(state, pose_weights, detect_weights, classifier_dir, stop, fallback)
             if stop.wait(5): break
 
     if args.floor_weights:
@@ -608,7 +651,7 @@ def main():
     for state, definition in zip(states, definitions):
         threading.Thread(target=resilient_capture, args=(state, definition["device"], stop), daemon=True).start()
     threading.Thread(target=resilient_inference,
-                     args=(states, args.weights, args.detect_weights, args.pose_classifier_dir, stop), daemon=True).start()
+                     args=(states, args.weights, args.detect_weights, args.pose_classifier_dir, stop, fallback_weights), daemon=True).start()
     print('CareFlow Jetson: 127.0.0.1:%s · Tailscale Serve로 연결 · 새 구역 지정 필요' % args.port)
     try: server.serve_forever()
     except KeyboardInterrupt: pass
