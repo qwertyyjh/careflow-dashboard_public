@@ -20,7 +20,7 @@ export default function JetsonLiveVideo({visible,captureId,onReady,cameraId}:{vi
     let lastFrame=0,lastSnapshot=0,connectedAt=performance.now(),frames=0,count=0,lastTime=performance.now(),frameCallback=0,lastVideoTime=-1;
     let retryAt=0,probing=false;
     let onscreen=true,attempt=0,checking=false,lastStats=0,previousDelay=0,previousEmitted=0,slowSamples=0;
-    const observer=new IntersectionObserver(entries=>{onscreen=entries[0]?.isIntersecting??false;if(mode==='snapshot'){if(onscreen&&!document.hidden)poller.start();else poller.stop();}});
+    const observer=new IntersectionObserver(entries=>{onscreen=entries[0]?.isIntersecting??false;if(!onscreen||document.hidden)pauseVideo();else if(mode==='snapshot'){poller.start();retryAt=0;}});
     observer.observe(el);
     function preserveFrame(){
       if(!lastFrame||!el.videoWidth||!el.videoHeight)return;
@@ -109,9 +109,14 @@ export default function JetsonLiveVideo({visible,captureId,onReady,cameraId}:{vi
       }
     }
     restart.current=()=>void start();
-    const resume=()=>{if(disposed)return;if(document.hidden){poller.stop();return;}if(mode==='snapshot'&&onscreen)poller.start();else if(mode==='rtc'){connectedAt=performance.now();void el.play().catch(()=>{});}};
+    function pauseVideo(){
+      if(disposed||mode==='blocked')return;
+      preserveFrame();poller.stop();closePeer();probing=false;mode='snapshot';lastSnapshot=0;retryAt=0;
+      setUseFrame(true);setFps(0);readyCallback.current(false);setMessage('화면을 다시 보면 최신 영상을 연결합니다.');
+    }
+    const resume=()=>{if(disposed)return;if(document.hidden||!onscreen){pauseVideo();return;}if(mode==='snapshot'){poller.start();retryAt=0;}else if(mode==='rtc'){connectedAt=performance.now();void el.play().catch(()=>{});}};
     document.addEventListener('visibilitychange',resume);window.addEventListener('online',resume);
-    void start();
+    if(!document.hidden)void start();else pauseVideo();
     return()=>{disposed=true;poller.stop();observer.disconnect();document.removeEventListener('visibilitychange',resume);window.removeEventListener('online',resume);clearInterval(monitor);if(frameCallback)el.cancelVideoFrameCallback?.(frameCallback);restart.current=()=>{};closePeer();readyCallback.current(false);};
   },[session.connection,visible,captureId,targetCamera]);
   return <>
