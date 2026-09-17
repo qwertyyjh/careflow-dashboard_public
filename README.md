@@ -6,7 +6,7 @@
 
 > 병실 현황부터 낙상 의심 알림과 조치 기록까지, 돌봄에 필요한 정보를 한 화면에서 확인합니다.
 
-[웹사이트](https://careflow-dashboard2-web-f6maldwbfa-du.a.run.app) · [편집할 소스](CareFlow_Website/) · [설치·실행 안내](CareFlow_Website/README.md) · [이전 버전 자료](archive/README.md)
+[웹사이트](https://careflow-dashboard2-web-f6maldwbfa-du.a.run.app) · [편집할 소스](CareFlow_Website/) · [설치·실행 안내](CareFlow_Website/README.md) · [구조·낙상 알림 안내](CareFlow_Website/docs/CARE_FLOW_구조와_낙상알림_안내.md) · [이전 버전 자료](archive/README.md)
 
 ## 1. 프로젝트명
 
@@ -229,6 +229,7 @@ Node.js 22.13.0 이상과 비공개 저장소 접근 권한이 필요합니다. 
 
 - [웹·백엔드 실행 및 테스트 안내](CareFlow_Website/README.md)
 - [Docker는 왜 사용하나요](CareFlow_Website/docs/Docker는_왜_사용하나요.md)
+- [웹사이트·Jetson 구조와 낙상 알림 안내](CareFlow_Website/docs/CARE_FLOW_구조와_낙상알림_안내.md)
 - [Jetson 연결 안내](CareFlow_Website/docs/JETSON-ROOM-CAMERA.md)
 - [Jetson 분석 코드와 실행 안내](CareFlow_Website/jetson-edge/README.md)
 - [버전별 압축 자료](archive/README.md)
