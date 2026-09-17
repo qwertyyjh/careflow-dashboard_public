@@ -9,7 +9,7 @@
 | 위치 | 용도 |
 |---|---|
 | **[CareFlow_Website/](CareFlow_Website/)** | 웹사이트 편집·실행에 사용하는 프로젝트 전체 |
-| [archive/](archive/) | 이전 안내 문서·시안·압축 자료 |
+| [archive/](archive/) | 버전별 ZIP으로 보관한 이전 안내 문서·시안 |
 
 ## 다운로드와 공동 작업
 
@@ -42,7 +42,7 @@ Node.js 22.13.0 이상과 비공개 저장소 접근 권한이 필요합니다. 
 
 ## English
 
-All website editing and build files are in **[CareFlow_Website/](CareFlow_Website/)**, including the frontend, backend, and Jetson integration. Historical documents remain in [archive/](archive/).
+All website editing and build files are in **[CareFlow_Website/](CareFlow_Website/)**, including the frontend, backend, and Jetson integration. Versioned ZIP archives of historical documents remain in [archive/](archive/).
 
 Use `Code → Download ZIP` to download the repository, then open `CareFlow_Website`. For collaboration, clone the repository to retain Git history. Run `npm ci` and `npm run dev` inside `CareFlow_Website` with Node.js 22.13.0+. Configure a development backend before testing.
 

@@ -1,0 +1,170 @@
+[
+  {
+    "original_path": "archive/CARE_FLOW_POSTGRESQL_1차_조사_결과_2026-09-02.md",
+    "archive_path": "archive/2026-09-02_DB조사/2026-09-02_DB조사.zip",
+    "member": "2026-09-02_DB조사/CARE_FLOW_POSTGRESQL_1차_조사_결과_2026-09-02.md",
+    "bytes": 4802,
+    "sha256": "b44b2dee80a5d2511057d7274bdf415260bab9dedefde081874257138d9e8fff"
+  },
+  {
+    "original_path": "archive/CareFlow_Dashboard2_기술스택.md",
+    "archive_path": "archive/공통자료_버전미지정/공통자료_버전미지정.zip",
+    "member": "공통자료_버전미지정/CareFlow_Dashboard2_기술스택.md",
+    "bytes": 2465,
+    "sha256": "cd82a764eb8559821bbcb740350edd364126fd79bf21e5d10a023f8599b395be"
+  },
+  {
+    "original_path": "archive/CareFlow_Dashboard2_버전별_수정_개선_이력.md",
+    "archive_path": "archive/공통자료_버전미지정/공통자료_버전미지정.zip",
+    "member": "공통자료_버전미지정/CareFlow_Dashboard2_버전별_수정_개선_이력.md",
+    "bytes": 18059,
+    "sha256": "250d6394a8738114c6f51d728d392fdb0aeb49ee2c3895e6e996a1a030d9f367"
+  },
+  {
+    "original_path": "archive/CareFlow_Figma_웹사이트_편집_가이드.md",
+    "archive_path": "archive/공통자료_버전미지정/공통자료_버전미지정.zip",
+    "member": "공통자료_버전미지정/CareFlow_Figma_웹사이트_편집_가이드.md",
+    "bytes": 14171,
+    "sha256": "f3de87472e718161a567816d0bb9fd7b852fab004748fdd0a0b1d3414a0299da"
+  },
+  {
+    "original_path": "archive/CareFlow_SAMPLE_공유용_대시보드.html",
+    "archive_path": "archive/공통자료_버전미지정/공통자료_버전미지정.zip",
+    "member": "공통자료_버전미지정/CareFlow_SAMPLE_공유용_대시보드.html",
+    "bytes": 14359,
+    "sha256": "56d914f3068189e4b453d52305242f463bf2aa83f8c9c4b094bbfa60720bd930"
+  },
+  {
+    "original_path": "archive/CareFlow_SAMPLE_공유용_대시보드_3_오류수정본.html",
+    "archive_path": "archive/공통자료_버전미지정/공통자료_버전미지정.zip",
+    "member": "공통자료_버전미지정/CareFlow_SAMPLE_공유용_대시보드_3_오류수정본.html",
+    "bytes": 2977,
+    "sha256": "afa7916966c3f0f3c8959b5d8a1894ec7bf28431838bb8031184cc4ee0219410"
+  },
+  {
+    "original_path": "archive/CareFlow_SAMPLE_공유용_대시보드_독립형_목업 2.html",
+    "archive_path": "archive/공통자료_버전미지정/공통자료_버전미지정.zip",
+    "member": "공통자료_버전미지정/CareFlow_SAMPLE_공유용_대시보드_독립형_목업 2.html",
+    "bytes": 25968,
+    "sha256": "93a3972a661a11163aebfeb55e15894458a7f32c054cd5f0573c45854a14163a"
+  },
+  {
+    "original_path": "archive/CareFlow_SAMPLE_공유용_대시보드_독립형_목업.html",
+    "archive_path": "archive/공통자료_버전미지정/공통자료_버전미지정.zip",
+    "member": "공통자료_버전미지정/CareFlow_SAMPLE_공유용_대시보드_독립형_목업.html",
+    "bytes": 25968,
+    "sha256": "93a3972a661a11163aebfeb55e15894458a7f32c054cd5f0573c45854a14163a"
+  },
+  {
+    "original_path": "archive/CareFlow_SAMPLE_독립형_팀공유.zip",
+    "archive_path": "archive/공통자료_버전미지정/공통자료_버전미지정.zip",
+    "member": "공통자료_버전미지정/CareFlow_SAMPLE_독립형_팀공유.zip",
+    "bytes": 8514,
+    "sha256": "18f31b94077fbd9513f2edb9179666c4ce1a550498982913045c136ec1459353"
+  },
+  {
+    "original_path": "archive/CareFlow_SAMPLE_엑셀작업공간_완료내역.md",
+    "archive_path": "archive/공통자료_버전미지정/공통자료_버전미지정.zip",
+    "member": "공통자료_버전미지정/CareFlow_SAMPLE_엑셀작업공간_완료내역.md",
+    "bytes": 3889,
+    "sha256": "78e3b7dc1693dab89651d2d1b605c24e800733576e1cab31a1d0ceb6900960b1"
+  },
+  {
+    "original_path": "archive/CareFlow_동일_웹사이트_재현가이드.md",
+    "archive_path": "archive/공통자료_버전미지정/공통자료_버전미지정.zip",
+    "member": "공통자료_버전미지정/CareFlow_동일_웹사이트_재현가이드.md",
+    "bytes": 6846,
+    "sha256": "ec98eb8404063e83b95ddf3224662a6ca4bf84636398a606d595f7ef8aab5790"
+  },
+  {
+    "original_path": "archive/CareFlow_모바일_DB_연동_완료내역.md",
+    "archive_path": "archive/공통자료_버전미지정/공통자료_버전미지정.zip",
+    "member": "공통자료_버전미지정/CareFlow_모바일_DB_연동_완료내역.md",
+    "bytes": 6188,
+    "sha256": "589c0cd8a78f4a3c59a2fe42d990bc35e9becd170c0485cec7e1090cf5c524bc"
+  },
+  {
+    "original_path": "archive/CareFlow_웹대시보드_디자인_기능_재사용가이드.md",
+    "archive_path": "archive/공통자료_버전미지정/공통자료_버전미지정.zip",
+    "member": "공통자료_버전미지정/CareFlow_웹대시보드_디자인_기능_재사용가이드.md",
+    "bytes": 19059,
+    "sha256": "b6915e9e1527b4a742ff430e8a9dc20f8cdf22e2664b9f366962f7a094c7e55c"
+  },
+  {
+    "original_path": "archive/CareFlow_웹사이트_100퍼센트_동일본.html",
+    "archive_path": "archive/공통자료_버전미지정/공통자료_버전미지정.zip",
+    "member": "공통자료_버전미지정/CareFlow_웹사이트_100퍼센트_동일본.html",
+    "bytes": 1507,
+    "sha256": "8fe247f7483df16e116bb961bbccb22f87c7125dbca865db15f1c9b596fccbf9"
+  },
+  {
+    "original_path": "archive/DASHBOARD2-롤백-안내.md",
+    "archive_path": "archive/공통자료_버전미지정/공통자료_버전미지정.zip",
+    "member": "공통자료_버전미지정/DASHBOARD2-롤백-안내.md",
+    "bytes": 4521,
+    "sha256": "ee19c02a667dc1e788281e7e1b16618b4d7fd90f66fde1e155505514c17527da"
+  },
+  {
+    "original_path": "archive/GitHub_협업_공유_가이드.md",
+    "archive_path": "archive/공통자료_버전미지정/공통자료_버전미지정.zip",
+    "member": "공통자료_버전미지정/GitHub_협업_공유_가이드.md",
+    "bytes": 13082,
+    "sha256": "abadbb1dc9424dc610f38fdb5638f6cb151cb24cdd8dafc89044511b1db747a6"
+  },
+  {
+    "original_path": "archive/design-qa.md",
+    "archive_path": "archive/공통자료_버전미지정/공통자료_버전미지정.zip",
+    "member": "공통자료_버전미지정/design-qa.md",
+    "bytes": 2833,
+    "sha256": "a8128d0c8312b3871dbd6bf1baa086b27b710b8b3603b16d4cb1e9c9422b84e4"
+  },
+  {
+    "original_path": "archive/starter-README.md",
+    "archive_path": "archive/공통자료_버전미지정/공통자료_버전미지정.zip",
+    "member": "공통자료_버전미지정/starter-README.md",
+    "bytes": 3785,
+    "sha256": "9e2cbfc2449afe5850b7873171125a8b5f9fb801eb2d4803846c81d512aae774"
+  },
+  {
+    "original_path": "archive/DASHBOARD2-V21-개편정리.md",
+    "archive_path": "archive/V21/V21.zip",
+    "member": "V21/DASHBOARD2-V21-개편정리.md",
+    "bytes": 4227,
+    "sha256": "1cc7390d8895a0fe63f026c7ca69d880a164b75f34e29bb9d68fc63311b2c733"
+  },
+  {
+    "original_path": "archive/DASHBOARD2-V22-글자크기-수정.md",
+    "archive_path": "archive/V22/V22.zip",
+    "member": "V22/DASHBOARD2-V22-글자크기-수정.md",
+    "bytes": 1452,
+    "sha256": "02217c9230b1189e977ed20e29bbcef10f728f8f1121cdf9ed81e1974c20b730"
+  },
+  {
+    "original_path": "archive/DASHBOARD2-V23-환자작업공간-편집-순서변경.md",
+    "archive_path": "archive/V23/V23.zip",
+    "member": "V23/DASHBOARD2-V23-환자작업공간-편집-순서변경.md",
+    "bytes": 2197,
+    "sha256": "6371ece30cf4dc9f06b7a24e1bb846bc6c0c336fa9714013f0fc0ee618e4a064"
+  },
+  {
+    "original_path": "archive/DASHBOARD2-V25-데스크톱-사이드바-배치.md",
+    "archive_path": "archive/V25/V25.zip",
+    "member": "V25/DASHBOARD2-V25-데스크톱-사이드바-배치.md",
+    "bytes": 2431,
+    "sha256": "ee2198ed6baf559e7fbb4e328aea5c6d3c947e2620912398c86efb26fa62b87d"
+  },
+  {
+    "original_path": "archive/DASHBOARD2-V26-데스크톱-사이드바-간격보정.md",
+    "archive_path": "archive/V26/V26.zip",
+    "member": "V26/DASHBOARD2-V26-데스크톱-사이드바-간격보정.md",
+    "bytes": 1555,
+    "sha256": "b5f82065b3f4194902ada8ab81cb287eae733f92359564804b58ea9a9011da5a"
+  },
+  {
+    "original_path": "archive/index.html (v2026.09.01-qr-private · build 111).md",
+    "archive_path": "archive/v2026.09.01-qr-private_build111/v2026.09.01-qr-private_build111.zip",
+    "member": "v2026.09.01-qr-private_build111/index.html (v2026.09.01-qr-private · build 111).md",
+    "bytes": 733,
+    "sha256": "5a29db2ce9316bd7440f82b512e0ed751df85afdeb394918db9c36a6d47ae728"
+  }
+]
