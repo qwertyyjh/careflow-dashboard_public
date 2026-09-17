@@ -114,9 +114,9 @@ export default function JetsonLink({videoRef,capture,roomId,count,onConnected,on
     }catch(error){if(gen===generation.current){end();setMessage(error instanceof Error?error.message:'연결 실패');const retry=(error as {retryAt?:number}).retryAt;if(retry)setBlockedUntil(retry);}}
   }
   return <section className="phone-camera" aria-label="Jetson 8자리 보안 연결">
-    <h3>{capture?'Jetson에서 영상 보내기':'Jetson Nano 간편 연결'}</h3>
+    <h3>{capture?'Jetson Orin Nano에서 영상 보내기':'Jetson Orin Nano (Super) 간편 연결'}</h3>
     <p>같은 계정 · {roomId}호 · {count}인실끼리만 연결됩니다. URL만으로 카메라에 연결할 수 없습니다.</p>
-    <ol><li>젯슨에서 아래 촬영 화면을 열고 같은 계정으로 로그인하세요.</li><li>이 PC에서 코드를 만들고 젯슨에 입력하세요.</li><li>영상이 도착하면 연결 상태를 확인하세요.</li></ol>
+    <ol><li>젯슨에서 아래 촬영 화면을 열고 같은 계정으로 로그인하세요.</li><li>이 PC에서 코드를 만들고 젯슨에 입력하세요.</li><li>영상이 도착하면 웹 대시보드와 Lenovo 태블릿 팝업 수신 상태를 확인하세요.</li></ol>
     <details><summary>처음 연결하기 · 젯슨에서 열 주소</summary>
       <label>Jetson Chromium에서 열 촬영·감지 URL<input readOnly value={origin?jetsonLink(origin,'capture',roomId,count):''} onFocus={e=>e.currentTarget.select()}/></label>
       <button type="button" disabled={!origin} onClick={()=>void copyCaptureAddress()}>촬영 화면 주소 복사</button>

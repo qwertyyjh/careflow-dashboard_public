@@ -75,7 +75,7 @@ export default function JetsonEdge({roomId,count,visible,onAlert,connectionContr
     <div className="camera-preview-pane">
       <JetsonCameraGrid visible={visible}/>
       {session.cameras.length>1&&<label>구역 설정할 카메라<select value={session.selectedCamera} disabled={saving} onChange={e=>session.selectCamera(e.target.value)}>{session.cameras.map(c=><option key={c.cameraId} value={c.cameraId}>{c.cameraLabel} · {c.config?.roomId?`${c.config.roomId}호`:"구역 미설정"}</option>)}</select></label>}
-      <div className="camera-preview-heading"><strong>{roomId}호 · {count}개 구역</strong><span>Jetson Nano · {videoReady?'실시간 영상':'영상 연결 대기'}</span></div>
+      <div className="camera-preview-heading"><strong>{roomId}호 · {count}개 구역</strong><span>Jetson Orin Nano (Super) · {videoReady?'실시간 영상':'영상 연결 대기'}</span></div>
       {visible&&connection&&<div style={{position:'relative',width:'100%',aspectRatio:`${status?.width||640}/${status?.height||360}`,background:'#111'}}>
       <JetsonLiveVideo visible={visible} captureId={status?.captureId||''} onReady={session.setVideoReady}/>
       <svg viewBox="0 0 1000 1000" preserveAspectRatio="none" style={{position:'absolute',inset:0,width:'100%',height:'100%',touchAction:'none',pointerEvents:picking?'auto':'none'}} role="img" aria-label="젯슨 침대와 바닥 구역" onPointerDown={e=>{
