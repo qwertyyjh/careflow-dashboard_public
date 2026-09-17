@@ -5,6 +5,9 @@ import JetsonLiveVideo from './JetsonLiveVideo';
 import JetsonCameraGrid from './JetsonCameraGrid';
 import {validateEdgeStatus} from './edge-contract.mjs';
 
+type OverlayDetection={box:number[];confidence:number;label:string;track:number|null;poseLabel?:string;keypoints?:[number,number,number][]};
+const skeleton:[[number,number],...[number,number][]]=[[5,7],[7,9],[6,8],[8,10],[5,6],[5,11],[6,12],[11,12],[11,13],[13,15],[12,14],[14,16],[0,1],[0,2],[1,3],[2,4],[0,5],[0,6]];
+
 export default function JetsonEdge({roomId,count,visible,onAlert,connectionControls}:{roomId:string;count:number;visible:boolean;onAlert:()=>void;connectionControls:ReactNode}){
   const session=useJetsonSession();
   const [editMessage,setEditMessage]=useState('');
@@ -71,6 +74,8 @@ export default function JetsonEdge({roomId,count,visible,onAlert,connectionContr
     try{await request('/ack',{id,bootId:status.bootId});setMessage('사건 확인 상태를 젯슨에 전달했습니다.');}catch(e){setMessage(e instanceof Error?e.message:'확인 전달 실패');}
   }
   const all=[...beds.map(b=>({label:`침대 ${b.id}`,points:b.points})),{label:'바닥 1',points:floor},...extraFloors.map((points,i)=>({label:`바닥 ${i+2}`,points}))];
+  const overlays=(status?.detections||[]) as OverlayDetection[];
+  const activeModelSet=(status?.models as ({modelSet?:'n'|'m'|'legacy'}|undefined))?.modelSet;
   return <section className="phone-camera bed-analysis camera-workbench jetson-workbench" aria-label="젯슨에서 분석하는 웹캠 연결">
     <div className="camera-preview-pane">
       <JetsonCameraGrid visible={visible}/>
@@ -83,13 +88,19 @@ export default function JetsonEdge({roomId,count,visible,onAlert,connectionContr
         if(next.length===4){if(target==='floor')setFloor(next);else if(target.startsWith('floor:'))setExtraFloors(old=>old.map((p,i)=>i===Number(target.slice(6))?next:p));else setBeds(old=>[...old.filter(b=>b.id!==target),{id:target,points:next}]);setPicking(false);setPoints([]);setEditMessage('네 모서리 지정 완료 · 아래 저장 버튼을 눌러 젯슨에 적용하세요.');}
       }}>
         {all.filter(p=>p.points.length===4&&(!p.label.startsWith('바닥')||floorMode==='manual')).map(p=><polygon key={p.label} points={p.points.map(v=>`${v.x*1000},${v.y*1000}`).join(' ')} fill="none" stroke={p.label.startsWith('바닥')?'#ffcf4a':'#36ed9c'} strokeWidth="4"/>)}
+        {overlays.map((person,index)=>{const [x1,y1,x2,y2]=person.box;const points=person.keypoints||[];const label=person.poseLabel||person.label||'person';return <g key={person.track??index} aria-label={`${label} 관절 인식`}>
+          <rect x={x1*1000} y={y1*1000} width={Math.max(0,x2-x1)*1000} height={Math.max(0,y2-y1)*1000} fill="none" stroke="#ffcf4a" strokeWidth="4"/>
+          <text x={x1*1000} y={Math.max(18,y1*1000-8)} fill="#ffcf4a" stroke="#111" strokeWidth="3" paintOrder="stroke" fontSize="28">{`${label} ${Math.round(person.confidence*100)}%`}</text>
+          {skeleton.map(([a,b])=>{const left=points[a],right=points[b];return left&&right&&left[2]>=.35&&right[2]>=.35?<line key={`${a}-${b}`} x1={left[0]*1000} y1={left[1]*1000} x2={right[0]*1000} y2={right[1]*1000} stroke="#38bdf8" strokeWidth="4"/>:null;})}
+          {points.map((point,i)=>point[2]>=.35?<circle key={i} cx={point[0]*1000} cy={point[1]*1000} r="7" fill="#f472b6"/>:null)}
+        </g>;})}
         {points.map((p,i)=><circle key={i} cx={p.x*1000} cy={p.y*1000} r="8" fill="#ffcf4a"/>)}
       </svg></div>}
 
       {!connection&&<div className="jetson-video-placeholder">오른쪽 연결 탭에서 젯슨을 연결하세요.</div>}
       {!visible&&<p>화면만 숨김 · 젯슨 분석과 알림 수신은 계속됩니다.</p>}
       <div className="camera-region-toolbar"><button type="button" disabled={!fresh||!videoReady||!visible||saving} onClick={()=>{setTarget('1');startDrawing();}}>침대 구역 다시 설정</button><button type="button" onClick={()=>setTab('beds')}>침대·바닥 구역 보정</button><button type="button" disabled={!fresh||!videoReady||!visible||saving} onClick={replaceFloor}>바닥 구역 다시 그리기</button><button type="button" disabled={!fresh||saving||floorMode==='disabled'} onClick={removeFloors}>바닥 구역 모두 제거</button><span> 침대 {beds.length}/{count}개 · 바닥 {floorMode==='disabled'?'사용 안 함':floor.length===4?`${1+extraFloors.length}개`:'설정 필요'}</span></div>
-      <p aria-live="polite"><strong>{fresh&&videoReady?(status?.detections?.length?`사람 ${status.detections.length}명 인식됨 · 영상의 노란 상자로 표시`:'현재 사람 인식 없음'):'사람 인식 상태 확인 대기'}</strong></p>
+      <p aria-live="polite"><strong>{fresh&&videoReady?(status?.detections?.length?`사람 ${status.detections.length}명 인식됨 · 노란 상자와 관절을 표시`:'현재 사람 인식 없음'):'사람 인식 상태 확인 대기'}</strong></p>
       {status?.config?.floorMode==='auto'&&<p role="status">젯슨에 이전 자동 바닥 설정이 남아 있습니다. 바닥을 직접 그린 뒤 저장하세요. 기존 노란 영상 표시는 저장 후 바뀝니다.</p>}
       <p className="camera-setup-status" role="status">{message}</p>
       <p>초록 선은 침대, 노란 영역은 바닥입니다. 자동 바닥이 잘못 잡혔다면 직접 다시 그리거나 제거한 뒤 저장하세요. 저장 전까지 영상에는 기존 구역이 표시될 수 있습니다.</p>
@@ -137,7 +148,7 @@ export default function JetsonEdge({roomId,count,visible,onAlert,connectionContr
         </div>
         <div role="tabpanel" id={`${tabId}-analysis-panel`} aria-labelledby={`${tabId}-analysis`} hidden={tab!=='analysis'}>
           <h3>젯슨 분석 상태</h3>
-          <p>{status?.models?.fusion==='required'&&status.models.pose==='careflow_yolov8n-pose_best.pt'&&status.models.detect==='careflow_yolov8n_best.pt'&&status.models.classifier==='pose_classifier_final2.engine'?'필수 모델 3개 적용됨 · Colab Pose + Colab 객체 탐지 + 팀장 TensorRT 분류기':'필수 모델 3개 연결 확인 중'}</p>
+          <p>{status?.models?.fusion==='required'&&activeModelSet&&['n','m'].includes(activeModelSet)&&status.models.classifier==='pose_classifier_final2.engine'?`필수 모델 3개 적용됨 · ${activeModelSet.toUpperCase()} 전이학습 Pose + ${activeModelSet.toUpperCase()} 전이학습 Detect + 팀장 TensorRT 분류기`:'필수 모델 3개 연결 확인 중'}</p>
           <p><strong>{fresh&&status?.state==='active'?'젯슨 분석 응답 수신':'판단 불가 · 연결/설정 확인 필요'}</strong></p>
           <p>세 모델의 누운 자세 결과와 침대 밖 바닥 구역 판정이 모두 일치한 상태가 3초 이어질 때 낙상 의심 사건을 만듭니다.</p>
           <div aria-live="polite">{fresh&&status?.state==='active'&&status.config?.roomId===roomId?Object.entries(status.results).map(([id,result])=><p key={id}><strong>침대 {id}: {({normal:'정상 자세',lying:'침대 밖 눕기 감지',unknown:'판단 불가'} as Record<string,string>)[result]}</strong>{result==='lying'&&status.holdSeconds?.[id]!==undefined?` · ${status.holdSeconds[id].toFixed(1)} / 3초`:''}</p>):<p>분석 응답을 기다리고 있습니다.</p>}</div>

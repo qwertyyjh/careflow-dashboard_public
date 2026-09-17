@@ -25,6 +25,20 @@ COLAB_LABELS = (
     'left_side_in_bed',
     'standing_out_of_bed',
 )
+TRAINING_LABELS = (
+    'lying_in_bed',
+    'lying_left_in_bed',
+    'lying_right_in_bed',
+    'sitting_in_bed',
+    'standing_out_of_bed',
+)
+TRAINING_TO_COLAB = {
+    'lying_in_bed': 'supine_in_bed',
+    'lying_left_in_bed': 'left_side_in_bed',
+    'lying_right_in_bed': 'right_side_in_bed',
+    'sitting_in_bed': 'sitting_in_bed',
+    'standing_out_of_bed': 'standing_out_of_bed',
+}
 HORIZONTAL_COLAB_LABELS = frozenset(('supine_in_bed', 'right_side_in_bed', 'left_side_in_bed'))
 OUTSIDE_LYING_TEAM_LABELS = frozenset(('lying_out_of_bed', 'lying_left_out_of_bed', 'lying_right_out_of_bed'))
 REQUIRED_PACKAGE_FILES = (
@@ -51,6 +65,16 @@ def file_sha256(path):
 
 def _valid_number(value):
     return type(value) in (int, float) and math.isfinite(value)
+
+
+def reviewed_label_map(labels):
+    """Return canonical labels without accepting a reordered/custom model."""
+    labels = tuple(labels)
+    if labels == COLAB_LABELS:
+        return {label: label for label in labels}
+    if labels == TRAINING_LABELS:
+        return dict(TRAINING_TO_COLAB)
+    raise ValueError('CareFlow requires one reviewed five-class label contract')
 
 
 def build_feature_vector(points, beds, confidence_threshold=.35):

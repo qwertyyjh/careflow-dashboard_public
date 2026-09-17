@@ -5,6 +5,7 @@ import copy
 import hmac
 import hashlib
 import json
+import math
 import os
 # Dependencies must be installed deliberately; never auto-install at runtime.
 os.environ['YOLO_AUTOINSTALL'] = 'false'
@@ -409,14 +410,20 @@ def _labels(model):
     return tuple(str(names[index]) for index in sorted(names)) if isinstance(names, dict) else tuple(str(name) for name in names)
 
 
-def inference_loop(state, pose_weights, detect_weights, classifier_dir, stop, fallback_weights=None):
+def _normalized_score(value):
+    try: value = float(value)
+    except (TypeError, ValueError): return 0.0
+    return max(0.0, min(1.0, value)) if math.isfinite(value) else 0.0
+
+
+def inference_loop(state, pose_weights, detect_weights, classifier_dir, stop, fallback_weights=None, model_set='legacy'):
     from cameras import LatestFrames
     states = state if isinstance(state, list) else [state]
     scheduler = LatestFrames(states)
     classifier = None
     try:
         from ultralytics import YOLO
-        from model_fusion import BoxTracker, COLAB_LABELS, TeamPoseClassifier, match_detection
+        from model_fusion import BoxTracker, TeamPoseClassifier, match_detection, reviewed_label_map
         pose_model = YOLO(pose_weights, task='pose')
         detect_model = YOLO(detect_weights, task='detect')
         fallback_model = YOLO(fallback_weights, task='pose') if fallback_weights else None
@@ -424,15 +431,16 @@ def inference_loop(state, pose_weights, detect_weights, classifier_dir, stop, fa
             raise ValueError('Fallback must be a COCO person pose model')
         if pose_model.task != 'pose' or list(getattr(pose_model.model.model[-1], 'kpt_shape', ())) != [17, 3]:
             raise ValueError('CareFlow requires a COCO-17 pose model')
-        if _labels(pose_model) != COLAB_LABELS or _labels(detect_model) != COLAB_LABELS:
-            raise ValueError('CareFlow requires the reviewed five-class Colab models')
+        pose_labels = reviewed_label_map(_labels(pose_model))
+        detect_labels = reviewed_label_map(_labels(detect_model))
         classifier = TeamPoseClassifier(classifier_dir)
         trackers, identities = {}, {}
         for state in states:
             with state.lock:
                 state.model_name = Path(pose_weights).name
                 state.models = {'pose': Path(pose_weights).name, 'detect': Path(detect_weights).name,
-                                'classifier': classifier.engine_name, 'fusion': 'required', 'personFallback': Path(fallback_weights).name if fallback_weights else None}
+                                'classifier': classifier.engine_name, 'fusion': 'required', 'modelSet': model_set,
+                                'personFallback': Path(fallback_weights).name if fallback_weights else None}
         while not stop.wait(.02):
             state = scheduler.next(time.monotonic())
             if state is None: continue
@@ -458,7 +466,7 @@ def inference_loop(state, pose_weights, detect_weights, classifier_dir, stop, fa
                     for box, score, cls in zip(detect_output.boxes.xyxyn.cpu().tolist(), detect_output.boxes.conf.cpu().tolist(), detect_output.boxes.cls.cpu().tolist()):
                         detector_items.append({'box': [max(0, min(1, v)) for v in box],
                                                'detectConfidence': round(float(score), 4),
-                                               'detectLabel': str(detect_output.names[int(cls)])})
+                                               'detectLabel': detect_labels[str(detect_output.names[int(cls)])]})
                 detections = []
                 people = []
                 if output.boxes is not None:
@@ -471,16 +479,25 @@ def inference_loop(state, pose_weights, detect_weights, classifier_dir, stop, fa
                     beds = [item['points'] for item in config['beds']] if config else []
                     for index, (box, score, cls, track) in enumerate(zip(boxes, scores, classes, tracks)):
                         box = [max(0, min(1, v)) for v in box]
-                        pose_label = str(output.names[int(cls)])
+                        pose_label = pose_labels[str(output.names[int(cls)])]
                         matched = match_detection(box, detector_items)
                         detection = dict(box=box, confidence=round(float(score), 4), label=pose_label[:80],
                                          poseLabel=pose_label, poseConfidence=round(float(score), 4),
                                          detectLabel=matched['detectLabel'] if matched else None,
                                          detectConfidence=matched['detectConfidence'] if matched else None,
                                          track=int(track) if track is not None else None)
-                        if config and track is not None and index < len(coords):
+                        if index < len(coords):
                             confidences = keypoint_scores[index] if index < len(keypoint_scores) else [0.0] * len(coords[index])
-                            points = [[p[0], p[1], c] for p, c in zip(coords[index], confidences)]
+                            points = [[round(_normalized_score(p[0]), 6),
+                                       round(_normalized_score(p[1]), 6),
+                                       round(_normalized_score(c), 4)]
+                                      for p, c in zip(coords[index], confidences)]
+                            if len(points) == 17:
+                                detection['keypoints'] = points
+                        if config and track is not None and index < len(coords):
+                            points = detection.get('keypoints')
+                            if not points:
+                                continue
                             with state.gpu_lock:
                                 team = classifier.predict(points, beds)
                             if team:
@@ -522,6 +539,8 @@ def main():
     parser.add_argument('--token-file', required=True)
     parser.add_argument('--weights', required=True)
     parser.add_argument('--detect-weights', required=True)
+    parser.add_argument('--model-set', required=True, choices=('n', 'm'), help='같은 전이학습 세트의 Pose/Detect만 허용')
+    parser.add_argument('--model-manifest', required=True, help='선택한 N/M 모델 두 파일의 이름과 SHA-256')
     parser.add_argument('--person-fallback-weights', help='Existing COCO person pose model for missed custom detections')
     parser.add_argument('--pose-classifier-dir', required=True)
     parser.add_argument('--device', default='/dev/video0')
@@ -542,10 +561,16 @@ def main():
     if not Path(args.detect_weights).is_file(): parser.error('Colab YOLOv8 객체 탐지 모델 파일이 필요합니다. 자동 다운로드하지 않습니다.')
     if not Path(args.pose_classifier_dir).is_dir(): parser.error('팀장 TensorRT 자세 분류기 폴더가 필요합니다.')
     from model_fusion import file_sha256
-    if file_sha256(args.weights) != 'b96a150c96ca80e552f909209c4e05c07efdbb8ee7bf63f3338ac17ba12cc23e':
-        parser.error('검토한 Colab YOLOv8-Pose 모델과 파일 지문이 다릅니다.')
-    if file_sha256(args.detect_weights) != '0c3f065d83f8c6045ac00d662d29d6040e4d20bd1f075232fc36d4ac38e48c01':
-        parser.error('검토한 Colab YOLOv8 객체 탐지 모델과 파일 지문이 다릅니다.')
+    try:
+        manifest = json.loads(Path(args.model_manifest).read_text())
+        expected = manifest.get('sets', {}).get(args.model_set)
+        if not isinstance(expected, dict): raise ValueError('선택한 모델 세트가 없습니다.')
+        for role, path in (('pose', Path(args.weights)), ('detect', Path(args.detect_weights))):
+            item = expected.get(role)
+            if not isinstance(item, dict) or item.get('file') != path.name or not re.fullmatch(r'[0-9a-f]{64}', str(item.get('sha256', ''))) or file_sha256(path) != item['sha256']:
+                raise ValueError('%s 모델 파일명 또는 SHA-256이 선택 세트와 다릅니다.' % role)
+    except (OSError, ValueError, TypeError, json.JSONDecodeError) as exc:
+        parser.error('모델 매니페스트 확인 실패: %s' % str(exc)[:160])
     if not re.fullmatch(r'/dev/video[0-9]+', args.device): parser.error('웹캠 장치 경로를 확인하세요')
     keypath = Path(args.token_file)
     if not keypath.exists():
@@ -579,9 +604,9 @@ def main():
         allowed_users = {u.lower() for u in users}
     server = make_server(states[0], token, set(args.origin), args.port, allowed_users=allowed_users,
                          cameras={state.camera_id: state for state in states}, rtcs=rtcs)
-    def resilient_inference(state, pose_weights, detect_weights, classifier_dir, stop):
+    def resilient_inference(state, pose_weights, detect_weights, classifier_dir, stop, fallback_weights, model_set):
         while not stop.is_set():
-            inference_loop(state, pose_weights, detect_weights, classifier_dir, stop, args.person_fallback_weights)
+            inference_loop(state, pose_weights, detect_weights, classifier_dir, stop, fallback_weights, model_set)
             if stop.wait(5): break
 
     if args.floor_weights:
@@ -608,7 +633,7 @@ def main():
     for state, definition in zip(states, definitions):
         threading.Thread(target=resilient_capture, args=(state, definition["device"], stop), daemon=True).start()
     threading.Thread(target=resilient_inference,
-                     args=(states, args.weights, args.detect_weights, args.pose_classifier_dir, stop), daemon=True).start()
+                     args=(states, args.weights, args.detect_weights, args.pose_classifier_dir, stop, args.person_fallback_weights, args.model_set), daemon=True).start()
     print('CareFlow Jetson: 127.0.0.1:%s · Tailscale Serve로 연결 · 새 구역 지정 필요' % args.port)
     try: server.serve_forever()
     except KeyboardInterrupt: pass

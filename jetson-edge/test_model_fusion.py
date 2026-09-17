@@ -3,7 +3,8 @@ from pathlib import Path
 
 from model_fusion import (BoxTracker, TEAM_LABELS, box_iou, build_feature_vector,
                           file_sha256, fuse_observation, match_detection,
-                          PACKAGE_SHA256)
+                          PACKAGE_SHA256, COLAB_LABELS, TRAINING_LABELS,
+                          reviewed_label_map)
 from rules import Temporal
 from service import State
 from test_edge import person, rectangle
@@ -30,6 +31,11 @@ class ModelFusionTests(unittest.TestCase):
         self.assertIsNone(build_feature_vector(points, [self.bed]))
         points = person()['points'];points[0][0] = float('nan')
         self.assertIsNone(build_feature_vector(points, [self.bed]))
+
+    def test_training_labels_normalize_but_reordered_labels_are_rejected(self):
+        self.assertEqual(set(reviewed_label_map(TRAINING_LABELS).values()), set(COLAB_LABELS))
+        self.assertEqual(reviewed_label_map(COLAB_LABELS)['supine_in_bed'], 'supine_in_bed')
+        with self.assertRaises(ValueError): reviewed_label_map(tuple(reversed(TRAINING_LABELS)))
 
     def test_team_package_files_match_reviewed_checksums(self):
         package = Path(__file__).with_name('pose-classifier-team')
