@@ -6,7 +6,9 @@ export function jetsonEventPayload(event) {
     eventId:event.id,
     ...(event.jetson?{jetson:event.jetson}:{}),
     sourceId:`jetson:${event.roomId}:${event.regionId}:${event.cameraId?event.cameraId+":" : ""}${event.id}`,
-    startedAt:new Date(event.at-(event.detectionPolicy==='bed-exterior-posture-immediate'?0:3000)).toISOString(),
+    // The signed-event backend validates a fixed 3-second observation window.
+    // Keep this invariant even when the UI labels the policy as immediate.
+    startedAt:new Date(event.at-3000).toISOString(),
     detectedAt:detectedAt.toISOString(),
     eventType:'fall_suspected',
     ruleVersion:ROOM_RULE_VERSION,
