@@ -7,7 +7,7 @@ import time
 import unittest
 import tempfile
 from pathlib import Path
-from service import State, make_server
+from service import State, make_server, MAX_ANALYSIS_AGE, DETECTION_STALE_AGE
 from rules import Temporal, classify, observe, valid_polygon, overlap
 
 
@@ -146,13 +146,13 @@ class ApiTests(unittest.TestCase):
         self.state.analyze([],self.state.config,start+2.1,now=start+2.1)
         self.assertEqual(self.state.snapshot()['holdSeconds'],{})
         self.state.detections=[dict(box=[0,0,1,1],confidence=.9,label='person',track=1)]
-        self.state.detections_at=time.monotonic()-1
+        self.state.detections_at=time.monotonic()-DETECTION_STALE_AGE-.1
         self.assertEqual(self.state.snapshot()['detections'],[])
 
     def test_slow_inference_cannot_fire(self):
         self.assertEqual(self.call('PUT','/config',self.config)[0],200)
         start=time.monotonic()
-        for n in range(20): self.state.analyze([person()],self.state.config,start+n*.5,now=start+n*.5+1)
+        for n in range(20): self.state.analyze([person()],self.state.config,start+n*.5,now=start+n*.5+MAX_ANALYSIS_AGE+.1)
         self.assertEqual(len(self.state.events),0)
         self.assertEqual(self.state.results,{'1':'unknown'})
 
