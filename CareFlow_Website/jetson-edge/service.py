@@ -385,8 +385,9 @@ def capture_loop(state, device, stop):
         signature = camera_signature(device)
         first_frame = True
         cap = cv2.VideoCapture(device, cv2.CAP_V4L2)
-        cap.set(cv2.CAP_PROP_FRAME_WIDTH, 640)
-        cap.set(cv2.CAP_PROP_FRAME_HEIGHT, 360)
+        cap.set(cv2.CAP_PROP_FOURCC, cv2.VideoWriter_fourcc(*'MJPG'))
+        cap.set(cv2.CAP_PROP_FRAME_WIDTH, 1280)
+        cap.set(cv2.CAP_PROP_FRAME_HEIGHT, 720)
         cap.set(cv2.CAP_PROP_FPS, state.video_fps)
         cap.set(cv2.CAP_PROP_BUFFERSIZE, 1)
         jpeg_at = 0
@@ -419,11 +420,8 @@ def capture_loop(state, device, stop):
                     with state.lock:
                         preview = draw_floor(frame.copy(), state.active_floor())
                         preview = draw_people(preview, state.detections, state.detections_at, at)
-                    # Keep fallback payload small on relayed / lossy private links.
-                    # Detection continues to use the original capture resolution.
-                    if preview.shape[1] > 384:
-                        preview = cv2.resize(preview, (384, max(1, round(preview.shape[0]*384/preview.shape[1]))), interpolation=cv2.INTER_AREA)
-                    ok, jpg = cv2.imencode('.jpg', preview, [cv2.IMWRITE_JPEG_QUALITY, 40])
+                    # Preserve full camera resolution in recovery frames.
+                    ok, jpg = cv2.imencode('.jpg', preview, [cv2.IMWRITE_JPEG_QUALITY, 90])
                     if ok:
                         jpeg_at = at
                         with state.lock: state.jpeg, state.jpeg_at = jpg.tobytes(), at

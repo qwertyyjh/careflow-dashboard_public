@@ -29,7 +29,7 @@ test("tooltip descriptions appear on hover and keyboard focus", async () => {
 
 test("camera workspace exposes webcam and keeps patient tab selection interactive", async () => {
   const page = await readFile(pagePath, "utf8");
-  assert.match(page, /\["SAMPLE 영상", "웹캠", "스마트폰 카메라", "Jetson Nano"\]/);
+  assert.match(page, /\["SAMPLE 영상", "웹캠", "스마트폰 카메라", "Jetson Orin Nano"\]/);
   assert.match(page, /navigator\.mediaDevices\?\.getUserMedia/);
   assert.match(page, /kind=\{dataKind\} setKind=\{setDataKind\}/);
 });

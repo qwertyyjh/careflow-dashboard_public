@@ -18,6 +18,7 @@ export default function JetsonLiveVideo({visible,captureId,onReady,cameraId}:{vi
     const call=(path:string,body?:unknown)=>request.current(target,path,body);
     let disposed=false,peer:RTCPeerConnection|null=null,remoteId='',mode:'rtc'|'snapshot'|'blocked'='rtc';
     let lastFrame=0,lastSnapshot=0,connectedAt=performance.now(),frames=0,count=0,lastTime=performance.now(),frameCallback=0,lastVideoTime=-1;
+    let retryAt=0,probing=false;
     let onscreen=true,attempt=0,checking=false,lastStats=0,previousDelay=0,previousEmitted=0,slowSamples=0;
     const observer=new IntersectionObserver(entries=>{onscreen=entries[0]?.isIntersecting??false;if(mode==='snapshot'){if(onscreen&&!document.hidden)poller.start();else poller.stop();}});
     observer.observe(el);
@@ -31,9 +32,10 @@ export default function JetsonLiveVideo({visible,captureId,onReady,cameraId}:{vi
       el.srcObject=null;lastFrame=0;lastVideoTime=-1;previousDelay=0;previousEmitted=0;slowSamples=0;
     }
     function fallback(){
-      if(disposed||mode==='blocked'||mode==='snapshot')return;
-      preserveFrame();mode='snapshot';closePeer();setUseFrame(true);setFps(0);readyCallback.current(false);
-      setMessage('영상 연결 복구 중 · 저속 영상으로 자동 전환합니다.');
+      if(disposed||mode==='blocked')return;
+      if(mode==='snapshot'){closePeer();probing=false;retryAt=performance.now()+10000;return;}
+      preserveFrame();mode='snapshot';closePeer();probing=false;retryAt=performance.now()+10000;setUseFrame(true);setFps(0);readyCallback.current(false);
+      setMessage('영상 연결 복구 중 · 고화질 최신 화면을 불러옵니다.');
       if(onscreen&&!document.hidden)poller.start();
     }
     const poller=createFramePoller({
@@ -46,15 +48,16 @@ export default function JetsonLiveVideo({visible,captureId,onReady,cameraId}:{vi
       },
       onFrame:async(blob:Blob)=>{
         const url=URL.createObjectURL(blob),image=new Image();image.src=url;
-        try{await image.decode();if(disposed||mode!=='snapshot'||document.hidden||!onscreen){URL.revokeObjectURL(url);return;}setFrame(url);lastSnapshot=performance.now();setUseFrame(true);readyCallback.current(true);setMessage('저속 실시간 영상 수신 중 · 통신 상태에 맞춰 자동 전환됨');}
+        try{await image.decode();if(disposed||mode!=='snapshot'||document.hidden||!onscreen){URL.revokeObjectURL(url);return;}setFrame(url);lastSnapshot=performance.now();setUseFrame(true);readyCallback.current(true);setMessage('고화질 최신 화면 수신 중 · 실시간 연결 자동 복구 중');}
         catch(error){URL.revokeObjectURL(url);throw error;}
       },
-      onError:(error:{status?:number})=>{if(disposed)return;readyCallback.current(false);if([401,403].includes(error?.status||0)){mode='blocked';setMessage('영상 접근 권한 확인 필요 · 연결 설정을 확인한 뒤 다시 연결하세요.');}else setMessage('영상 수신 지연 · 마지막 수신 화면 · 자동 복구 중');},
+      onError:(error:{status?:number})=>{if(disposed)return;readyCallback.current(false);if([401,403].includes(error?.status||0)){mode='blocked';probing=false;closePeer();setMessage('영상 접근 권한 확인 필요 · 연결 설정을 확인한 뒤 다시 연결하세요.');}else setMessage('영상 수신 지연 · 마지막 수신 화면 · 자동 복구 중');},
     });
-    const markFrame=()=>{if(disposed)return;if(mode==='rtc'){lastFrame=performance.now();frames++;setUseFrame(false);}if(el.requestVideoFrameCallback)frameCallback=el.requestVideoFrameCallback(markFrame);};
+    const markFrame=()=>{if(disposed)return;if(mode==='rtc'||probing){if(probing){probing=false;mode='rtc';poller.stop();}lastFrame=performance.now();frames++;setUseFrame(false);}if(el.requestVideoFrameCallback)frameCallback=el.requestVideoFrameCallback(markFrame);};
     if(el.requestVideoFrameCallback)frameCallback=el.requestVideoFrameCallback(markFrame);
     const monitor=setInterval(()=>{
       if(disposed)return;const now=performance.now();
+      if(!el.requestVideoFrameCallback&&probing&&el.readyState>=2&&el.currentTime!==lastVideoTime){probing=false;mode='rtc';poller.stop();lastFrame=now;lastVideoTime=el.currentTime;frames++;setUseFrame(false);}
       if(mode==='rtc'){
         if(!el.requestVideoFrameCallback&&el.readyState>=2&&el.currentTime!==lastVideoTime){lastVideoTime=el.currentTime;lastFrame=now;frames++;setUseFrame(false);}
         const live=lastFrame>0&&now-lastFrame<2500;readyCallback.current(live);
@@ -74,12 +77,17 @@ export default function JetsonLiveVideo({visible,captureId,onReady,cameraId}:{vi
         }
         if(!live&&videoRecoveryDue({now,lastFrame,startedAt:connectedAt,onscreen,hidden:document.hidden}))fallback();
       }else if(mode==='snapshot'){
+        if(probing&&now-connectedAt>=8000){closePeer();probing=false;retryAt=now+10000;}
+        if(!probing&&now>=retryAt&&onscreen&&!document.hidden)void start(true);
         const live=lastSnapshot>0&&now-lastSnapshot<3000;readyCallback.current(live);
         if(!live&&lastSnapshot)setMessage('영상 수신 지연 · 마지막 수신 화면 · 자동 복구 중');
       }
     },250);
-    async function start(){
-      if(disposed)return;poller.stop();preserveFrame();closePeer();mode='rtc';lastSnapshot=0;setUseFrame(true);setFps(0);readyCallback.current(false);setMessage('실시간 영상 연결 중…');connectedAt=performance.now();
+    async function start(background=false){
+      if(disposed)return;
+      if(background){closePeer();probing=true;}
+      else {poller.stop();preserveFrame();closePeer();probing=false;mode='rtc';lastSnapshot=0;setUseFrame(true);setFps(0);readyCallback.current(false);setMessage('실시간 영상 연결 중…');}
+      connectedAt=performance.now();
       const version=attempt;
       try{
         const pc=new RTCPeerConnection({iceServers:[]});peer=pc;
@@ -96,7 +104,7 @@ export default function JetsonLiveVideo({visible,captureId,onReady,cameraId}:{vi
         await pc.setRemoteDescription({type:'answer',sdp:answer.sdp});
       }catch(error){
         if(disposed||version!==attempt)return;
-        if([401,403].includes((error as {status?:number})?.status||0)){mode='blocked';closePeer();setMessage('영상 접근 권한 확인 필요 · 연결 설정을 확인한 뒤 다시 연결하세요.');}
+        if([401,403].includes((error as {status?:number})?.status||0)){mode='blocked';probing=false;poller.stop();closePeer();setMessage('영상 접근 권한 확인 필요 · 연결 설정을 확인한 뒤 다시 연결하세요.');}
         else fallback();
       }
     }
@@ -107,9 +115,9 @@ export default function JetsonLiveVideo({visible,captureId,onReady,cameraId}:{vi
     return()=>{disposed=true;poller.stop();observer.disconnect();document.removeEventListener('visibilitychange',resume);window.removeEventListener('online',resume);clearInterval(monitor);if(frameCallback)el.cancelVideoFrameCallback?.(frameCallback);restart.current=()=>{};closePeer();readyCallback.current(false);};
   },[session.connection,visible,captureId,targetCamera]);
   return <>
-    <video ref={video} autoPlay muted playsInline aria-label="젯슨 실시간 웹캠 영상" style={{display:visible?'block':'none',width:'100%',height:'100%',objectFit:'fill',background:'#111'}}/>
-    {visible&&useFrame&&frame&&<img src={frame} alt="젯슨 최신 수신 화면" style={{position:'absolute',inset:0,width:'100%',height:'100%',objectFit:'fill',pointerEvents:'none'}}/>}
-    {visible&&useFrame&&!frame&&<div role="status" style={{position:'absolute',inset:0,display:'grid',placeItems:'center',padding:24,color:'#fff',textAlign:'center',pointerEvents:'none'}}>카메라 영상을 연결하고 있습니다.<br/>통신이 느리면 저속 영상으로 자동 전환합니다.</div>}
+    <video ref={video} autoPlay muted playsInline aria-label="젯슨 실시간 웹캠 영상" style={{display:visible?'block':'none',width:'100%',height:'100%',objectFit:'contain',background:'#111'}}/>
+    {visible&&useFrame&&frame&&<img src={frame} alt="젯슨 최신 수신 화면" style={{position:'absolute',inset:0,width:'100%',height:'100%',objectFit:'contain',pointerEvents:'none'}}/>}
+    {visible&&useFrame&&!frame&&<div role="status" style={{position:'absolute',inset:0,display:'grid',placeItems:'center',padding:24,color:'#fff',textAlign:'center',pointerEvents:'none'}}>카메라 영상을 연결하고 있습니다.<br/>연결을 복구하며 고화질 최신 화면을 불러옵니다.</div>}
     <span role="status" style={{position:'absolute',left:8,bottom:8,maxWidth:'calc(100% - 16px)',padding:'4px 8px',borderRadius:5,background:'rgba(0,0,0,.75)',color:'#fff',fontSize:12,pointerEvents:'none'}}>{message}{fps>0?` · ${fps} fps`:''}</span>
     <button type="button" style={{position:'absolute',top:8,right:8,fontSize:12,padding:'5px 8px'}} onClick={()=>restart.current()}>최신 영상 다시 받기</button>
     {message==='영상 재생 버튼을 눌러 주세요.'&&<button style={{position:'absolute',top:8,left:8}} onClick={()=>void video.current?.play().catch(()=>restart.current())}>영상 재생</button>}
