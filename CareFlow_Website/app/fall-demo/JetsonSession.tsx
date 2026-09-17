@@ -65,6 +65,13 @@ export default function JetsonSessionProvider({children}:{children:ReactNode}){
 
         capture.current=s.captureId;setStatus(s);setFresh(true);setMessage((s.state==='active'?'젯슨 분석 응답 수신 중':s.detail||'분석 상태 확인 필요')+(performance.now()-started>3000?' · 네트워크 지연 '+Math.round((performance.now()-started)/1000)+'초':''));
         for(const e of all.flatMap(camera=>camera.events)){if(e.acknowledged)continue;const eventKey=`${e.cameraId||'legacy'}:${e.id}`;
+          // Device-authenticated live alerts must not wait for database storage.
+          if(!seen.current.has(eventKey)){
+            seen.current.add(eventKey);
+            if(seen.current.size>1000)seen.current.delete(seen.current.values().next().value!);
+            announceFall({id:e.id,area:`${e.cameraLabel?e.cameraLabel+" · ":""}${e.roomId}호 ${e.regionId}구역`,at:new Date(e.at).toISOString(),simulation:false});
+            if(audio.current?.state==='running'){const o=audio.current.createOscillator(),g=audio.current.createGain();o.connect(g);g.connect(audio.current.destination);o.frequency.value=660;g.gain.value=.12;o.start();o.stop(audio.current.currentTime+.4);}
+          }
           if(saved.current.has(eventKey)||saving.current.has(eventKey))continue;
           if(saveGate.current.blocked.has(eventKey)||saveGate.current.busy||saveGate.current.stopped||Date.now()<saveGate.current.nextAt)continue;
           saving.current.add(eventKey);
@@ -73,11 +80,7 @@ export default function JetsonSessionProvider({children}:{children:ReactNode}){
             if(result.kind==='failure'){setSaveProblem(failureText(result.error,'낙상 사건 저장',result.delay));return;}
             if(result.kind!=='success')return;
             if(!saveGate.current.blocked.size)setSaveProblem('');saved.current.add(eventKey);
-            if(!current()||seen.current.has(eventKey))return;
-            seen.current.add(eventKey);
-            if(seen.current.size>1000)seen.current.delete(seen.current.values().next().value!);
-            announceFall({id:e.id,area:`${e.cameraLabel?e.cameraLabel+" · ":""}${e.roomId}호 ${e.regionId}구역`,at:new Date(e.at).toISOString(),simulation:false});
-            if(audio.current?.state==='running'){const o=audio.current.createOscillator(),g=audio.current.createGain();o.connect(g);g.connect(audio.current.destination);o.frequency.value=660;g.gain.value=.12;o.start();o.stop(audio.current.currentTime+.4);}
+
           }).finally(()=>{if(current())saving.current.delete(eventKey);});
         }
       }catch(e){if(current()){setFresh(false);clearImage();setMessage(e instanceof Error&& !['AbortError','TimeoutError'].includes(e.name)?e.message:'젯슨 응답 지연 · 자동으로 다시 연결합니다.');}}
