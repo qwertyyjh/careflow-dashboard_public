@@ -14,9 +14,10 @@ import {validateEdgeStatus,validateCameraStatuses,edgeConnection} from './edge-c
 
 export type Point={x:number;y:number};
 export type Bed={id:string;points:Point[]};
-export type Config={roomId:string;beds:Bed[];floor:Point[];floorRegions?:Point[][];floorMode?:'auto'|'manual'|'disabled';width:number;height:number;configVersion:number;captureId:string};
+export type SafeZone={id:string;kind:'chair'|'caregiver_bed';points:Point[]};
+export type Config={safeZones?:SafeZone[];roomId:string;beds:Bed[];floor:Point[];floorRegions?:Point[][];floorMode?:'auto'|'manual'|'disabled'|'outside_beds';width:number;height:number;configVersion:number;captureId:string};
 export type ModelEvidence={poseClass:string;detectClass:string;teamClass:string;teamConfidence:number;inSafeZone:boolean;decision:'three-model-zone-duration'};
-export type EdgeEvent={jetson?:{deviceId:string;cameraId:string;roomId:string;regionId:string;at:number;configVersion:number;signature:string};cameraId?:string;cameraLabel?:string;id:string;sequence:number;roomId:string;regionId:string;at:number;acknowledged:boolean;configVersion:number;evidence?:ModelEvidence};
+export type EdgeEvent={detectionPolicy?:'bed-exterior-posture-immediate';jetson?:{deviceId:string;cameraId:string;roomId:string;regionId:string;at:number;configVersion:number;signature:string};cameraId?:string;cameraLabel?:string;id:string;sequence:number;roomId:string;regionId:string;at:number;acknowledged:boolean;configVersion:number;evidence?:ModelEvidence};
 export type Status={cameraId?:string;cameraLabel?:string;bootId:string;captureId:string;width:number;height:number;config:Config|null;configVersion:number;appliedVersion:number;state:string;detail:string;results:Record<string,string>;holdSeconds?:Record<string,number>;rearm?:Record<string,{ready:boolean;recoverySeconds:number}>;modelFile?:string;models?:{pose?:string;detect?:string;classifier?:string;fusion?:string};autoFloor?:{available:boolean;state:string;coverage:number};detections?:{box:number[];confidence:number;label:string;track:number|null;poseLabel?:string;poseConfidence?:number;detectLabel?:string|null;detectConfidence?:number|null;teamLabel?:string;teamConfidence?:number;inSafeZone?:boolean}[];events:EdgeEvent[];sequence:number;frameAgeMs:number|null};
 type Connection={origin:string;key:string};
 export type PlacePatient={data_origin?:string;id:string;display_name:string;room:string;bed:string;hospital_name?:string;ward?:string;deleted_at?:string|null};

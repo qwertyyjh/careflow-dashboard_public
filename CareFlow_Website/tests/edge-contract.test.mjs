@@ -63,3 +63,16 @@ test('disabled floor accepts only empty geometry and preserves bed validation',(
  assert.equal(validateEdgeStatus(good),good);
  for(const patch of [{floor:quad},{floorRegions:[quad]},{floorMode:'manual'},{floorMode:'auto'},{beds:[{id:'1',points:[]}]}])assert.throws(()=>validateEdgeStatus({...good,config:{...good.config,...patch}}));
 });
+
+
+test('bed-only policy accepts optional furniture exclusions and rejects malformed zones',()=>{
+ const quad=[{x:.1,y:.1},{x:.4,y:.1},{x:.4,y:.4},{x:.1,y:.4}];
+ const zone={id:'chair-1',kind:'chair',points:quad};
+ const good={...status(),config:{roomId:'101',beds:[{id:'1',points:quad}],floorMode:'outside_beds',floor:[],floorRegions:[],safeZones:[zone]}};
+ assert.equal(validateEdgeStatus(good),good);
+ assert.doesNotThrow(()=>validateEdgeStatus({...good,config:{...good.config,safeZones:[{...zone,kind:'caregiver_bed'}]}}));
+ for(const patch of [{floor:quad},{floorRegions:[quad]},{beds:[]},{safeZones:[zone,zone]},{safeZones:[{...zone,kind:'floor'}]},{safeZones:[{...zone,id:'<script>'}]},{safeZones:[{...zone,points:[]}]},{safeZones:Array(13).fill(zone)}])assert.throws(()=>validateEdgeStatus({...good,config:{...good.config,...patch}}));
+ const event={id:'event',roomId:'101',regionId:'1',at:Date.now(),acknowledged:false,configVersion:1,sequence:1,detectionPolicy:'bed-exterior-posture-immediate'};
+ assert.doesNotThrow(()=>validateEdgeStatus({...good,events:[event]}));
+ assert.throws(()=>validateEdgeStatus({...good,events:[{...event,detectionPolicy:'anything'}]}));
+});

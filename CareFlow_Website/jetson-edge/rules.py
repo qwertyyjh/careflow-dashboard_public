@@ -108,7 +108,7 @@ class Temporal:
         self.latched = False
         self.max_gap = max(.75, float(max_gap))
 
-    def update(self, observation, track, now):
+    def update(self, observation, track, now, hold_seconds=3):
         if self.last is not None and (now <= self.last or now-self.last > self.max_gap) or track != self.track:
             self.since = self.recovery = None
         self.last, self.track = now, track
@@ -122,7 +122,7 @@ class Temporal:
             self.recovery = None
             if not self.latched:
                 if self.since is None: self.since = now
-                if now-self.since >= 3:
+                if now-self.since >= hold_seconds:
                     self.latched = True
                     return True
         return False
@@ -140,7 +140,7 @@ def upper_body_floor(person, config):
     visible = [pts[i] for i in (0,5,6,7,8)]
     if any(len(p)<3 or not all(math.isfinite(v) for v in p[:3]) or p[2]<.65 or not (0<p[0]<1 and 0<p[1]<1) for p in visible): return 'unknown'
     floor = config.get('floorRegions') or [config['floor']]
-    beds = [b['points'] for b in config['beds']]
+    beds = [b['points'] for b in config['beds']] + [z['points'] for z in config.get('safeZones', [])]
     points = [dict(x=p[0],y=p[1]) for p in visible]
     if sum(any(inside(p, f) for f in floor) for p in points) < 4: return 'unknown'
     torso = dict(x=(points[1]['x'] + points[2]['x']) / 2,
@@ -163,17 +163,17 @@ def floor_reclining(person, config):
     Bed membership is determined by saved geometry, not the classifier label's
     training-location suffix. Bent knees do not imply a seated torso.
     """
-    if config.get('floorMode') != 'manual' or not str(person.get('teamLabel', '')).startswith('lying_') or person.get('teamLyingConfidence', person.get('teamConfidence', 0)) < .8:
+    if config.get('floorMode') not in ('manual', 'outside_beds') or not str(person.get('teamLabel', '')).startswith('lying_') or person.get('teamLyingConfidence', person.get('teamConfidence', 0)) < .8:
         return 'unknown'
     pts = person['points']
     if len(pts) != 17: return 'unknown'
     torso = [pts[i] for i in (5, 6, 11, 12)]
     if any(len(p) < 3 or not all(math.isfinite(v) for v in p[:3]) or p[2] < .6 or not (0 < p[0] < 1 and 0 < p[1] < 1) for p in torso): return 'unknown'
     norm = [dict(x=p[0], y=p[1]) for p in torso]
-    beds = [b['points'] for b in config['beds']]
+    beds = [b['points'] for b in config['beds']] + [z['points'] for z in config.get('safeZones', [])]
     floors = config.get('floorRegions') or [config['floor']]
     if any(inside(p,b) or distance(p,b)<.025 for p in norm for b in beds): return 'unknown'
-    if not supported_by_regions(norm, floors): return 'unknown'
+    if config.get('floorMode') != 'outside_beds' and not supported_by_regions(norm, floors): return 'unknown'
     sx,sy=[sum(p[i] for p in torso[:2])/2 for i in (0,1)]
     hx,hy=[sum(p[i] for p in torso[2:])/2 for i in (0,1)]
     dx,dy=abs(sx-hx)*config['width'],abs(sy-hy)*config['height']
@@ -206,11 +206,24 @@ def upright_recovery(person, config):
 def observe(people, config, floor_support=None, require_model_fusion=False):
     if config.get('floorMode') == 'disabled':
         return {b['id']: ('unknown', None) for b in config['beds']}
-    beds = [r['points'] for r in config['beds']]
+    beds = [r['points'] for r in config['beds']] + [z['points'] for z in config.get('safeZones', [])]
+    if not beds: return {}
+    outside_only = config.get('floorMode') == 'outside_beds'
+    # Full-body geometry is independent of face orientation (supine/prone).
+    if outside_only: floor_support = lambda points: True
     owners = {r['id']: [] for r in config['beds']}
     ambiguous = False
     for person in people:
         pts = person['points']
+        # A caregiver fully inside a furniture zone must not occupy the
+        # patient's event slot and hide a separate person lying outside it.
+        if outside_only and len(pts) == 17:
+            torso = [pts[i] for i in (5, 6, 11, 12)]
+            if all(len(p) >= 3 and all(math.isfinite(v) for v in p[:3]) and p[2] >= .6 and
+                   all(0 <= v <= 1 for v in p[:2]) for p in torso) and any(
+                all(inside(dict(x=p[0], y=p[1]), zone['points']) for p in torso)
+                for zone in config.get('safeZones', [])
+            ): continue
         hips = [pts[i] for i in (11, 12) if len(pts) == 17 and len(pts[i]) >= 3 and pts[i][2] >= .35]
         partial = upper_body_floor(person, config) == 'lying'
         if not hips and partial:
@@ -231,7 +244,17 @@ def observe(people, config, floor_support=None, require_model_fusion=False):
         else:
             p = occupants[0]
             observation = classify(p['points'], beds, config['floor'], config['width'], config['height'], config.get('floorRegions', [])[1:], floor_support)
-            if require_model_fusion:
+            if outside_only:
+                # Do not require the old floor or training-location label.
+                # A reclined torso still needs strong trained posture evidence.
+                if observation == 'unknown': observation = 'normal' if upright_recovery(p, config) else floor_reclining(p, config)
+                if observation == 'lying' and any(
+                    len(point) >= 3 and point[2] >= .35 and
+                    (inside(dict(x=point[0], y=point[1]), bed) or
+                     distance(dict(x=point[0], y=point[1]), bed) < .025)
+                    for point in p['points'] for bed in beds
+                ): observation = 'unknown'
+            elif require_model_fusion:
                 # Import here to avoid a module cycle: model_fusion reuses inside().
                 from model_fusion import fuse_observation
                 if p.get('personFallback'):

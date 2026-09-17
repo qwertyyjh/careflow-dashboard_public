@@ -19,3 +19,10 @@ test('multiple camera sources retain camera, room and region in accepted backend
  for(const payload of sources)assert.equal(validEvent(payload),true);
  assert.equal(validEvent(jetsonEventPayload({...event,cameraId:'../evil'})),false);
 });
+
+
+test('immediate bed-exterior event does not invent a three-second start time',()=>{
+ const at=Date.parse('2026-09-17T06:00:00Z');
+ const payload=jetsonEventPayload({id:'bed-exterior',at,roomId:'101',regionId:'1',detectionPolicy:'bed-exterior-posture-immediate'});
+ assert.equal(payload.startedAt,payload.detectedAt);
+});
