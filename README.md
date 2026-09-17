@@ -50,7 +50,7 @@ CareFlow는 요양병원의 병동·병실·환자 현황과 낙상 의심 사�
 | 화면 폭별 메뉴 | 761px 이상은 데스크톱 배치를 유지하며 축소, 760px 이하는 폭 160px의 모바일 메뉴 사용 | [menu-layout.css](CareFlow_Website/app/menu-layout.css) |
 | 병원별 접근 제한 | 인증과 소속 검사를 거쳐 해당 병원의 데이터 접근 | [백엔드](CareFlow_Website/careflow-backend/) |
 
-새 Jetson 사건의 팝업은 서버 저장을 기다리지 않고 표시하며, 저장 실패는 별도로 안내합니다. 경고 닫기는 해당 사건만 닫고 새 사건 수신은 계속됩니다. [알림 전달·팀 점검 자료 검토](CareFlow_Website/docs/ALERT-DELIVERY-20260917.md)
+새 Jetson 사건의 팝업은 서버 저장을 기다리지 않고 표시하며, 저장 실패는 별도로 안내합니다. 경고 닫기는 해당 사건의 저장을 요청하며 새 사건 수신은 계속됩니다. 카메라·경고에는 배정한 환자 자리를 표시하고, 현재 시연 101호 1번은 김O영 환자 자리(SAMPLE)로 구분합니다. [알림 전달·팀 점검 자료 검토](CareFlow_Website/docs/ALERT-DELIVERY-20260917.md)
 
 구현·배포와 실제 장치 검증은 구분합니다. 기존 403 오류의 정확한 원인과 반복 낙상 알림의 최종 현장 검증은 남아 있습니다.
 
@@ -209,8 +209,8 @@ Jetson 사건은 환자·직원 연결이 없을 수 있습니다. 병원 경계
 
 ### 검증 상태
 
-- **확인됨:** 2026-09-17 반응형 수정 후 웹 빌드 및 Node.js 테스트 212개 통과. Safari의 실제 CSS 검증 페이지에서 320~1440px의 9개 폭으로 메뉴 배치와 가로 넘침 확인.
-- **배포 기록:** 웹 `r0917-alert`에 팀 아이콘 변경, 영상 복구·고화질 설정, 화면 폭별 메뉴와 저장 대기에서 분리한 새 사건 알림을 함께 반영했습니다. Cloud Run 운영 트래픽 100% 전환과 HTTP 응답을 확인했습니다.
+- **확인됨:** 2026-09-17 환자 자리·경고 닫기 저장 수정 후 웹 빌드 및 Node.js 테스트 215개 통과. Safari의 실제 CSS 검증 페이지에서 320~1440px의 9개 폭으로 메뉴 배치와 가로 넘침 확인.
+- **배포 기록:** 웹 `r0917-patient`에 팀 아이콘 변경, 영상 복구·고화질 설정, 화면 폭별 메뉴와 경고 닫기 저장 요청·새 사건 알림·환자 자리 표시를 함께 반영했습니다. Cloud Run 운영 트래픽 100% 전환과 HTTP 응답을 확인했습니다.
 - **미검증:** Jetson 재가동 후 실제 영상 → 새 사건 → 인증된 저장 → DB 행 → 반복 팝업의 전체 흐름.
 - **기존 과제:** 프로젝트 전체 타입·lint 문제, 모델 정확도·오탐률·지연 시간의 정량 검증. 확인되지 않은 성능 수치는 기재하지 않습니다.
 
@@ -247,6 +247,6 @@ README 구성은 [실전 프로젝트 산출문서 작성 ver3](https://smhrd-te
 
 The stack includes React 19, TypeScript, vinext/Vite, Node.js, Express, Firebase Authentication, Python/OpenCV, Docker, and Cloud Run. Source files are grouped under **[CareFlow_Website](CareFlow_Website/)**; historical documents are stored as versioned ZIPs in **[archive](archive/)**.
 
-Save/read errors are distinguished. Authorization errors stop automatic retries; transient failures use increasing delays. The responsive update passed the web build and 212 Node.js tests on September 17, 2026. Navigation follows viewport width, with mobile layout at 760px and below. Real foldable-device validation remains outstanding. Repeated-fall behavior and the complete device-to-database flow still require live-device validation. No model accuracy or clinical effectiveness is claimed.
+Save/read errors are distinguished. Authorization errors stop automatic retries; transient failures use increasing delays. The patient-place and dismiss-to-save update passed the web build and 215 Node.js tests on September 17, 2026. Navigation follows viewport width, with mobile layout at 760px and below. Real foldable-device validation remains outstanding. Repeated-fall behavior and the complete device-to-database flow still require live-device validation. No model accuracy or clinical effectiveness is claimed.
 
 Team: **CareFlow**. Project period: **September 2 – October 2, 2026**. Team leader: **김수영**; team member: **양지후**. Individual responsibilities await confirmation; the demo video link is left blank. See the Korean sections above for architecture, use cases, workflow, core ER relationships, screens, and troubleshooting.

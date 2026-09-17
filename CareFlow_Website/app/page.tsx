@@ -1665,6 +1665,7 @@ function DashboardPage({
   const appRef = useRef<HTMLElement>(null);
   const headerRef = useRef<HTMLElement>(null);
   const navRef = useRef<HTMLElement>(null);
+  const {setPatients:setCameraPatients}=useJetsonSession();
   const [store, setStore] = useState<Store>(emptyStore);
   const [db, setDb] = useState("소속 요양병원 확인 중");
   const [hospitals,setHospitals]=useState<Array<{id:string;name:string}>>([]);
@@ -1777,6 +1778,7 @@ function DashboardPage({
       const payload=await response.json();if(!current())return;
       if(!response.ok)throw Error(payload.error||'병원 자료를 읽지 못했습니다.');
       const nextStore = postgresStoreFromPayload(payload);
+      setCameraPatients((nextStore.patients.length?nextStore.patients:localSampleStore.patients).filter(p=>!p.deleted_at));
       setStore(nextStore.patients.length ? nextStore : localSampleStore);
       setIsAdmin(payload.access?.isAdmin===true);
       const availableHospitals = payload.access?.isAdmin
@@ -1787,12 +1789,13 @@ function DashboardPage({
       setDb(`${label||'소속 요양병원'} · ${nextStore.patients.length ? 'DB 연결됨' : 'SAMPLE 가상 환자 표시'}`);
     } catch(error) {
       if(!current())return;
+      setCameraPatients(localSampleStore.patients);
       setStore(localSampleStore);
       setHospitals(effectiveAdmin ? [...SAMPLE_ADMIN_HOSPITALS] : []);
       setDb(error instanceof Error?error.message:'병원 자료를 읽지 못했습니다.');
     } finally {if(current())setLoading(false);}
   }, [userId,selectedHospital,effectiveAdmin]);
-  useEffect(()=>{setStore(emptyStore);setLoading(true);void load();const timer=window.setInterval(()=>void load(),15000);return()=>{loadGeneration.current++;window.clearInterval(timer);};},[load]);
+  useEffect(()=>{setCameraPatients([]);setStore(emptyStore);setLoading(true);void load();const timer=window.setInterval(()=>void load(),15000);return()=>{loadGeneration.current++;window.clearInterval(timer);};},[load]);
   useEffect(() => {
     const timer = window.setTimeout(() => void load(), 0);
     return () => window.clearTimeout(timer);

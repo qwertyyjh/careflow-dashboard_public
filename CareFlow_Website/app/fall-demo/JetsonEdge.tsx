@@ -75,7 +75,7 @@ export default function JetsonEdge({roomId,count,visible,onAlert,connectionContr
     <div className="camera-preview-pane">
       <JetsonCameraGrid visible={visible}/>
       {session.cameras.length>1&&<label>구역 설정할 카메라<select value={session.selectedCamera} disabled={saving} onChange={e=>session.selectCamera(e.target.value)}>{session.cameras.map(c=><option key={c.cameraId} value={c.cameraId}>{c.cameraLabel} · {c.config?.roomId?`${c.config.roomId}호`:"구역 미설정"}</option>)}</select></label>}
-      <div className="camera-preview-heading"><strong>{roomId}호 · {count}개 구역</strong><span>Jetson Orin Nano (Super) · {videoReady?'실시간 영상':'영상 연결 대기'}</span></div>
+      <div className="camera-preview-heading"><strong>{Array.from({length:count},(_,i)=>session.placeLabel(status?.cameraId||'',roomId,String(i+1))).join(' / ')}</strong><span>Jetson Orin Nano (Super) · {videoReady?'실시간 영상':'영상 연결 대기'}</span></div>
       {visible&&connection&&<div style={{position:'relative',width:'100%',aspectRatio:`${status?.width||640}/${status?.height||360}`,background:'#111'}}>
       <JetsonLiveVideo visible={visible} captureId={status?.captureId||''} onReady={session.setVideoReady}/>
       <svg viewBox="0 0 1000 1000" preserveAspectRatio="none" style={{position:'absolute',inset:0,width:'100%',height:'100%',touchAction:'none',pointerEvents:picking?'auto':'none'}} role="img" aria-label="젯슨 침대와 바닥 구역" onPointerDown={e=>{
@@ -89,7 +89,7 @@ export default function JetsonEdge({roomId,count,visible,onAlert,connectionContr
       {!connection&&<div className="jetson-video-placeholder">오른쪽 연결 탭에서 젯슨을 연결하세요.</div>}
       {!visible&&<p>화면만 숨김 · 젯슨 분석과 알림 수신은 계속됩니다.</p>}
       <div className="camera-region-toolbar"><button type="button" disabled={!fresh||!videoReady||!visible||saving} onClick={()=>{setTarget('1');startDrawing();}}>침대 구역 다시 설정</button><button type="button" onClick={()=>setTab('beds')}>침대·바닥 구역 보정</button><button type="button" disabled={!fresh||!videoReady||!visible||saving} onClick={replaceFloor}>바닥 구역 다시 그리기</button><button type="button" disabled={!fresh||saving||floorMode==='disabled'} onClick={removeFloors}>바닥 구역 모두 제거</button><span> 침대 {beds.length}/{count}개 · 바닥 {floorMode==='disabled'?'사용 안 함':floor.length===4?`${1+extraFloors.length}개`:'설정 필요'}</span></div>
-      {fresh&&status?.state==='active'&&status.rearm&&<div role="status">{Object.entries(status.rearm).map(([id,r])=><p key={id}><strong>{id}구역 · {r.ready?'다음 낙상 감지 대기':'다음 감지 준비 중'}</strong>{!r.ready&&` · 회복 자세 또는 사람 미검출 확인 ${r.recoverySeconds.toFixed(1)} / 3초`}</p>)}</div>}
+      {fresh&&status?.state==='active'&&status.rearm&&<div role="status">{Object.entries(status.rearm).map(([id,r])=><p key={id}><strong>{session.placeLabel(status?.cameraId||'',roomId,id)} · {r.ready?'다음 낙상 감지 대기':'다음 감지 준비 중'}</strong>{!r.ready&&` · 회복 자세 또는 사람 미검출 확인 ${r.recoverySeconds.toFixed(1)} / 3초`}</p>)}</div>}
       <p aria-live="polite"><strong>{fresh&&videoReady?(status?.detections?.length?`사람 ${status.detections.length}명 인식됨 · 영상의 노란 상자로 표시`:'현재 사람 인식 없음'):'사람 인식 상태 확인 대기'}</strong></p>
       {status?.config?.floorMode==='auto'&&<p role="status">젯슨에 이전 자동 바닥 설정이 남아 있습니다. 바닥을 직접 그린 뒤 저장하세요. 기존 노란 영상 표시는 저장 후 바뀝니다.</p>}
       <p className="camera-setup-status" role="status">{message}</p>
@@ -120,7 +120,7 @@ export default function JetsonEdge({roomId,count,visible,onAlert,connectionContr
           <p>로그인하면 기본 젯슨에 자동 연결합니다. 다른 주소를 입력하면 그 주소만 기억하며, 연결 키는 저장하지 않습니다.</p>
         </div>
         <div role="tabpanel" id={`${tabId}-beds-panel`} aria-labelledby={`${tabId}-beds`} hidden={tab!=='beds'}>
-          <h3>침대·바닥 구역</h3><p>침대와 바닥을 직접 지정하세요. 카메라가 움직였으면 각 구역의 모서리를 다시 확인하세요.</p><label>바닥 설정<select disabled={saving} value={floorMode} onChange={e=>{setSavedVersion(null);setFloorMode(e.target.value as 'manual'|'disabled');setTarget('1');setPicking(false);setPoints([]);}}><option value="manual">직접 지정하기</option><option value="disabled">바닥 구역 사용 안 함</option></select></label>
+          <h3>침대·바닥 구역</h3><fieldset><legend>환자 자리 연결</legend><p>감지 구역에 가까운 침대의 배정 환자를 표시합니다. 영상 속 사람의 신원을 확인한 결과는 아닙니다. 이 브라우저의 현재 계정에 연결을 기억합니다.</p>{Array.from({length:count},(_,i)=>{const id=String(i+1);return <label key={id}>침대 {id} 환자<select value={session.patientFor(status?.cameraId||'',roomId,id)} disabled={!status?.cameraId} onChange={e=>session.assignPatient(status?.cameraId||'',roomId,id,e.target.value)}><option value="">환자 미배정</option>{session.patients.map(p=><option key={p.id} value={p.id}>{p.display_name} · {p.hospital_name||''} {p.ward||''} · {p.room}호 · {p.bed}</option>)}</select></label>;})}{!session.patients.length&&<p>조회 권한이 있는 등록 환자가 없습니다. Patients의 환자 등록·병원 조회 권한을 확인하세요.</p>}</fieldset><p>침대와 바닥을 직접 지정하세요. 카메라가 움직였으면 각 구역의 모서리를 다시 확인하세요.</p><label>바닥 설정<select disabled={saving} value={floorMode} onChange={e=>{setSavedVersion(null);setFloorMode(e.target.value as 'manual'|'disabled');setTarget('1');setPicking(false);setPoints([]);}}><option value="manual">직접 지정하기</option><option value="disabled">바닥 구역 사용 안 함</option></select></label>
       <label>수정할 구역<select disabled={saving} value={target} onChange={e=>{setTarget(e.target.value);setPicking(false);setPoints([]);}}>{Array.from({length:count},(_,i)=><option key={i} value={String(i+1)}>침대 {i+1}</option>)}{floorMode==='manual'&&<option value="floor">바닥 1</option>}{floorMode==='manual'&&extraFloors.map((_,i)=><option key={`floor:${i}`} value={`floor:${i}`}>바닥 {i+2}</option>)}</select></label>
       {floorMode==='disabled'&&<p role="status">바닥 구역 사용 안 함 · 저장하면 자동 인식도 중단됩니다. 바닥 기반 낙상 판단은 바닥을 다시 설정할 때까지 판단 불가입니다.</p>}
       <button type="button" hidden={floorMode!=='manual'||!target.startsWith('floor')} disabled={saving} onClick={removeSelectedFloor}>선택한 바닥 구역 제거</button>
@@ -149,7 +149,7 @@ export default function JetsonEdge({roomId,count,visible,onAlert,connectionContr
         </div>
         <div role="tabpanel" id={`${tabId}-records-panel`} aria-labelledby={`${tabId}-records`} hidden={tab!=='records'}>
           <h3>이 젯슨의 사건</h3><p>최근 200건을 젯슨 메모리에 보관하며 재시작하면 사라집니다. 침대 구역은 파일에 저장됩니다.</p>
-      <ul>{status?.events.filter(e=>e.roomId===roomId).slice().reverse().map(e=><li key={e.id}>{e.regionId}구역 · 낙상 의심 · {e.evidence?'3개 모델+구역+3초 확인 · ':''}{new Date(e.at).toLocaleString('ko-KR')} · {e.acknowledged?'확인됨':<button type="button" disabled={!fresh} onClick={()=>void ack(e.id)}>직접 확인한 사건 표시</button>}</li>)}</ul>
+      <ul>{status?.events.filter(e=>e.roomId===roomId).slice().reverse().map(e=><li key={e.id}>{session.placeLabel(e.cameraId||status?.cameraId||'',e.roomId,e.regionId)} · 낙상 의심 · {e.evidence?'3개 모델+구역+3초 확인 · ':''}{new Date(e.at).toLocaleString('ko-KR')} · {e.acknowledged?'확인됨':<button type="button" disabled={!fresh} onClick={()=>void ack(e.id)}>직접 확인한 사건 표시</button>}</li>)}</ul>
           {!status?.events.length&&<p>수신된 사건이 없습니다.</p>}
         </div>
       </div>

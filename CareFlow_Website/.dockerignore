@@ -14,3 +14,10 @@ tests
 
 # Historical documents and standalone demos are not runtime assets.
 archive
+
+# Nested service dependencies and local credentials are not web build inputs.
+**/node_modules
+**/.env*
+**/.git
+**/__pycache__
+**/*.pyc
