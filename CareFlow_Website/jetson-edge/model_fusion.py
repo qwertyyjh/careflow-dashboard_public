@@ -25,6 +25,27 @@ COLAB_LABELS = (
     'left_side_in_bed',
     'standing_out_of_bed',
 )
+TRAINING_LABELS = (
+    'lying_in_bed', 'lying_left_in_bed', 'lying_right_in_bed',
+    'sitting_in_bed', 'standing_out_of_bed',
+)
+TRAINING_TO_COLAB = {
+    'lying_in_bed': 'supine_in_bed',
+    'lying_left_in_bed': 'left_side_in_bed',
+    'lying_right_in_bed': 'right_side_in_bed',
+    'sitting_in_bed': 'sitting_in_bed',
+    'standing_out_of_bed': 'standing_out_of_bed',
+}
+
+
+def reviewed_label_map(labels):
+    """Accept only the two reviewed label contracts, in their exact order."""
+    labels = tuple(labels)
+    if labels == COLAB_LABELS:
+        return {label: label for label in labels}
+    if labels == TRAINING_LABELS:
+        return dict(TRAINING_TO_COLAB)
+    raise ValueError('CareFlow requires the reviewed five-class label order')
 HORIZONTAL_COLAB_LABELS = frozenset(('supine_in_bed', 'right_side_in_bed', 'left_side_in_bed'))
 OUTSIDE_LYING_TEAM_LABELS = frozenset(('lying_out_of_bed', 'lying_left_out_of_bed', 'lying_right_out_of_bed'))
 REQUIRED_PACKAGE_FILES = (

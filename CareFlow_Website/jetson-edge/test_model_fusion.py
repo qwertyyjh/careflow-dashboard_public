@@ -1,9 +1,9 @@
 import unittest
 from pathlib import Path
 
-from model_fusion import (BoxTracker, TEAM_LABELS, box_iou, build_feature_vector,
+from model_fusion import (BoxTracker, COLAB_LABELS, TRAINING_LABELS, TEAM_LABELS, box_iou, build_feature_vector,
                           file_sha256, fuse_observation, match_detection,
-                          PACKAGE_SHA256)
+                          PACKAGE_SHA256, reviewed_label_map)
 from rules import Temporal
 from service import State
 from test_edge import person, rectangle
@@ -52,6 +52,12 @@ class ModelFusionTests(unittest.TestCase):
         self.assertAlmostEqual(box_iou([.1, .1, .5, .8], items[1]['box']), 1)
         self.assertIs(match_detection([.12, .1, .48, .8], items), items[1])
         self.assertIsNone(match_detection([0, 0, .05, .05], items))
+
+    def test_reviewed_training_labels_normalize_without_reordering(self):
+        self.assertEqual(set(reviewed_label_map(TRAINING_LABELS).values()), set(COLAB_LABELS))
+        self.assertEqual(reviewed_label_map(COLAB_LABELS)['supine_in_bed'], 'supine_in_bed')
+        with self.assertRaises(ValueError):
+            reviewed_label_map(tuple(reversed(TRAINING_LABELS)))
 
     def test_dependency_free_tracker_preserves_identity_and_expires(self):
         tracker = BoxTracker(minimum_iou=.25, maximum_age=1.5)

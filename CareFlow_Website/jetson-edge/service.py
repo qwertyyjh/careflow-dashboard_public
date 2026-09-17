@@ -5,6 +5,7 @@ import copy
 import hmac
 import hashlib
 import json
+import math
 import os
 # Dependencies must be installed deliberately; never auto-install at runtime.
 os.environ['YOLO_AUTOINSTALL'] = 'false'
@@ -446,6 +447,11 @@ def _labels(model):
     return tuple(str(names[index]) for index in sorted(names)) if isinstance(names, dict) else tuple(str(name) for name in names)
 
 
+def _normalized_score(value):
+    value = float(value)
+    return round(min(1.0, max(0.0, value)), 4) if math.isfinite(value) else 0.0
+
+
 def _needs_person_fallback(output):
     """Use the generic COCO pose model when custom pose evidence is unusable."""
     if output.boxes is None or len(output.boxes) == 0 or output.keypoints is None:
@@ -459,14 +465,14 @@ def _needs_person_fallback(output):
     return not any(sum(float(score) >= .35 for score in row) >= 6 for row in rows)
 
 
-def inference_loop(state, pose_weights, detect_weights, classifier_dir, stop, fallback_weights=None):
+def inference_loop(state, pose_weights, detect_weights, classifier_dir, stop, fallback_weights=None, model_set='legacy'):
     from cameras import LatestFrames
     states = state if isinstance(state, list) else [state]
     scheduler = LatestFrames(states)
     classifier = None
     try:
         from ultralytics import YOLO
-        from model_fusion import BoxTracker, COLAB_LABELS, TeamPoseClassifier, match_detection
+        from model_fusion import BoxTracker, COLAB_LABELS, TeamPoseClassifier, match_detection, reviewed_label_map
         pose_model = YOLO(pose_weights, task='pose')
         detect_model = YOLO(detect_weights, task='detect')
         fallback_model = YOLO(fallback_weights, task='pose') if fallback_weights else None
@@ -474,15 +480,16 @@ def inference_loop(state, pose_weights, detect_weights, classifier_dir, stop, fa
             raise ValueError('Fallback must be a COCO person pose model')
         if pose_model.task != 'pose' or list(getattr(pose_model.model.model[-1], 'kpt_shape', ())) != [17, 3]:
             raise ValueError('CareFlow requires a COCO-17 pose model')
-        if _labels(pose_model) != COLAB_LABELS or _labels(detect_model) != COLAB_LABELS:
-            raise ValueError('CareFlow requires the reviewed five-class Colab models')
+        pose_labels, detect_labels = _labels(pose_model), _labels(detect_model)
+        pose_label_map, detect_label_map = reviewed_label_map(pose_labels), reviewed_label_map(detect_labels)
         classifier = TeamPoseClassifier(classifier_dir)
         trackers, identities = {}, {}
         for state in states:
             with state.lock:
                 state.model_name = Path(pose_weights).name
                 state.models = {'pose': Path(pose_weights).name, 'detect': Path(detect_weights).name,
-                                'classifier': classifier.engine_name, 'fusion': 'required', 'personFallback': Path(fallback_weights).name if fallback_weights else None}
+                                'classifier': classifier.engine_name, 'fusion': 'required', 'personFallback': Path(fallback_weights).name if fallback_weights else None,
+                                'modelSet': model_set}
         while not stop.wait(.02):
             state = scheduler.next(time.monotonic())
             if state is None: continue
@@ -509,7 +516,7 @@ def inference_loop(state, pose_weights, detect_weights, classifier_dir, stop, fa
                     for box, score, cls in zip(detect_output.boxes.xyxyn.cpu().tolist(), detect_output.boxes.conf.cpu().tolist(), detect_output.boxes.cls.cpu().tolist()):
                         detector_items.append({'box': [max(0, min(1, v)) for v in box],
                                                'detectConfidence': round(float(score), 4),
-                                               'detectLabel': str(detect_output.names[int(cls)])})
+                                               'detectLabel': detect_label_map[str(detect_output.names[int(cls)])]})
                 detections = []
                 people = []
                 if output.boxes is not None:
@@ -522,16 +529,28 @@ def inference_loop(state, pose_weights, detect_weights, classifier_dir, stop, fa
                     beds = [item['points'] for item in config['beds']] if config else []
                     for index, (box, score, cls, track) in enumerate(zip(boxes, scores, classes, tracks)):
                         box = [max(0, min(1, v)) for v in box]
-                        pose_label = str(output.names[int(cls)])
+                        raw_pose_label = str(output.names[int(cls)])
+                        pose_label = 'person' if generic else pose_label_map[raw_pose_label]
                         matched = match_detection(box, detector_items)
                         detection = dict(box=box, confidence=round(float(score), 4), label=pose_label[:80],
                                          poseLabel=pose_label, poseConfidence=round(float(score), 4),
                                          detectLabel=matched['detectLabel'] if matched else None,
                                          detectConfidence=matched['detectConfidence'] if matched else None,
                                          track=int(track) if track is not None else None)
-                        if config and track is not None and index < len(coords):
+                        # These are only YOLOv8-Pose keypoints. Detect and the
+                        # classifier never create, adjust, or substitute joints.
+                        if index < len(coords):
                             confidences = keypoint_scores[index] if index < len(keypoint_scores) else [0.0] * len(coords[index])
-                            points = [[p[0], p[1], c] for p, c in zip(coords[index], confidences)]
+                            points = [[_normalized_score(p[0]), _normalized_score(p[1]), _normalized_score(c)] for p, c in zip(coords[index], confidences)]
+                            if len(points) == 17:
+                                detection['keypoints'] = points
+                        # The browser must never render a Detect-only person.
+                        # A visible person therefore always has a YOLOv8-Pose
+                        # COCO-17 skeleton, even if every joint is low-score.
+                        if 'keypoints' not in detection:
+                            continue
+                        if config and track is not None and detection.get('keypoints'):
+                            points = detection['keypoints']
                             with state.gpu_lock:
                                 team = classifier.predict(points, beds)
                             if team:
@@ -545,7 +564,7 @@ def inference_loop(state, pose_weights, detect_weights, classifier_dir, stop, fa
                     state.detections, state.detections_at = detections, at
                     state.inference_ms = round((time.monotonic()-inference_started)*1000)
                     if not detections:
-                        state.detection_reason = '사람 검출 상자 없음 · fallback 모델 또는 카메라 각도 확인 필요'
+                        state.detection_reason = 'YOLOv8 Pose 관절 17개를 가진 사람 없음 · 카메라 각도 또는 Pose 모델 확인 필요'
                     elif not people:
                         state.detection_reason = '사람 상자는 있음 · 관절 신뢰도 또는 자세 분류 결과 부족'
                 if config: state.analyze(people, config, at, scene_empty=(output.boxes is None or len(output.boxes) == 0) and not detector_items)
@@ -578,6 +597,8 @@ def main():
     parser.add_argument('--token-file', required=True)
     parser.add_argument('--weights', required=True)
     parser.add_argument('--detect-weights', required=True)
+    parser.add_argument('--model-set', required=True, choices=('n', 'm'))
+    parser.add_argument('--model-manifest', required=True)
     parser.add_argument('--person-fallback-weights', help='Existing COCO person pose model for missed custom detections')
     parser.add_argument('--pose-classifier-dir', required=True)
     parser.add_argument('--device', default='/dev/video0')
@@ -601,10 +622,17 @@ def main():
     if args.person_fallback_weights and fallback_weights is None:
         print('CareFlow Jetson: fallback Pose 모델 없음 · 사용자 Pose 모델만 사용합니다.', flush=True)
     from model_fusion import file_sha256
-    if file_sha256(args.weights) != 'b96a150c96ca80e552f909209c4e05c07efdbb8ee7bf63f3338ac17ba12cc23e':
-        parser.error('검토한 Colab YOLOv8-Pose 모델과 파일 지문이 다릅니다.')
-    if file_sha256(args.detect_weights) != '0c3f065d83f8c6045ac00d662d29d6040e4d20bd1f075232fc36d4ac38e48c01':
-        parser.error('검토한 Colab YOLOv8 객체 탐지 모델과 파일 지문이 다릅니다.')
+    try:
+        manifest = json.loads(Path(args.model_manifest).read_text())
+        expected = manifest.get('sets', {}).get(args.model_set)
+        if not isinstance(expected, dict):
+            raise ValueError('선택한 모델 세트가 매니페스트에 없습니다.')
+        for role, path in (('pose', args.weights), ('detect', args.detect_weights)):
+            item = expected.get(role)
+            if not isinstance(item, dict) or item.get('file') != Path(path).name or item.get('sha256') != file_sha256(path):
+                raise ValueError('%s 모델 파일 또는 SHA-256이 매니페스트와 다릅니다.' % role)
+    except (OSError, ValueError, TypeError, json.JSONDecodeError) as exc:
+        parser.error('검증된 모델 매니페스트가 필요합니다: %s' % exc)
     if not re.fullmatch(r'/dev/video[0-9]+', args.device): parser.error('웹캠 장치 경로를 확인하세요')
     keypath = Path(args.token_file)
     if not keypath.exists():
@@ -638,9 +666,9 @@ def main():
         allowed_users = {u.lower() for u in users}
     server = make_server(states[0], token, set(args.origin), args.port, allowed_users=allowed_users,
                          cameras={state.camera_id: state for state in states}, rtcs=rtcs)
-    def resilient_inference(state, pose_weights, detect_weights, classifier_dir, stop, fallback):
+    def resilient_inference(state, pose_weights, detect_weights, classifier_dir, stop, fallback, model_set):
         while not stop.is_set():
-            inference_loop(state, pose_weights, detect_weights, classifier_dir, stop, fallback)
+            inference_loop(state, pose_weights, detect_weights, classifier_dir, stop, fallback, model_set)
             if stop.wait(5): break
 
     if args.floor_weights:
@@ -667,7 +695,7 @@ def main():
     for state, definition in zip(states, definitions):
         threading.Thread(target=resilient_capture, args=(state, definition["device"], stop), daemon=True).start()
     threading.Thread(target=resilient_inference,
-                     args=(states, args.weights, args.detect_weights, args.pose_classifier_dir, stop, fallback_weights), daemon=True).start()
+                     args=(states, args.weights, args.detect_weights, args.pose_classifier_dir, stop, fallback_weights, args.model_set), daemon=True).start()
     print('CareFlow Jetson: 127.0.0.1:%s · Tailscale Serve로 연결 · 새 구역 지정 필요' % args.port)
     try: server.serve_forever()
     except KeyboardInterrupt: pass

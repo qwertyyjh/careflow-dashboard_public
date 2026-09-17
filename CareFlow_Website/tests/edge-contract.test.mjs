@@ -28,9 +28,10 @@ test('stream frames are bounded JPEG with camera identity',()=>{
 });
 
 test('person detections and hold progress are bounded before display',()=>{
- const good={...status(),holdSeconds:{1:2.5},modelFile:'careflow_yolov8n-pose_best.pt',models:{pose:'careflow_yolov8n-pose_best.pt',detect:'careflow_yolov8n_best.pt',classifier:'pose_classifier_final2.engine',fusion:'required'},detections:[{box:[.1,.1,.5,.8],confidence:.85,label:'standing_out_of_bed',track:1,poseLabel:'standing_out_of_bed',poseConfidence:.85,detectLabel:'standing_out_of_bed',detectConfidence:.81,teamLabel:'standing_out_of_bed',teamConfidence:.9,inSafeZone:false}]};
+ const joints=Array.from({length:17},(_,i)=>[.2+i*.01,.3+i*.01,.9]);
+ const good={...status(),holdSeconds:{1:2.5},modelFile:'careflow_pose_n_feature_extractor_best.pt',models:{pose:'careflow_pose_n_feature_extractor_best.pt',detect:'careflow_detect_n_feature_extractor_best.pt',classifier:'pose_classifier_final2.engine',fusion:'required',modelSet:'n'},detections:[{box:[.1,.1,.5,.8],confidence:.85,label:'standing_out_of_bed',track:1,poseLabel:'standing_out_of_bed',poseConfidence:.85,detectLabel:'standing_out_of_bed',detectConfidence:.81,keypoints:joints,teamLabel:'standing_out_of_bed',teamConfidence:.9,inSafeZone:false}]};
  assert.equal(validateEdgeStatus(good),good);
- for(const patch of [{holdSeconds:{1:4}},{holdSeconds:{1:NaN}},{models:{...good.models,fusion:'optional'}},{detections:[{...good.detections[0],box:[0,0,2,2]}]},{detections:[{...good.detections[0],teamLabel:'fall'}]},{detections:[{...good.detections[0],confidence:2}]},{detections:Array(31).fill(good.detections[0])}])assert.throws(()=>validateEdgeStatus({...good,...patch}));
+ for(const patch of [{holdSeconds:{1:4}},{holdSeconds:{1:NaN}},{models:{...good.models,fusion:'optional'}},{models:{...good.models,modelSet:'mixed'}},{detections:[{...good.detections[0],box:[0,0,2,2]}]},{detections:[{...good.detections[0],keypoints:undefined}]},{detections:[{...good.detections[0],keypoints:joints.slice(0,16)}]},{detections:[{...good.detections[0],teamLabel:'fall'}]},{detections:[{...good.detections[0],confidence:2}]},{detections:Array(31).fill(good.detections[0])}])assert.throws(()=>validateEdgeStatus({...good,...patch}));
 });
 
 test('three-model event evidence is bounded before browser alert',()=>{
