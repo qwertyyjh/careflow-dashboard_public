@@ -144,7 +144,7 @@ button, input { font:inherit; } button { cursor:pointer; }
 }
 
 /* Final desktop drawer override: keep navigation bands from overlapping. */
-@media (min-width:1101px) {
+@media (min-width:761px) {
   body .app.app.menu-open .html-sidebar.mobile-open {
     position:fixed !important;
     top:var(--careflow-desktop-header-height,67px) !important;
@@ -196,7 +196,7 @@ button, input { font:inherit; } button { cursor:pointer; }
 /* Release fix: quick actions use a dedicated centered 2x2 grid on the open
  * desktop drawer. Legacy rules target direct children of the old wrapper and
  * must not be allowed to move the four controls or the account chip. */
-@media (min-width:1101px) {
+@media (min-width:761px) {
   html body .app.app.menu-open .html-sidebar.mobile-open > .sidebar-control-actions {
     display:flex !important;
     flex:0 0 auto !important;
@@ -3844,10 +3844,10 @@ button, input { font:inherit; } button { cursor:pointer; }
 
 /* Final mobile harness: this is the only mobile header/drawer contract. */
 .mobile-reference-nav, .mobile-mode-banner { display:none; }
-@media (min-width:1101px) {
+@media (min-width:761px) {
   .mobile-reference-nav, .mobile-mode-banner { display:none !important; }
 }
-@media (max-width:1100px) {
+@media (max-width:760px) {
   :root { --careflow-mobile-row-height:58px; --careflow-mobile-drawer-width:230px; }
   body .app.app { display:block !important; min-height:100dvh !important; padding-bottom:calc(74px + env(safe-area-inset-bottom)) !important; overflow-x:hidden !important; }
   body .app.app > header.html-header { position:sticky !important; top:0 !important; z-index:120 !important; display:grid !important; grid-template-columns:minmax(0,1fr) 126px !important; grid-template-rows:58px 42px 36px !important; width:100% !important; height:136px !important; min-height:136px !important; margin:0 !important; padding:8px 8px 0 !important; gap:0 !important; align-items:center !important; background:var(--panel) !important; border-bottom:1px solid var(--line) !important; }
@@ -3906,7 +3906,7 @@ button, input { font:inherit; } button { cursor:pointer; }
 
 /* Final desktop drawer contract: keep the top links, quick actions, and
  * patient-facing menu in separate vertical bands. */
-@media (min-width:1101px) {
+@media (min-width:761px) {
   body .app.app.menu-open .html-sidebar.mobile-open {
     position:fixed !important;
     top:var(--careflow-desktop-header-height,67px) !important;
@@ -4032,7 +4032,7 @@ button, input { font:inherit; } button { cursor:pointer; }
 }
 
 /* Mobile visual contract v2: one control row, clean drawer, stacked bottom tabs. */
-@media (max-width:1100px) {
+@media (max-width:760px) {
   body .app.app > header.html-header,
   body .app.app.menu-open > header.html-header {
     position:sticky !important;
@@ -4215,7 +4215,7 @@ button, input { font:inherit; } button { cursor:pointer; }
   body .app.app.menu-open .html-sidebar.mobile-open > .sidebar-brand-row { display:none !important; }
 }
 
-@media (max-width:1100px) {
+@media (max-width:760px) {
   body .app.app > header.html-header:has(.search.mobile-search-open) {
     height:178px !important;
     min-height:178px !important;
@@ -4246,7 +4246,7 @@ button, input { font:inherit; } button { cursor:pointer; }
 }
 
 /* Final mobile scroll contract: keep only the control and tab rows fixed. */
-@media (max-width:1100px) {
+@media (max-width:760px) {
   body .app.app {
     padding-top:100px !important;
   }
@@ -4422,7 +4422,7 @@ body .app.app.menu-open .html-sidebar.mobile-open .sidebar-control-actions .auth
 
 /* AI controls are disabled: keep the compact mobile header balanced with only
  * search and theme actions. The AI and Edge AI elements are not rendered. */
-@media (max-width:1100px) {
+@media (max-width:760px) {
   body .app.app > header.html-header {
     grid-template-columns:minmax(0,1fr) 82px !important;
   }
@@ -4441,7 +4441,7 @@ body .app.app.menu-open .html-sidebar.mobile-open .sidebar-control-actions .auth
 
 /* AI removal drawer repair: use semantic controls instead of the old six-item
  * nth-child layout, and keep the open mobile header identical to the closed one. */
-@media (max-width:1100px) {
+@media (max-width:760px) {
   body .app.app > header.html-header,
   body .app.app.menu-open.menu-open > header.html-header {
     display:grid !important;
@@ -4535,7 +4535,7 @@ body .app.app.menu-open .html-sidebar.mobile-open .sidebar-control-actions .auth
 
 /* Specificity lock for the open drawer. Historical `.menu-open.menu-open`
  * selectors otherwise remap the remaining controls into the removed AI slots. */
-@media (max-width:1100px) {
+@media (max-width:760px) {
   body .app.app.menu-open.menu-open > header.html-header.html-header > .mobile-brand-row,
   body .app.app.menu-open.menu-open > header.html-header.html-header > .html-actions {
     display:contents !important;
@@ -4601,7 +4601,7 @@ body .app.app.menu-open .html-sidebar.mobile-open .sidebar-control-actions .auth
   }
 }
 
-@media (max-width:1100px) {
+@media (max-width:760px) {
   body .app.app { padding-bottom:0 !important; }
   body .app.app .mobile-bottom-nav { display:none !important; }
 }
@@ -4670,7 +4670,7 @@ body .app.app.menu-open .html-sidebar.mobile-open .sidebar-control-actions .auth
   margin:0 !important;
   text-align:center !important;
 }
-@media (max-width:1100px) {
+@media (max-width:760px) {
   body .app.app .html-sidebar.mobile-open .sidebar-control-actions {
     display:flex !important;
     flex-direction:column !important;
@@ -4731,7 +4731,7 @@ body .app.app.menu-open .html-sidebar.mobile-open .sidebar-control-actions .auth
   text-align:center !important;
 }
 
-@media (max-width:1100px) {
+@media (max-width:760px) {
   body .app.app .html-sidebar.mobile-open > .sidebar-control-actions,
   body .app.app.menu-open .html-sidebar.mobile-open > .sidebar-control-actions,
   body .app.app.menu-open.menu-open .html-sidebar.mobile-open > .sidebar-control-actions {
@@ -4776,7 +4776,7 @@ body .app.app.menu-open .html-sidebar.mobile-open .sidebar-control-actions .auth
 }
 
 /* Final desktop drawer override: keep navigation bands from overlapping. */
-@media (min-width:1101px) {
+@media (min-width:761px) {
   body .app.app.menu-open .html-sidebar.mobile-open {
     position:fixed !important;
     top:var(--careflow-desktop-header-height,67px) !important;

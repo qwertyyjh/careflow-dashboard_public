@@ -48,5 +48,5 @@ test("contains the requested interactive feature markers", async () => {
   assert.match(page, /identityAuth/);
   assert.match(page, /signInWithPopup/);
   assert.match(page, /sendEmailVerification/);
-  assert.match(page, /window\.matchMedia\("\(min-width: 1101px\)"\)/);
+  assert.match(page, /window\.matchMedia\("\(min-width: 761px\)"\)/);
 });

@@ -33,6 +33,7 @@ CareFlow는 요양병원의 병동·병실·환자 현황과 낙상 의심 사�
 |---|---|
 | 2026-09-16 | 낙상 저장·조회 실패 안내와 재시도 정책 개선, 웹사이트·백엔드 배포 |
 | 2026-09-17 | 웹 관련 소스를 `CareFlow_Website`로 통합, 과거 자료를 버전별 ZIP으로 정리 |
+| 2026-09-17 | 반복 낙상 재감지 조건, 3초 영상 정지 복구, 1280×720 영상 설정 및 화면 폭별 메뉴 개선 |
 | 후속 검증 | Jetson 재가동 후 새로운 사건 생성 → 저장 → 반복 팝업 흐름 확인 |
 
 ## 4. 주요 기능
@@ -45,9 +46,13 @@ CareFlow는 요양병원의 병동·병실·환자 현황과 낙상 의심 사�
 | 낙상 의심 판정 | 자세·구역·지속 시간과 회복 상태를 바탕으로 사건 생성 | [rules.py](CareFlow_Website/jetson-edge/rules.py) |
 | 알림·조치 기록 | 사건 조회, 알림 확인, 담당자 조치 기록 | [백엔드](CareFlow_Website/careflow-backend/src/server.js) |
 | 오류 안내·재시도 | 저장과 조회 오류 구분, 권한 오류 중단, 일시 오류 재시도 | [request-policy](CareFlow_Website/app/fall-demo/request-policy.mjs) |
+| 영상 복구 | 3초 동안 프레임이 갱신되지 않으면 최신 JPEG 화면을 요청하고 WebRTC 연결을 자동 재시도 | [JetsonLiveVideo](CareFlow_Website/app/fall-demo/JetsonLiveVideo.tsx) |
+| 화면 폭별 메뉴 | 761px 이상은 데스크톱 배치를 유지하며 축소, 760px 이하는 폭 160px의 모바일 메뉴 사용 | [menu-layout.css](CareFlow_Website/app/menu-layout.css) |
 | 병원별 접근 제한 | 인증과 소속 검사를 거쳐 해당 병원의 데이터 접근 | [백엔드](CareFlow_Website/careflow-backend/) |
 
 구현·배포와 실제 장치 검증은 구분합니다. 기존 403 오류의 정확한 원인과 반복 낙상 알림의 최종 현장 검증은 남아 있습니다.
+
+현재 확인한 웹캠의 최대 지원 모드는 MJPEG 1280×720, 30fps입니다. 영상 전체를 자르지 않고 표시하도록 설정했습니다. 실제 수신 속도와 지연은 네트워크 상태에 따라 달라지며, 3초는 복구 시작 기준이지 복구 완료 보장이 아닙니다.
 
 ## 5. 기술스택
 
@@ -173,6 +178,8 @@ Jetson 사건은 환자·직원 연결이 없을 수 있습니다. 병원 경계
 | 카메라·분석 화면 | 연결 상태, 영상, 침대·바닥 구역 설정 | `app/fall-demo/` |
 | 낙상 알림·기록 | 사건 확인, 저장·조회 실패 안내, 조치 기록 | `app/fall-demo/FallWarning.tsx` |
 
+창 크기·회전·폴더블 접기 상태가 바뀌면 실제 화면 폭에 따라 메뉴를 전환합니다. 좁은 콘텐츠 영역에서는 카메라 설정을 영상 아래에 배치합니다. 특정 폴더블 기기의 실물 검증은 아직 수행하지 않았습니다.
+
 화면은 [현재 웹사이트](https://careflow-dashboard2-web-f6maldwbfa-du.a.run.app)에서 확인할 수 있습니다. 로그인 및 장치 연결 상태에 따라 이용 범위가 달라집니다. 공개용 화면 캡처는 확인 후 추가합니다.
 
 | 시연 영상 | 링크 |
@@ -200,8 +207,8 @@ Jetson 사건은 환자·직원 연결이 없을 수 있습니다. 병원 경계
 
 ### 검증 상태
 
-- **확인됨:** 2026-09-17 폴더 이동 후 웹 빌드 및 Node.js 테스트 205개 통과.
-- **배포 기록:** 2026-09-16 웹·백엔드 `r0916-retry` 반영. 이후 저장소 폴더·README 정리는 별도 작업입니다.
+- **확인됨:** 2026-09-17 반응형 수정 후 웹 빌드 및 Node.js 테스트 212개 통과. Safari의 실제 CSS 검증 페이지에서 320~1440px의 9개 폭으로 메뉴 배치와 가로 넘침 확인.
+- **배포 기록:** 웹 `r0917-layout160`에 팀 아이콘 변경, 영상 복구·고화질 설정, 화면 폭별 메뉴를 함께 반영했습니다. Cloud Run 운영 트래픽 100% 전환과 HTTP 응답을 확인했습니다.
 - **미검증:** Jetson 재가동 후 실제 영상 → 새 사건 → 인증된 저장 → DB 행 → 반복 팝업의 전체 흐름.
 - **기존 과제:** 프로젝트 전체 타입·lint 문제, 모델 정확도·오탐률·지연 시간의 정량 검증. 확인되지 않은 성능 수치는 기재하지 않습니다.
 
@@ -219,6 +226,7 @@ npm run dev
 Node.js 22.13.0 이상과 비공개 저장소 접근 권한이 필요합니다. 테스트 전 개발용 백엔드 연결을 설정하세요. 비밀번호·장치 키·환경 파일·실제 DB 데이터는 저장소에 포함하지 않습니다.
 
 - [웹·백엔드 실행 및 테스트 안내](CareFlow_Website/README.md)
+- [Docker는 왜 사용하나요](CareFlow_Website/docs/Docker는_왜_사용하나요.md)
 - [Jetson 연결 안내](CareFlow_Website/docs/JETSON-ROOM-CAMERA.md)
 - [Jetson 분석 코드와 실행 안내](CareFlow_Website/jetson-edge/README.md)
 - [버전별 압축 자료](archive/README.md)
@@ -237,6 +245,6 @@ README 구성은 [실전 프로젝트 산출문서 작성 ver3](https://smhrd-te
 
 The stack includes React 19, TypeScript, vinext/Vite, Node.js, Express, Firebase Authentication, Python/OpenCV, Docker, and Cloud Run. Source files are grouped under **[CareFlow_Website](CareFlow_Website/)**; historical documents are stored as versioned ZIPs in **[archive](archive/)**.
 
-Save/read errors are distinguished. Authorization errors stop automatic retries; transient failures use increasing delays. The web build and 205 Node.js tests passed after the folder move on September 17, 2026. Repeated-fall behavior and the complete device-to-database flow still require live-device validation. No model accuracy or clinical effectiveness is claimed.
+Save/read errors are distinguished. Authorization errors stop automatic retries; transient failures use increasing delays. The responsive update passed the web build and 212 Node.js tests on September 17, 2026. Navigation follows viewport width, with mobile layout at 760px and below. Real foldable-device validation remains outstanding. Repeated-fall behavior and the complete device-to-database flow still require live-device validation. No model accuracy or clinical effectiveness is claimed.
 
 Team: **CareFlow**. Project period: **September 2 – October 2, 2026**. Team leader: **김수영**; team member: **양지후**. Individual responsibilities await confirmation; the demo video link is left blank. See the Korean sections above for architecture, use cases, workflow, core ER relationships, screens, and troubleshooting.

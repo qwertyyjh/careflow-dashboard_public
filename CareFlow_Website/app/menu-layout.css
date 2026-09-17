@@ -131,7 +131,7 @@ body .app.app > header.html-header.html-header .device-popover {
 /* Desktop starts above the shared tablet/mobile breakpoint.  Keeping this in
  * sync with the mobile contract prevents this late-loaded stylesheet from
  * splitting an iPad header back into the former two-row layout. */
-@media (min-width: 1101px) {
+@media (min-width: 761px) {
   /* Desktop uses the compact open-drawer brand rhythm in both states. */
   body .app.app > header.html-header.html-header .brand {
     gap: 10px !important;
@@ -317,34 +317,6 @@ body .app.app > header.html-header.html-header .device-popover {
   }
 }
 
-/* Mid-size screens: an open drawer takes its own column so the dashboard is
- * never hidden underneath it while the reference spacing remains intact. */
-@media (min-width: 761px) and (max-width: 1100px) {
-  body .app.app.menu-open .app-body {
-    display:grid !important;
-    grid-template-columns:clamp(250px,39.3vw,370px) minmax(0,1fr) !important;
-    width:100% !important;
-    margin:0 !important;
-  }
-  body .app.app.menu-open .html-sidebar.mobile-open {
-    position:relative !important;
-    inset:auto !important;
-    grid-column:1 !important;
-    grid-row:1 !important;
-    width:100% !important;
-    min-width:0 !important;
-    max-width:none !important;
-    height:auto !important;
-    max-height:none !important;
-  }
-  body .app.app.menu-open .content {
-    grid-column:2 !important;
-    grid-row:1 !important;
-    min-width:0 !important;
-    width:100% !important;
-  }
-}
-
 /* Patient summaries use wide information cards, with the longest handoff note
  * reserved for the final full-width row. */
 .patient-focus-grid {
@@ -484,7 +456,7 @@ body .app.app > header.html-header.html-header .device-popover .popover-close {
 /* Mobile/tablet drawer containment.  This file is loaded after globals.css,
  * so these are the final guards against historic fixed or viewport-wide
  * sidebar children reappearing beside the 230px drawer. */
-@media (max-width: 1100px) {
+@media (max-width: 760px) {
   /* Compact mobile header contract: the brand keeps its 7px breathing room
    * above and below, while tabs and the SAMPLE/MOCKUP banner no longer carry
    * the two grey divider lines from the retired layout. */
@@ -800,7 +772,8 @@ body .app.app > header.html-header.html-header .device-popover .popover-close {
     z-index: 80 !important;
     display: flex !important;
     flex-direction: column !important;
-    width: clamp(150px, 39.3vw, 230px) !important;
+    width: 160px !important;
+    max-width: 160px !important;
     min-width: 0 !important;
     height: calc(100dvh - 100px) !important;
     min-height: 0 !important;
@@ -908,7 +881,7 @@ body .app.app > header.html-header.html-header .device-popover .popover-close {
 /* Mobile control regression contract: every header action shares Edge AI's
  * compact 38px footprint.  This late rule intentionally wins over earlier
  * iOS visual treatments without changing the desktop header. */
-@media (max-width: 1100px) {
+@media (max-width: 760px) {
   body .app.app > header.html-header > .mobile-brand-row > .mobile-menu-button,
   body .app.app > header.html-header > .mobile-brand-row > .device-wrap > .mobile-device-button,
   body .app.app > header.html-header > .html-actions > .mobile-search-toggle,
@@ -985,7 +958,7 @@ body .app.app > header.html-header.html-header .device-popover .popover-close {
 }
 
 /* Desktop shares the same workspace buttons and view handlers as mobile. */
-@media (min-width: 1101px) {
+@media (min-width: 761px) {
   body .app.app.app {
     --menu-desktop-header-height: 67px;
     --menu-desktop-width: 200px;
@@ -1062,4 +1035,71 @@ body .app.app > header.html-header.html-header .device-popover .popover-close {
     left: var(--menu-desktop-width) !important;
   }
 
+}
+
+/* Preserve desktop navigation in split windows. Size the rail and its matching
+ * content offset together; keep text and controls usable without page zoom. */
+@media (min-width: 761px) and (max-width: 1100px) {
+  body .app.app.app {
+    --menu-desktop-width: clamp(160px, 18.2vw, 200px);
+    --careflow-drawer-width: var(--menu-desktop-width);
+  }
+  body .app.app > header.html-header:is(.html-header) {
+    grid-template-columns: clamp(210px, 25.6vw, 282px) minmax(0, 1fr) !important;
+    padding-inline: clamp(12px, 2vw, 22px) !important;
+    column-gap: 12px !important;
+  }
+  body .app.menu-open.menu-open > .html-header > .html-actions > .search {
+    min-width: 0 !important;
+  }
+  body .app.app > header.html-header:is(.html-header) > .mobile-reference-nav {
+    padding-inline: 12px !important;
+    gap: 2px !important;
+  }
+  body .app.app > header.html-header:is(.html-header) > .mobile-reference-nav button {
+    padding-inline: clamp(10px, 1.6vw, 18px) !important;
+    font-size: 13px !important;
+  }
+  html body .app.app.menu-open .html-sidebar.mobile-open > .sidebar-control-actions > .sidebar-quick-actions-grid {
+    grid-template-columns: repeat(2, 44px) !important;
+    grid-template-rows: 44px 44px !important;
+    gap: 10px 14px !important;
+  }
+  html body .app.app.menu-open .html-sidebar.mobile-open > .sidebar-control-actions > .sidebar-quick-actions-grid > .circle-btn {
+    width: 44px !important;
+    min-width: 44px !important;
+    height: 44px !important;
+    min-height: 44px !important;
+  }
+  body .app.app .dashboard { padding-inline: clamp(12px, 2vw, 22px); }
+  body .app.app .design-columns { grid-template-columns: minmax(0, 2fr) repeat(2, minmax(0, 1fr)); }
+  body .app.app .design-welcome h2 { font-size: clamp(24px, 3vw, 34px); }
+}
+
+/* Camera panels respond to their available column, including unfolded phones
+ * and split windows; neither camera frames nor controls are cropped. */
+body .app.app .content { container-type: inline-size; container-name: workspace; }
+@container workspace (max-width: 850px) {
+  .camera-workbench.bed-analysis { grid-template-columns: minmax(0, 1fr); }
+  .camera-preview-heading { flex-wrap: wrap; gap: 6px; }
+  .design-columns { grid-template-columns: minmax(0, 1fr) !important; }
+}
+@media (max-width: 760px) {
+  body .app.app .dashboard { padding-inline: max(12px, env(safe-area-inset-left)); }
+  body .app.app .camera-settings-pane { min-width: 0; }
+  body .app.app .camera-tab-body input,
+  body .app.app .camera-tab-body select { font-size: 16px; max-width: 100%; }
+  body .app.app .camera-region-toolbar button,
+  body .app.app .camera-setup-tabs button,
+  body .app.app .camera-source-list button { min-height: 44px; }
+  body .app.app .design-welcome { flex-wrap: wrap; }
+  body .app.app .design-welcome h2 { font-size: clamp(24px, 6vw, 32px); }
+}
+
+@media (max-width: 760px) {
+  html body .app.app > .app-body > .html-sidebar.html-sidebar.mobile-open {
+    width: 160px !important;
+    min-width: 160px !important;
+    max-width: 160px !important;
+  }
 }

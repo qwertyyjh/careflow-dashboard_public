@@ -1641,13 +1641,25 @@ function DashboardPage({
   // 접힌 상태로 시작해 콘텐츠 영역을 우선한다.
   const [mobileMenuOpen, setMobileMenuOpen] = useState(() =>
     typeof window !== "undefined" &&
-    window.matchMedia("(min-width: 1101px)").matches,
+    window.matchMedia("(min-width: 761px)").matches,
   );
   const [currentTime, setCurrentTime] = useState("00시 00분 00초");
   const [sidebarCollapsed, setSidebarCollapsed] = useState(() =>
     typeof window === "undefined" ||
-    window.matchMedia("(max-width: 1100px)").matches,
+    window.matchMedia("(max-width: 760px)").matches,
   );
+  // Folding, rotating, or resizing across the breakpoint changes navigation
+  // mode. Manual drawer choices survive resizing within the same mode.
+  useEffect(() => {
+    const mobile = window.matchMedia("(max-width: 760px)");
+    const updateMode = () => {
+      setMobileMenuOpen(!mobile.matches);
+      setSidebarCollapsed(mobile.matches);
+    };
+    updateMode();
+    mobile.addEventListener("change", updateMode);
+    return () => mobile.removeEventListener("change", updateMode);
+  }, []);
   const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
   const [fontScale, setFontScale] = useState(100);
   const appRef = useRef<HTMLElement>(null);
@@ -1945,7 +1957,7 @@ function DashboardPage({
     setTab(next);
     const shouldCloseDrawer =
       !preserveDesktopDrawer ||
-      window.matchMedia("(max-width: 1100px)").matches;
+      window.matchMedia("(max-width: 760px)").matches;
     if (shouldCloseDrawer) {
       setMobileMenuOpen(false);
       setSidebarCollapsed(true);

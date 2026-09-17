@@ -35,7 +35,7 @@ test("every sidebar navigation item preserves the desktop drawer", async () => {
   assert.ok(topNavigation, "expected the drawer top navigation");
   assert.ok(sidebarNavigation, "expected the drawer sidebar navigation");
   assert.match(goBlock[0], /preserveDesktopDrawer = true/);
-  assert.match(goBlock[0], /window\.matchMedia\("\(max-width: 1100px\)"\)\.matches/);
+  assert.match(goBlock[0], /window\.matchMedia\("\(max-width: 760px\)"\)\.matches/);
   assert.match(goBlock[0], /if \(shouldCloseDrawer\)[\s\S]*setMobileMenuOpen\(false\)[\s\S]*setSidebarCollapsed\(true\)/);
   assert.match(topNavigation[0], /go\("main", true\)/);
   assert.match(topNavigation[0], /go\("camera", true\)/);
@@ -98,7 +98,7 @@ test("patient metric values keep Korean status phrases from splitting by charact
 
 test("mobile header keeps all six requested controls on one row", async () => {
   const css = await readMobileContract();
-  assert.match(css, /@media \(max-width:1100px\)/);
+  assert.match(css, /@media \(max-width:760px\)/);
   assert.match(css, /header\.html-header[\s\S]*display:flex\s*!important[\s\S]*flex-wrap:wrap\s*!important[\s\S]*height:136px\s*!important/);
   assert.match(css, /\.mobile-brand-row\s*\{\s*display:contents\s*!important/);
   assert.match(css, /\.mobile-brand-row\s*>\s*\.device-wrap\s*\{[^}]*display:grid\s*!important/);
@@ -112,8 +112,8 @@ test("mobile drawer begins below the control row without a green masthead", asyn
   assert.match(css, /\.html-sidebar\.mobile-open\s*\{[^}]*top:58px\s*!important/);
   assert.match(css, /\.html-sidebar\.mobile-open\s*\{[^}]*width:230px\s*!important/);
   assert.match(css, /\.html-sidebar\.mobile-open\s*>\s*\.sidebar-brand-row\s*\{\s*display:none\s*!important/);
-  assert.doesNotMatch(await readContract(), /@media\s*\(max-width:\s*760px\)/);
-  assert.match(await readContract(), /@media\s*\(min-width:\s*1101px\)/);
+  assert.match(await readContract(), /@media\s*\(max-width:\s*760px\)/);
+  assert.match(await readContract(), /@media\s*\(min-width:\s*761px\)/);
 });
 
 test("logo color follows theme instead of drawer state", async () => {
