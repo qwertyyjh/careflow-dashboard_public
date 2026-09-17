@@ -271,9 +271,30 @@ const localSampleStore: Store = {
     status: row.status || "정상",
     emergency_note: row.emergency_note || "가상 시연 데이터 · 실제 환자 아님",
     data_origin: "SAMPLE",
-    deleted_at: row.deleted_at || null,
+      deleted_at: row.deleted_at || null,
   })),
 };
+const localSampleStaff = (hospitalId = "sample-hospital", hospitalName = "SAMPLE 가상 요양병원"): Staff[] =>
+  [
+    ["김O서 간호사", "간호사"],
+    ["이O진 간호사", "간호사"],
+    ["박O은 간호사", "간호사"],
+    ["최O아 간호사", "간호사"],
+    ["정O연 간호사", "간호사"],
+    ["한O정 간호사", "간호사"],
+    ["김O훈 의사", "의사"],
+    ["이O준 의사", "의사"],
+    ["박O민 의사", "의사"],
+  ].map(([display_name, role], index) => ({
+    id: `local-sample-staff-${index + 1}`,
+    display_name,
+    role,
+    active: true,
+    data_origin: "SAMPLE",
+    hospital_domain_id: hospitalId,
+    hospital_name: hospitalName,
+  }));
+localSampleStore.staff = localSampleStaff();
 const CARE_FLOW_API_URL =
   process.env.NEXT_PUBLIC_CAREFLOW_API_URL || "";
 
@@ -285,33 +306,39 @@ function postgresStoreFromPayload(payload: {
 }): Store {
   const text = (value: unknown, fallback: string) =>
     typeof value === "string" && value ? value : fallback;
+  const patients = (payload.patients ?? []).map((row, index) => ({
+    id: text(row.id, `postgres-patient-${index}`),
+    hospital_domain_id:text(row.hospital_domain_id,""),
+    hospital_name:payload.hospitals?.find(h=>h.id===row.hospital_domain_id)?.name||"미배정",
+    patient_code: text(row.patient_code, `PATIENT-${index + 1}`),
+    display_name: text(row.display_name, "환자 정보 없음"),
+    birth_date: typeof row.birth_date === "string" ? row.birth_date : null,
+    birth_year: typeof row.birth_year === "number" ? row.birth_year : null,
+    ward: text(row.ward, "미지정 병동"),
+    room: text(row.room, "미지정 병실"),
+    bed: text(row.bed, "미지정"),
+    status: text(row.status, "정상"),
+    emergency_note: typeof row.emergency_note === "string" ? row.emergency_note : null,
+    data_origin: text(row.data_origin, "SAMPLE"),
+    deleted_at: typeof row.deleted_at === "string" ? row.deleted_at : null,
+  }));
+  const staff = (payload.staff ?? []).map((row, index) => ({
+    id: text(row.id, `postgres-staff-${index}`),
+    hospital_domain_id:text(row.hospital_domain_id,""),
+    hospital_name:payload.hospitals?.find(h=>h.id===row.hospital_domain_id)?.name||"미배정",
+    display_name: text(row.display_name, "근무자 정보 없음"),
+    role: text(row.role, "역할 미지정"),
+    active: row.active !== false,
+    data_origin: text(row.data_origin, "SAMPLE"),
+  }));
+  const sampleOnly = patients.length > 0 && patients.every(row => row.data_origin === "SAMPLE");
+  const staffWithSampleFallback = sampleOnly && staff.length === 0
+    ? localSampleStaff(patients[0].hospital_domain_id || "sample-hospital", patients[0].hospital_name || "SAMPLE 가상 요양병원")
+    : staff;
   return {
     ...emptyStore,
-    patients: (payload.patients ?? []).map((row, index) => ({
-      id: text(row.id, `postgres-patient-${index}`),
-      hospital_domain_id:text(row.hospital_domain_id,""),
-      hospital_name:payload.hospitals?.find(h=>h.id===row.hospital_domain_id)?.name||"미배정",
-      patient_code: text(row.patient_code, `PATIENT-${index + 1}`),
-      display_name: text(row.display_name, "환자 정보 없음"),
-      birth_date: typeof row.birth_date === "string" ? row.birth_date : null,
-      birth_year: typeof row.birth_year === "number" ? row.birth_year : null,
-      ward: text(row.ward, "미지정 병동"),
-      room: text(row.room, "미지정 병실"),
-      bed: text(row.bed, "미지정"),
-      status: text(row.status, "정상"),
-      emergency_note: typeof row.emergency_note === "string" ? row.emergency_note : null,
-      data_origin: text(row.data_origin, "SAMPLE"),
-      deleted_at: typeof row.deleted_at === "string" ? row.deleted_at : null,
-    })),
-    staff: (payload.staff ?? []).map((row, index) => ({
-      id: text(row.id, `postgres-staff-${index}`),
-      hospital_domain_id:text(row.hospital_domain_id,""),
-      hospital_name:payload.hospitals?.find(h=>h.id===row.hospital_domain_id)?.name||"미배정",
-      display_name: text(row.display_name, "근무자 정보 없음"),
-      role: text(row.role, "역할 미지정"),
-      active: row.active !== false,
-      data_origin: text(row.data_origin, "SAMPLE"),
-    })),
+    patients,
+    staff: staffWithSampleFallback,
     alarms: (payload.alarms ?? []).map((row, index) => ({
       id: text(row.id, `postgres-alarm-${index}`),
       alarm_type: text(row.alarm_type || row.alarm_stage, "낙상 의심"),
@@ -3111,6 +3138,9 @@ function Dashboard({
         <div className="ward-map-room-grid">
           {activeWardMap.rooms.map((room) => {
             const roomInfo = rooms.find((item) => item.room.endsWith(room.replace("호", "")));
+            const roomPatients = allStore.patients
+              .filter((patient) => patient.room.endsWith(room.replace("호", "")))
+              .sort((a, b) => a.bed.localeCompare(b.bed, undefined, { numeric: true }));
             return (
               <button
                 key={room}
@@ -3121,6 +3151,15 @@ function Dashboard({
               >
                 <b>{room}</b>
                 <small>{roomInfo ? `SAMPLE ${roomInfo.count}/${roomInfo.beds}명` : "SAMPLE 상태 확인"}</small>
+                <span className="ward-map-patients" aria-label={`${room} SAMPLE 환자 ${roomPatients.length}명`}>
+                  {roomPatients.map((patient) => (
+                    <span className="ward-map-patient" key={patient.id} title={`${patient.display_name} · ${patient.bed}번`}>
+                      <I n="user" />
+                      <span>{patient.bed.replace(/\D/g, "")}번</span>
+                    </span>
+                  ))}
+                  {!roomPatients.length && <span className="ward-map-empty">빈 침상</span>}
+                </span>
               </button>
             );
           })}

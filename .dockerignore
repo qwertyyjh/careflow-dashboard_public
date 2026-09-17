@@ -11,3 +11,6 @@ tests
 *.log
 *.zip
 *.tgz
+
+# Historical documents and standalone demos are not runtime assets.
+archive

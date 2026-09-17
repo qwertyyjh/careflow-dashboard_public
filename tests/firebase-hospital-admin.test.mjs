@@ -38,9 +38,9 @@ test('administrator can assign an existing virtual hospital in PostgreSQL',async
 test('administrator can create a virtual hospital and unrelated claims survive reassignment',async()=>{
   const {users,members,server,base}=await fixture();
   try {
-    const response=await fetch(`${base}/api/admin/accounts/a/hospital`,{method:'PATCH',headers:{'content-type':'application/json'},body:JSON.stringify({newHospitalName:'가상 새봄병원',role:'학생'})});
+    const response=await fetch(`${base}/api/admin/accounts/a/hospital`,{method:'PATCH',headers:{'content-type':'application/json'},body:JSON.stringify({newHospitalName:'가상 새봄병원',role:'간호조무사'})});
     assert.equal(response.status,200);const claims=users.get('a').customClaims;
-    assert.equal(claims.otherClaim,'keep');assert.equal(members.get('a').hospital_name,'가상 새봄병원');assert.equal(members.get('a').role,'학생');assert.match(members.get('a').hospital_domain_id,/^[a-f0-9-]{36}$/);
+    assert.equal(claims.otherClaim,'keep');assert.equal(members.get('a').hospital_name,'가상 새봄병원');assert.equal(members.get('a').role,'간호조무사');assert.match(members.get('a').hospital_domain_id,/^[a-f0-9-]{36}$/);
   } finally {server.close();}
 });
 

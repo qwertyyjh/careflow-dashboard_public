@@ -1,5 +1,6 @@
 import 'dotenv/config';
 import express from 'express';
+import {fallDiagnostics} from './fall-diagnostics.js';
 import pg from 'pg';
 import {tenantDatabase} from './tenant-db.js';
 import cors from 'cors';
@@ -26,8 +27,14 @@ app.use(express.json({ limit: '100kb', verify: (req, _res, buffer) => {
     const error = new Error('Fall event body exceeds 2KB'); error.status = 413; throw error;
   }
 } }));
+const defaultWebOrigins = [
+  'https://careflow-dashboard2.abraham0925.chatgpt.site',
+  'https://careflow-dashboard2-web-f6maldwbfa-du.a.run.app',
+];
+const webOrigins = new Set(String(process.env.CARE_FLOW_WEB_ORIGIN || defaultWebOrigins.join(','))
+  .split(',').map((origin) => origin.trim()).filter(Boolean));
 app.use(cors({
-  origin: process.env.CARE_FLOW_WEB_ORIGIN || 'https://careflow-dashboard2.abraham0925.chatgpt.site',
+  origin: (origin, callback) => callback(null, !origin || webOrigins.has(origin)),
   methods: ['GET', 'POST', 'PATCH', 'DELETE', 'OPTIONS'],
   allowedHeaders: ['Authorization', 'Content-Type'],
 }));
@@ -90,8 +97,8 @@ const retiredPairing=async(_req,res,next)=>{
 };
 app.use('/api/camera-pair', requireBusinessIdentity, retiredPairing, createCameraPairRouter({ pool, requireIdentity, auth }));
 app.use('/api/jetson-pair', requireBusinessIdentity, retiredPairing, createJetsonPairRouter({ pool, auth }));
-app.use('/api/fall-demo', requireBusinessIdentity, createFallRouter({ pool, requireIdentity, auth }));
-app.use('/api/fall-events', requireBusinessIdentity, createFallRouter({ pool, requireIdentity, auth }));
+app.use('/api/fall-demo', fallDiagnostics(), requireBusinessIdentity, createFallRouter({ pool, requireIdentity, auth }));
+app.use('/api/fall-events', fallDiagnostics(), requireBusinessIdentity, createFallRouter({ pool, requireIdentity, auth }));
 
 app.get('/health', (_req, res) => {
   res.json({ ok: true, service: 'careflow-backend' });

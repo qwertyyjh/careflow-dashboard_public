@@ -5,6 +5,7 @@ import {identityAuth} from '../identity-client';
 import {automaticJetsonAddress} from './jetson-autoconnect.mjs';
 import {announceFall} from './FallWarning';
 import {fallRequest} from './api';
+import {SaveRetryGate,FallRequestError,failureText} from './request-policy.mjs';
 import {jetsonEventPayload} from './jetson-event.mjs';
 import {validateEdgeStatus,validateCameraStatuses,edgeConnection} from './edge-contract.mjs';
 
@@ -22,16 +23,19 @@ export default function JetsonSessionProvider({children}:{children:ReactNode}){
   const [connection,setConnection]=useState<Connection|null>(null),[status,setStatus]=useState<Status|null>(null),[image,setImage]=useState(''),[fresh,setFresh]=useState(false),[message,setMessage]=useState('젯슨과 이 컴퓨터에서 Tailscale을 연결하세요.'),[sound,setSound]=useState(false);
   const [videoReady,setVideoReady]=useState(false),[collapsed,setCollapsed]=useState(false);
   const [cameras,setCameras]=useState<Status[]>([]),[selectedCamera,setSelectedCamera]=useState('');
+  const saveGate=useRef(new SaveRetryGate());
+  const [saveProblem,setSaveProblem]=useState('');
+  const retrySave=()=>{saveGate.current.reset();setSaveProblem('저장 재시도를 요청했습니다. 젯슨 연결 후 같은 사건으로 확인합니다.');};
   const selected=useRef(''),multi=useRef(false),cameraStates=useRef<Status[]>([]);
   const selectCamera=(id:string)=>{const s=cameraStates.current.find(c=>c.cameraId===id);if(!s)return;selected.current=id;setSelectedCamera(id);setStatus(s);setVideoReady(false);};
   const capture=useRef('');
   const abort=useRef<AbortController|null>(null);
   const audio=useRef<AudioContext|null>(null),viewing=useRef(false),generation=useRef(0),blob=useRef(''),seen=useRef(new Set<string>()),saved=useRef(new Set<string>()),saving=useRef(new Set<string>()),active=useRef<Connection|null>(null);
   const clearImage=()=>{if(blob.current)URL.revokeObjectURL(blob.current);blob.current='';setImage('');};
-  const disconnect=()=>{abort.current?.abort();abort.current=null;generation.current++;active.current=null;setConnection(null);setStatus(null);setCameras([]);cameraStates.current=[];selected.current="";multi.current=false;setSelectedCamera("");setFresh(false);setVideoReady(false);clearImage();seen.current.clear();setMessage('연결 종료 · 젯슨 분석은 계속됩니다.');void audio.current?.close();audio.current=null;setSound(false);};
+  const disconnect=()=>{abort.current?.abort();abort.current=null;generation.current++;saveGate.current=new SaveRetryGate();setSaveProblem('');saving.current.clear();active.current=null;setConnection(null);setStatus(null);setCameras([]);cameraStates.current=[];selected.current="";multi.current=false;setSelectedCamera("");setFresh(false);setVideoReady(false);clearImage();seen.current.clear();setMessage('연결 종료 · 젯슨 분석은 계속됩니다.');void audio.current?.close();audio.current=null;setSound(false);};
   const connect=(address:string,key:string)=>{try{const c=edgeConnection(address,key);disconnect();abort.current=new AbortController();active.current=c;setConnection(c);try{localStorage.setItem('careflow.jetson.address',c.origin);}catch{/* Browser storage can be disabled. */}setMessage('연결 중…');}catch(e){setMessage(e instanceof Error?e.message:'주소를 확인하세요.');}};
   useEffect(()=>{let previous='';return identityAuth?onAuthStateChanged(identityAuth,u=>{
-    if(!u||previous&&previous!==u.uid)disconnect();
+    if(!u||previous&&previous!==u.uid){saved.current.clear();disconnect();}
     if(u&&previous!==u.uid){try{let saved='';try{saved=localStorage.getItem('careflow.jetson.address')||'';}catch{/* Address storage optional. */}const address=automaticJetsonAddress(saved,navigator.userAgent,location.search);if(address)connect(address,'');}catch{/* Browser storage can be disabled. */}}
     previous=u?.uid||'';
     // Only the non-secret address is remembered; website authentication gates reconnection.
@@ -62,16 +66,19 @@ export default function JetsonSessionProvider({children}:{children:ReactNode}){
         capture.current=s.captureId;setStatus(s);setFresh(true);setMessage((s.state==='active'?'젯슨 분석 응답 수신 중':s.detail||'분석 상태 확인 필요')+(performance.now()-started>3000?' · 네트워크 지연 '+Math.round((performance.now()-started)/1000)+'초':''));
         for(const e of all.flatMap(camera=>camera.events)){if(e.acknowledged)continue;const eventKey=`${e.cameraId||'legacy'}:${e.id}`;
           if(saved.current.has(eventKey)||saving.current.has(eventKey))continue;
-          if(!e.jetson){setMessage('젯슨의 사건 서명 설정이 필요합니다.');continue;}
+          if(saveGate.current.blocked.has(eventKey)||saveGate.current.busy||saveGate.current.stopped||Date.now()<saveGate.current.nextAt)continue;
           saving.current.add(eventKey);
-          void fallRequest('/events',jetsonEventPayload(e)).then(()=>{
-            saved.current.add(eventKey);
+          void saveGate.current.run(()=>{if(!e.jetson)throw new FallRequestError('젯슨의 사건 서명 설정이 필요합니다.',400,'SIGNATURE_MISSING');return fallRequest('/events',jetsonEventPayload(e));},Date.now(),eventKey).then(result=>{
+            if(!current())return;
+            if(result.kind==='failure'){setSaveProblem(failureText(result.error,'낙상 사건 저장',result.delay));return;}
+            if(result.kind!=='success')return;
+            if(!saveGate.current.blocked.size)setSaveProblem('');saved.current.add(eventKey);
             if(!current()||seen.current.has(eventKey))return;
             seen.current.add(eventKey);
             if(seen.current.size>1000)seen.current.delete(seen.current.values().next().value!);
             announceFall({id:e.id,area:`${e.cameraLabel?e.cameraLabel+" · ":""}${e.roomId}호 ${e.regionId}구역`,at:new Date(e.at).toISOString(),simulation:false});
             if(audio.current?.state==='running'){const o=audio.current.createOscillator(),g=audio.current.createGain();o.connect(g);g.connect(audio.current.destination);o.frequency.value=660;g.gain.value=.12;o.start();o.stop(audio.current.currentTime+.4);}
-          }).catch(err=>{if(current())setMessage(err instanceof Error?`낙상 알림 DB 저장 재시도 중 · ${err.message}`:'낙상 알림 DB 저장 재시도 중');}).finally(()=>saving.current.delete(eventKey));
+          }).finally(()=>{if(current())saving.current.delete(eventKey);});
         }
       }catch(e){if(current()){setFresh(false);clearImage();setMessage(e instanceof Error&& !['AbortError','TimeoutError'].includes(e.name)?e.message:'젯슨 응답 지연 · 자동으로 다시 연결합니다.');}}
       if(current())timer=setTimeout(()=>void poll(),1000);
@@ -82,5 +89,5 @@ export default function JetsonSessionProvider({children}:{children:ReactNode}){
   useEffect(()=>()=>{abort.current?.abort();generation.current++;active.current=null;void audio.current?.close();if(blob.current)URL.revokeObjectURL(blob.current);},[]);
 
   const enableSound=()=>{if(!audio.current)audio.current=new AudioContext();void audio.current.resume().then(()=>setSound(true)).catch(()=>setMessage('브라우저에서 소리를 허용하세요.'));};
-  return <Context.Provider value={{cameras,selectedCamera,selectCamera,cameraRequest,connection,status,image,videoReady,setVideoReady,fresh,message,sound,setMessage,connect,disconnect,enableSound,setViewing:v=>{viewing.current=v;},request}}>{children}{connection&&(collapsed?<button className={`jetson-session-bubble${fresh?'':' needs-attention'}`} type="button" onClick={()=>setCollapsed(false)} aria-label={`젯슨 연결 상태 펼치기: ${fresh?'알림 수신 중':message}`} title={fresh?'젯슨 알림 수신 중 · 눌러서 펼치기':message+' · 눌러서 펼치기'}>{fresh?'J':'!'}</button>:<aside className="jetson-session-status" role="status"><div className="jetson-status-heading"><strong>젯슨 알림 {fresh?'수신 중':'연결 확인 필요'}</strong><button type="button" onClick={()=>setCollapsed(true)} aria-label="젯슨 상태창을 작은 원으로 접기" title="작은 원으로 접기">−</button></div><span>{cameras.length>1?`${cameras.length}대 · 분석 응답 ${fresh?cameras.filter(c=>c.state==='active').length:0}대 · `:''}{status?.config?.roomId?`${status.config.roomId}호 · `:''}{fresh?(status?.state==='active'?'분석 응답 수신':'분석·구역 확인 필요'):message}</span><button type="button" onClick={disconnect}>젯슨 연결 종료</button></aside>)}</Context.Provider>;
+  return <Context.Provider value={{cameras,selectedCamera,selectCamera,cameraRequest,connection,status,image,videoReady,setVideoReady,fresh,message,sound,setMessage,connect,disconnect,enableSound,setViewing:v=>{viewing.current=v;},request}}>{children}{connection&&(collapsed?<button className={`jetson-session-bubble${fresh&&!saveProblem?'':' needs-attention'}`} type="button" onClick={()=>setCollapsed(false)} aria-label={`젯슨 연결 상태 펼치기: ${saveProblem|| (fresh?'알림 수신 중':message)}`} title={(saveProblem||(fresh?'젯슨 알림 수신 중':message))+' · 눌러서 펼치기'}>{fresh&&!saveProblem?'J':'!'}</button>:<aside className="jetson-session-status" role="status"><div className="jetson-status-heading"><strong>젯슨 알림 {fresh?'수신 중':'연결 확인 필요'}</strong><button type="button" onClick={()=>setCollapsed(true)} aria-label="젯슨 상태창을 작은 원으로 접기" title="작은 원으로 접기">−</button></div><span>{cameras.length>1?`${cameras.length}대 · 분석 응답 ${fresh?cameras.filter(c=>c.state==='active').length:0}대 · `:''}{status?.config?.roomId?`${status.config.roomId}호 · `:''}{fresh?(status?.state==='active'?'분석 응답 수신':'분석·구역 확인 필요'):message}</span>{saveProblem&&<div role="alert"><p>{saveProblem}</p><button type="button" onClick={retrySave}>원인 해결 후 저장 다시 시도</button></div>}<button type="button" onClick={disconnect}>젯슨 연결 종료</button></aside>)}</Context.Provider>;
 }

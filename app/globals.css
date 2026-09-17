@@ -4375,6 +4375,10 @@ body .app.app.menu-open .html-sidebar.mobile-open .sidebar-control-actions .auth
 .ward-map-room.danger { border-color:var(--danger); }
 .ward-map-room b { font-size:13px; }
 .ward-map-room small { color:var(--muted); font-size:10px; }
+.ward-map-patients { display:flex; flex-wrap:wrap; gap:4px; margin-top:8px; }
+.ward-map-patient { display:inline-flex; align-items:center; gap:3px; padding:3px 5px; border-radius:6px; background:var(--surface-soft); color:var(--text); font-size:10px; line-height:1; }
+.ward-map-patient svg { width:11px; height:11px; color:var(--accent); }
+.ward-map-empty { color:var(--muted); font-size:10px; }
 .ward-map-service {
   z-index:1;
   grid-row:3;

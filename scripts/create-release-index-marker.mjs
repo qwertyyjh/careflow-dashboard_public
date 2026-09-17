@@ -1,4 +1,4 @@
-import { existsSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 
 const [version, buildNumber] = process.argv.slice(2);
@@ -12,7 +12,9 @@ if (buildNumber && !/^\d+$/.test(buildNumber)) {
 }
 
 const displayName = `index.html (${version}${buildNumber ? ` · build ${buildNumber}` : ""})`;
-const outputPath = resolve(`${displayName}.md`);
+const archivePath = resolve("archive");
+mkdirSync(archivePath, { recursive: true });
+const outputPath = resolve(archivePath, `${displayName}.md`);
 
 if (existsSync(outputPath)) {
   throw new Error(`${displayName}.md already exists. Choose a new version or build number.`);
