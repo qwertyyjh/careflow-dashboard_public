@@ -12,7 +12,7 @@ if (buildNumber && !/^\d+$/.test(buildNumber)) {
 }
 
 const displayName = `index.html (${version}${buildNumber ? ` · build ${buildNumber}` : ""})`;
-const archivePath = resolve("archive");
+const archivePath = resolve("docs/releases");
 mkdirSync(archivePath, { recursive: true });
 const outputPath = resolve(archivePath, `${displayName}.md`);
 
