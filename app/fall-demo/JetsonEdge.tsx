@@ -60,9 +60,15 @@ export default function JetsonEdge({roomId,count,visible,onAlert,connectionContr
   async function save(){
     if(!connection||!status||!fresh||!videoReady||!draft.current||saving||picking)return;
     if(beds.length!==count||Array.from({length:count},(_,i)=>String(i+1)).some(id=>!beds.some(b=>b.id===id&&b.points.length===4))||floorMode==='manual'&&(floor.length!==4||extraFloors.some(p=>p.length!==4))){setEditMessage('모든 침대와 바닥의 네 모서리를 지정하세요.');return;}
-    const current=connection;const camera=status.captureId;const cameraId=status.cameraId||'';setSaving(true);setEditMessage('선택한 카메라에 구역 저장 중…');
+    const current=connection;const camera=status.captureId;const cameraId=status.cameraId||'';const draftSnapshot=draft.current;setSaving(true);setEditMessage('최신 젯슨 상태 확인 후 구역 저장 중…');
     try{
-      const s:Status=validateEdgeStatus(await(await request('/config',{bootId:draft.current.bootId,captureId:draft.current.captureId,configVersion:draft.current.version,roomId,beds,floorMode,floor:floorMode==='disabled'?[]:floor.length===4?floor:[{x:0,y:0},{x:1,y:0},{x:1,y:1},{x:0,y:1}],floorRegions:floorMode==='disabled'?[]:floor.length===4?[floor,...extraFloors.filter(p=>p.length===4)]:[[{x:0,y:0},{x:1,y:0},{x:1,y:1},{x:0,y:1}]],width:status.width,height:status.height},'PUT')).json());
+      // Polling can leave `status` one frame behind the capture used by the
+      // configure endpoint. Read the selected camera immediately before the
+      // write so dimensions and optimistic-lock values belong to one snapshot.
+      const live=validateEdgeStatus(await(await request('/status')).json());
+      if(live.bootId!==draftSnapshot.bootId||live.captureId!==draftSnapshot.captureId||live.cameraId!==cameraId){throw Error('영상 연결이 갱신되었습니다. 최신 구역을 다시 불러온 뒤 저장하세요.');}
+      if(live.configVersion!==draftSnapshot.version){throw Error('다른 화면에서 구역 설정이 변경되었습니다. 젯슨의 침대 구역을 다시 불러온 뒤 저장하세요.');}
+      const s:Status=validateEdgeStatus(await(await request('/config',{bootId:live.bootId,captureId:live.captureId,configVersion:live.configVersion,roomId,beds,floorMode,floor:floorMode==='disabled'?[]:floor.length===4?floor:[{x:0,y:0},{x:1,y:0},{x:1,y:1},{x:0,y:1}],floorRegions:floorMode==='disabled'?[]:floor.length===4?[floor,...extraFloors.filter(p=>p.length===4)]:[[{x:0,y:0},{x:1,y:0},{x:1,y:1},{x:0,y:1}]],width:live.width,height:live.height},'PUT')).json());
       if(current!==activeConnection.current||draft.current?.captureId!==camera||draft.current?.cameraId!==cameraId||draft.current?.roomId!==roomId)return;
       if(s.captureId!==camera||(s.cameraId||'')!==cameraId||s.config?.roomId!==roomId||s.configVersion<=draft.current.version)throw Error('저장 응답의 카메라 또는 버전을 확인할 수 없습니다. 구역을 다시 불러오세요.');
       resetDraft(s);setSavedVersion(s.configVersion);setEditMessage('젯슨에 구역 저장됨 · 분석 적용 확인 중');
