@@ -39,12 +39,26 @@ yarn-error.log*
 /outputs/
 /work/
 
+# CareFlow_Website is now the project root inside this repository.
+/CareFlow_Website/node_modules/
+/CareFlow_Website/.next/
+/CareFlow_Website/.vinext/
+/CareFlow_Website/out/
+/CareFlow_Website/coverage/
+/CareFlow_Website/dist/
+/CareFlow_Website/.wrangler/
+/CareFlow_Website/outputs/
+/CareFlow_Website/work/
+
 # Local verification and recording state
 /.qa-local/
 *.tsbuildinfo
 /camera-relay/.local-sessions/
 /camera-relay/.local-config/
 /.release-state/
+/CareFlow_Website/camera-relay/.local-sessions/
+/CareFlow_Website/camera-relay/.local-config/
+/CareFlow_Website/.release-state/
 
 # Jetson runtime secrets and device-specific state
 /jetson-edge/device.key
@@ -54,3 +68,9 @@ yarn-error.log*
 
 /jetson-edge/zones.json
 /jetson-edge/backups/
+/CareFlow_Website/jetson-edge/device.key
+/CareFlow_Website/jetson-edge/vendor/
+/CareFlow_Website/jetson-edge/settings/
+/CareFlow_Website/jetson-edge/__pycache__/
+/CareFlow_Website/jetson-edge/zones.json
+/CareFlow_Website/jetson-edge/backups/
