@@ -1,6 +1,11 @@
 """Side-view demonstration rules. No clinical accuracy claim. No model dependency."""
 import math
 
+# A floor posture must be continuously confirmed for this long before an
+# alert is emitted.  Keep this explicit so the UI/device contract stays clear.
+FALL_HOLD_SECONDS = 3.0
+RECOVERY_HOLD_SECONDS = 3.0
+
 
 def valid_polygon(poly):
     if not isinstance(poly, list) or len(poly) != 4:
@@ -117,12 +122,12 @@ class Temporal:
         elif observation == 'normal':
             self.since = None
             if self.recovery is None: self.recovery = now
-            if now-self.recovery >= 3: self.latched = False
+            if now-self.recovery >= RECOVERY_HOLD_SECONDS: self.latched = False
         elif observation == 'lying':
             self.recovery = None
             if not self.latched:
                 if self.since is None: self.since = now
-                if now-self.since >= 3:
+                if now-self.since >= FALL_HOLD_SECONDS:
                     self.latched = True
                     return True
         return False
@@ -184,8 +189,11 @@ def floor_reclining(person, config):
 
 
 def observe(people, config, floor_support=None, require_model_fusion=False):
+    # A missing floor polygon must not disable out-of-bed detection. The bed
+    # polygons are the protected zones; the rest of the image is the fallback
+    # floor candidate until the operator draws a more precise floor region.
     if config.get('floorMode') == 'disabled':
-        return {b['id']: ('unknown', None) for b in config['beds']}
+        config = dict(config, floorMode='manual', floor=[{'x': 0, 'y': 0}, {'x': 1, 'y': 0}, {'x': 1, 'y': 1}, {'x': 0, 'y': 1}], floorRegions=[])
     beds = [r['points'] for r in config['beds']]
     owners = {r['id']: [] for r in config['beds']}
     ambiguous = False
@@ -215,9 +223,20 @@ def observe(people, config, floor_support=None, require_model_fusion=False):
                 # Import here to avoid a module cycle: model_fusion reuses inside().
                 from model_fusion import fuse_observation
                 if p.get('personFallback'):
-                    # A confirmed upright recovery must re-arm the existing
-                    # three-second latch, just as it does for custom models.
-                    observation = 'normal' if observation == 'normal' and p.get('teamLabel') == 'standing_out_of_bed' and p.get('teamConfidence', 0) >= .8 else floor_reclining(p, config)
+                    # The fallback path still has the saved bed/floor geometry
+                    # and the team posture label.  A person lying in bed is a
+                    # normal recovery state, not an unknown floor posture.  If
+                    # this is left as unknown, Temporal.latched stays set after
+                    # the first floor event and a later fall can never fire.
+                    in_bed_recovery = (
+                        observation == 'normal' and
+                        p.get('teamLabel') in {
+                            'lying_in_bed', 'lying_left_in_bed',
+                            'lying_right_in_bed', 'sitting_in_bed',
+                            'standing_out_of_bed',
+                        } and p.get('teamConfidence', 0) >= .8
+                    )
+                    observation = 'normal' if in_bed_recovery else floor_reclining(p, config)
                     if observation == 'unknown' and not any(len(p['points'][i]) >= 3 and p['points'][i][2] >= .35 for i in (11,12)):
                         observation = upper_body_floor(p, config)
                 else:

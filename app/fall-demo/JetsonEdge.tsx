@@ -95,7 +95,7 @@ export default function JetsonEdge({roomId,count,visible,onAlert,connectionContr
       {fresh&&videoReady&&<p className="camera-setup-status">{status?.detectionReason||'젯슨 분석 진단 수신 중'}{status?.inferenceMs!==undefined?` · 분석 ${status.inferenceMs}ms`:''}{status?.analysisFrameAgeMs!==undefined?` · 프레임 지연 ${status.analysisFrameAgeMs}ms`:''}</p>}
       {status?.config?.floorMode==='auto'&&<p role="status">젯슨에 이전 자동 바닥 설정이 남아 있습니다. 바닥을 직접 그린 뒤 저장하세요. 기존 노란 영상 표시는 저장 후 바뀝니다.</p>}
       <p className="camera-setup-status" role="status">{message}</p>
-      <p>초록 선은 침대, 노란 영역은 바닥입니다. 자동 바닥이 잘못 잡혔다면 직접 다시 그리거나 제거한 뒤 저장하세요. 저장 전까지 영상에는 기존 구역이 표시될 수 있습니다.</p>
+      <p>초록 선은 침대, 노란 영역은 바닥입니다. 바닥을 지정하지 않으면 침대 밖 전체 화면을 바닥 후보로 사용합니다. 카메라 구도가 바뀌었거나 자동 바닥이 잘못 잡혔다면 직접 다시 그린 뒤 저장하세요.</p>
     </div>
     <div className="camera-settings-pane">
       <div className="camera-setup-tabs" role="tablist" aria-label="젯슨 카메라 설정" style={{gridTemplateColumns:'repeat(4,minmax(0,1fr))'}}>

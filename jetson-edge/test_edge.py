@@ -8,7 +8,7 @@ import unittest
 import tempfile
 from pathlib import Path
 from service import State, make_server
-from rules import Temporal, classify, observe, valid_polygon, overlap
+from rules import FALL_HOLD_SECONDS, Temporal, classify, observe, valid_polygon, overlap
 
 
 def rectangle(x, y, w, h):
@@ -60,6 +60,16 @@ class RulesTests(unittest.TestCase):
         for n in range(20,27): self.assertFalse(rule.update('normal',1,n*.5))
         self.assertEqual(sum(rule.update('lying',1,n*.5) for n in range(27,35)),1)
 
+    def test_unknown_does_not_rearm_but_bed_recovery_does(self):
+        rule=Temporal()
+        first=[rule.update('lying', 1, n*.5) for n in range(7)]
+        self.assertEqual(sum(first), 1)
+        for n in range(7, 15): self.assertFalse(rule.update('unknown', 1, n*.5))
+        self.assertFalse(rule.update('lying', 1, 7.5))
+        for n in range(16, 23): self.assertFalse(rule.update('normal', 1, n*.5))
+        fires=[rule.update('lying', 1, n*.5) for n in range(23, 31)]
+        self.assertEqual(sum(fires), 1)
+
     def test_gap_identity_and_unknown_break_evidence(self):
         for reason in ('gap','identity','unknown'):
             rule=Temporal()
@@ -82,7 +92,7 @@ class RulesTests(unittest.TestCase):
         self.assertEqual(classify(person(shift=-.5)['points'],[self.bed],right,640,360,[self.floor]),'normal')
 
     def test_model_fusion_accepts_image_two_style_fallback_for_three_seconds(self):
-        config=dict(beds=[dict(id='1',points=self.bed)],floor=self.floor,width=640,height=360,floorMode='manual')
+        config=dict(roomId='101',beds=[dict(id='1',points=self.bed)],floor=self.floor,width=640,height=360,floorMode='manual')
         candidate=floor_edge_person()
         candidate.update(personFallback=True,teamLabel='lying_out_of_bed',teamConfidence=.96,
                          teamLyingConfidence=.96,poseLabel='supine_in_bed',detectLabel='supine_in_bed',
@@ -92,7 +102,44 @@ class RulesTests(unittest.TestCase):
         inside_bed.update(personFallback=True,teamLabel='lying_in_bed',teamConfidence=.96,
                           teamLyingConfidence=.96,poseLabel='supine_in_bed',detectLabel='supine_in_bed',
                           inSafeZone=True)
-        self.assertEqual(observe([inside_bed],config,require_model_fusion=True)['1'][0],'unknown')
+        self.assertEqual(observe([inside_bed],config,require_model_fusion=True)['1'][0],'normal')
+
+    def test_fallback_bed_recovery_then_floor_fall_can_fire_again(self):
+        config=dict(roomId='101',beds=[dict(id='1',points=self.bed)],floor=self.floor,width=640,height=360,floorMode='manual')
+        floor=floor_edge_person()
+        floor.update(personFallback=True,teamLabel='lying_out_of_bed',teamConfidence=.96,
+                     teamLyingConfidence=.96,poseLabel='supine_in_bed',detectLabel='supine_in_bed',inSafeZone=False)
+        bed=person(shift=-.5)
+        bed.update(personFallback=True,teamLabel='lying_in_bed',teamConfidence=.96,
+                   teamLyingConfidence=.96,poseLabel='supine_in_bed',detectLabel='supine_in_bed',inSafeZone=True)
+        self.assertEqual(observe([floor],config,require_model_fusion=True)['1'][0],'lying')
+        self.assertEqual(observe([bed],config,require_model_fusion=True)['1'][0],'normal')
+
+        # Bed recovery is followed by a fresh floor timer.  The alert must be
+        # emitted on the first sample at the configured three-second boundary.
+        rule=Temporal()
+        for n in range(6): self.assertFalse(rule.update('lying', 1, n*.5))
+        for n in range(6, 13): self.assertFalse(rule.update('normal', 1, n*.5))
+        floor_start = 6.5
+        self.assertFalse(rule.update('lying', 1, floor_start))
+        for n in range(14, 19): self.assertFalse(rule.update('lying', 1, n*.5))
+        self.assertFalse(rule.update('lying', 1, floor_start + FALL_HOLD_SECONDS - .01))
+        self.assertTrue(rule.update('lying', 1, floor_start + FALL_HOLD_SECONDS + .01))
+
+    def test_fallback_floor_standing_then_floor_lying_emits_a_new_event(self):
+        config=dict(roomId='101',beds=[dict(id='1',points=self.bed)],floor=self.floor,width=640,height=360,floorMode='manual')
+        floor=floor_edge_person()
+        floor.update(personFallback=True,teamLabel='lying_out_of_bed',teamConfidence=.96,
+                     teamLyingConfidence=.96,poseLabel='supine_in_bed',detectLabel='supine_in_bed',inSafeZone=False)
+        standing=person(True)
+        standing.update(personFallback=True,teamLabel='standing_out_of_bed',teamConfidence=.96,
+                        teamLyingConfidence=0,poseLabel='standing_out_of_bed',detectLabel='standing_out_of_bed',inSafeZone=False)
+        state=State(require_model_fusion=True);state.size=(640,360);state.config=config;state.version=1;state.applied=1;state.rules={'1':Temporal()}
+        for n in range(7): state.analyze([floor],config,n*.5,now=n*.5)
+        for n in range(7,15): state.analyze([standing],config,n*.5,now=n*.5)
+        for n in range(15,22): state.analyze([floor],config,n*.5,now=n*.5)
+        self.assertEqual(len(state.events),2)
+        self.assertNotEqual(state.events[0]['id'],state.events[1]['id'])
 
     def test_multiple_people_do_not_merge(self):
         c=dict(beds=[dict(id='1',points=self.bed)],floor=self.floor,width=640,height=360)
@@ -130,15 +177,15 @@ class ApiTests(unittest.TestCase):
         self.config.update(configVersion=1,captureId='old')
         self.assertEqual(self.call('PUT','/config',self.config)[0],409)
 
-    def test_disabled_floor_clears_geometry_and_never_emits_fall(self):
+    def test_disabled_floor_uses_full_frame_fallback_and_can_emit_fall(self):
         self.config.update(floorMode='disabled',floor=[],floorRegions=[])
         code,result=self.call('PUT','/config',self.config)
         self.assertEqual(code,200)
         config=copy.deepcopy(self.state.config)
         start=time.monotonic()
         for i in range(10):self.state.analyze([person()],config,start+i*.5,now=start+i*.5)
-        self.assertEqual(list(self.state.events),[])
-        self.assertEqual(self.state.results,{'1':'unknown'})
+        self.assertEqual(len(self.state.events),1)
+        self.assertEqual(self.state.results,{'1':'lying'})
         self.assertEqual(self.state.applied,1)
         self.assertIsNone(self.state.active_floor())
         self.config.update(configVersion=1,floorMode='manual')
@@ -173,7 +220,7 @@ class ApiTests(unittest.TestCase):
         self.state.analyze([],self.state.config,start+2.1,now=start+2.1)
         self.assertEqual(self.state.snapshot()['holdSeconds'],{})
         self.state.detections=[dict(box=[0,0,1,1],confidence=.9,label='person',track=1)]
-        self.state.detections_at=time.monotonic()-1
+        self.state.detections_at=time.monotonic()-2
         self.assertEqual(self.state.snapshot()['detections'],[])
 
     def test_slow_inference_cannot_fire(self):

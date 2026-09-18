@@ -522,9 +522,12 @@ def inference_loop(state, pose_weights, detect_weights, classifier_dir, stop, fa
                                 team = classifier.predict(points, beds)
                             if team:
                                 detection.update(team)
-                            if team or generic:
-                                people.append(dict(track=int(track), points=points, poseLabel=pose_label,
-                                                   detectLabel=matched['detectLabel'] if matched else None, personFallback=generic, **(team or {})))
+                            # Geometry must still receive a tracked person when
+                            # the optional posture classifier is inconclusive;
+                            # otherwise an out-of-bed fall can never reach the
+                            # temporal rule.
+                            people.append(dict(track=int(track), points=points, poseLabel=pose_label,
+                                               detectLabel=matched['detectLabel'] if matched else None, personFallback=generic, **(team or {})))
                         detections.append(detection)
                 with state.lock:
                     if identity != (state.capture_id, state.version): continue

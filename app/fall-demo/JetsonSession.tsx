@@ -64,13 +64,15 @@ export default function JetsonSessionProvider({children}:{children:ReactNode}){
           if(saved.current.has(eventKey)||saving.current.has(eventKey))continue;
           if(!e.jetson){setMessage('젯슨의 사건 서명 설정이 필요합니다.');continue;}
           saving.current.add(eventKey);
+          // Sound is a local safety cue and must not wait for the cloud DB
+          // round trip. The visual/server alert continues independently.
+          if(audio.current?.state==='running'){const o=audio.current.createOscillator(),g=audio.current.createGain(),t=audio.current.currentTime;o.connect(g);g.connect(audio.current.destination);o.type='square';o.frequency.setValueAtTime(660,t);o.frequency.setValueAtTime(880,t+.25);o.frequency.setValueAtTime(660,t+.5);o.frequency.setValueAtTime(880,t+.75);g.gain.setValueAtTime(.12,t);g.gain.exponentialRampToValueAtTime(.001,t+1.1);o.start(t);o.stop(t+1.1);}
           void fallRequest('/events',jetsonEventPayload(e)).then(()=>{
             saved.current.add(eventKey);
             if(!current()||seen.current.has(eventKey))return;
             seen.current.add(eventKey);
             if(seen.current.size>1000)seen.current.delete(seen.current.values().next().value!);
             announceFall({id:e.id,area:`${e.cameraLabel?e.cameraLabel+" · ":""}${e.roomId}호 ${e.regionId}구역`,at:new Date(e.at).toISOString(),simulation:false});
-            if(audio.current?.state==='running'){const o=audio.current.createOscillator(),g=audio.current.createGain();o.connect(g);g.connect(audio.current.destination);o.frequency.value=660;g.gain.value=.12;o.start();o.stop(audio.current.currentTime+.4);}
           }).catch(err=>{if(current())setMessage(err instanceof Error?`낙상 알림 DB 저장 재시도 중 · ${err.message}`:'낙상 알림 DB 저장 재시도 중');}).finally(()=>saving.current.delete(eventKey));
         }
       }catch(e){if(current()){setFresh(false);clearImage();setMessage(e instanceof Error&& !['AbortError','TimeoutError'].includes(e.name)?e.message:'젯슨 응답 지연 · 자동으로 다시 연결합니다.');}}

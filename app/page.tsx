@@ -377,6 +377,7 @@ const sidebarItems: Array<{ label: string; tab: Tab }> = [
   { label: "병실별 현황", tab: "main" },
   { label: "낙상 알림", tab: "alarms" },
   { label: "알림 기록", tab: "audit" },
+  { label: "알림 설정", tab: "settings" },
 ];
 const roomDefinitions = [
   { room: "SAMPLE 101", beds: 4, label: "SAMPLE 101호 · 4인실" },
@@ -3026,6 +3027,19 @@ function AdminWorkspace({ userId }: { userId: string }) {
   );
 }
 
+function AlertSettingsWorkspace() {
+  const {sound, enableSound, connection, setMessage} = useJetsonSession();
+  return <section className="panel" aria-label="알림 설정">
+    <Title ey="ALERT SETTINGS" title="알림 설정" />
+    <p className="muted">낙상 의심 사건이 확인되면 이 웹사이트를 열어 둔 기기에서 경고창과 사이렌을 재생합니다. 브라우저 보안상 아래 버튼을 한 번 눌러 소리를 허용해야 합니다.</p>
+    <div className="form-actions">
+      <button className="primary-button" type="button" onClick={()=>{enableSound();setMessage('알림음 허용을 요청했습니다. 젯슨 연결 후 낙상 의심 사건에서 사이렌이 재생됩니다.');}}>{sound?'알림음 허용됨':'알림음 허용하기'}</button>
+    </div>
+    <p role="status">현재 상태: {sound?'사이렌 사용 가능':'사용자 허용 필요'} · 젯슨 연결: {connection?'연결됨':'연결 대기'}</p>
+    <p className="muted">알림 기록에서 사건별 확인 버튼을 눌러 조치 여부를 관리할 수 있습니다. 소리 허용은 브라우저별·기기별로 한 번씩 필요합니다.</p>
+  </section>;
+}
+
 function Dashboard({
   tab,
   store,
@@ -3536,6 +3550,8 @@ function Dashboard({
     );
   if (tab === "alarms")
     return <><JetsonEvents /><FallEventList /><DataPanel store={allStore} kind={dataKind} setKind={setDataKind} /></>;
+  if (tab === "settings")
+    return <AlertSettingsWorkspace />;
   if (tab === "emr")
     return <DataPanel store={allStore} kind="patients" setKind={setDataKind} />;
   if (tab === "audit")

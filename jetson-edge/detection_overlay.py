@@ -18,8 +18,15 @@ def draw_people(frame, detections, detected_at, frame_at):
         points = detection.get('points') or []
         joints = []
         for point in points[:17]:
-            if len(point) < 3 or float(point[2]) < .35: joints.append(None); continue
-            px, py = int(max(0, min(width-1, point[0]*width))), int(max(0, min(height-1, point[1]*height)))
+            # Never clamp malformed model output to an image corner: doing so
+            # creates misleading diagonal skeletons to (0, 0).
+            try:
+                x, y, confidence = float(point[0]), float(point[1]), float(point[2])
+            except (TypeError, ValueError, IndexError):
+                joints.append(None); continue
+            if not all(map(lambda value: value == value and abs(value) != float('inf'), (x, y, confidence))) or not (0 <= x <= 1 and 0 <= y <= 1) or confidence < .35:
+                joints.append(None); continue
+            px, py = int(x*width), int(y*height)
             joints.append((px, py)); cv2.circle(frame, (px, py), 4, (0, 255, 80), -1)
         for a, b in edges:
             if a < len(joints) and b < len(joints) and joints[a] and joints[b]:

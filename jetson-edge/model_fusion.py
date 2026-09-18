@@ -27,6 +27,7 @@ COLAB_LABELS = (
 )
 HORIZONTAL_COLAB_LABELS = frozenset(('supine_in_bed', 'right_side_in_bed', 'left_side_in_bed'))
 OUTSIDE_LYING_TEAM_LABELS = frozenset(('lying_out_of_bed', 'lying_left_out_of_bed', 'lying_right_out_of_bed'))
+GENERIC_PERSON_LABELS = frozenset(('person', 'PERSON'))
 REQUIRED_PACKAGE_FILES = (
     'pose_trt_infer.py',
     'pose_classifier_final2.engine',
@@ -150,7 +151,7 @@ class BoxTracker:
 
 def fuse_observation(geometry, team_label, pose_label, detect_label):
     """Require all three models plus the geometric rule before raising evidence."""
-    if team_label not in TEAM_LABELS or pose_label not in COLAB_LABELS or detect_label not in COLAB_LABELS:
+    if team_label not in TEAM_LABELS or (pose_label not in COLAB_LABELS and pose_label not in GENERIC_PERSON_LABELS) or (detect_label not in COLAB_LABELS and detect_label not in GENERIC_PERSON_LABELS):
         return 'unknown'
     if geometry == 'lying':
         return ('lying' if team_label in OUTSIDE_LYING_TEAM_LABELS and
