@@ -51,7 +51,7 @@ class LatestFrames:
             self.index = (self.index + 1) % len(self.states)
             with state.lock:
                 key = (state.capture_id, state.frame_at)
-                if state.frame is None or self.last.get(state.camera_id) == key or now-state.frame_at > .75:
+                if state.frame is None or self.last.get(state.camera_id) == key or now-state.frame_at > 1.5:
                     continue
                 self.last[state.camera_id] = key
                 return state

@@ -68,12 +68,17 @@ Python 버전:
 ```sh
 python3 service.py \
   --origin https://careflow-dashboard2.abraham0925.chatgpt.site \
+  --origin https://careflow-dashboard2-web-f6maldwbfa-du.a.run.app \
   --token-file ./device.key \
+  --event-device-id careflow-yahboom \
+  --event-signing-key-file ./event-signing.key \
   --weights ./careflow_yolov8n-pose_best.pt \
   --detect-weights ./careflow_yolov8n_best.pt \
   --pose-classifier-dir ./pose-classifier-team \
   --device /dev/video0
 ```
+
+`event-signing.key`는 백엔드의 `CAREFLOW_JETSON_REGISTRATIONS`에 등록된 같은 젯슨의 비밀키를 권한 600으로 별도 배치해야 합니다. 키가 없으면 서비스가 시작되지 않고, 등록값과 다르면 사건 저장이 백엔드에서 거절됩니다. 키 내용은 저장소·채팅·문서에 기록하지 않습니다.
 
 첫 실행은 `device.key`를 생성합니다. 이 파일은 소유자만 읽을 수 있습니다. 내용은 장치 연결 키이며 웹사이트의 키 입력 칸에 직접 넣습니다. 채팅·GitHub·공용 문서에 붙이지 않습니다. 키가 유출되면 프로그램을 끄고 새 키 파일로 재시작한 뒤 허용 기기의 키도 바꿉니다.
 

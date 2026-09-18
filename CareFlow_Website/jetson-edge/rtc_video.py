@@ -43,7 +43,7 @@ class VideoRTC:
             raise RuntimeError('Use the tested aiortc==1.14.0 low-delay encoder')
         # This dedicated process uses only H264 video. Bound bandwidth per
         # viewer so extra screens do not grow the shared uplink queue.
-        h264.MIN_BITRATE, h264.DEFAULT_BITRATE, h264.MAX_BITRATE = 250000, 1500000, 4000000
+        h264.MIN_BITRATE, h264.DEFAULT_BITRATE, h264.MAX_BITRATE = 200000, 600000, 1000000
         if aioice.__version__ != '0.10.1':
             raise RuntimeError('Use the tested aioice==0.10.1 address binding')
         # This process is dedicated to CareFlow; restrict all ICE socket binding.

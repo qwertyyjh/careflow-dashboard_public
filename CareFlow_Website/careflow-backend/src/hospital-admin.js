@@ -1,6 +1,6 @@
 import express from 'express';
 import {randomUUID} from 'node:crypto';
-const roles=new Set(['의사','간호사','간호조무사','관리자']);
+const roles=new Set(['의사','간호사','관리자','학생']);
 const validId=value=>typeof value==='string'&&/^[a-z0-9][a-z0-9_-]{0,49}$/.test(value);
 
 export function createHospitalAdminRouter({auth,requireAdminIdentity,isApprovedAdmin}) {

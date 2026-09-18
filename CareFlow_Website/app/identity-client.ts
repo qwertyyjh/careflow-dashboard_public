@@ -37,4 +37,7 @@ export const identityApp = identityConfigured
 
 export const identityAuth = identityApp ? getAuth(identityApp) : null;
 export const googleProvider = new GoogleAuthProvider();
+// Always show the account chooser on shared Jetson/Chromium devices instead
+// of silently reusing a stale Google session.
+googleProvider.setCustomParameters({ prompt: "select_account" });
 export type IdentityUser = User;

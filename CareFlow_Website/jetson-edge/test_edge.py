@@ -7,8 +7,8 @@ import time
 import unittest
 import tempfile
 from pathlib import Path
-from service import State, make_server, MAX_ANALYSIS_AGE, DETECTION_STALE_AGE
-from rules import Temporal, classify, observe, valid_polygon, overlap
+from service import State, make_server
+from rules import FALL_HOLD_SECONDS, Temporal, classify, observe, valid_polygon, overlap
 
 
 def rectangle(x, y, w, h):
@@ -20,6 +20,15 @@ def person(standing=False, shift=0):
     values = [[.1,.75],[.25,.75],[.4,.75],[.55,.75]] if not standing else [[.8,.2],[.8,.4],[.8,.6],[.8,.85]]
     for ids in ((5,11,13,15),(6,12,14,16)):
         for i, (x,y) in zip(ids, values): pts[i]=[x,y+shift,.95]
+    return dict(track=1, points=pts)
+
+
+def floor_edge_person():
+    """Image-2-like reclining body with one ankle just beyond the zone edge."""
+    pts = [[0, 0, 0] for _ in range(17)]
+    values = [[.78, .68], [.86, .70], [.93, .73], [.99, .76]]
+    for ids in ((5, 11, 13, 15), (6, 12, 14, 16)):
+        for i, (x, y) in zip(ids, values): pts[i] = [x, y, .95]
     return dict(track=1, points=pts)
 
 
@@ -51,6 +60,16 @@ class RulesTests(unittest.TestCase):
         for n in range(20,27): self.assertFalse(rule.update('normal',1,n*.5))
         self.assertEqual(sum(rule.update('lying',1,n*.5) for n in range(27,35)),1)
 
+    def test_unknown_does_not_rearm_but_bed_recovery_does(self):
+        rule=Temporal()
+        first=[rule.update('lying', 1, n*.5) for n in range(7)]
+        self.assertEqual(sum(first), 1)
+        for n in range(7, 15): self.assertFalse(rule.update('unknown', 1, n*.5))
+        self.assertFalse(rule.update('lying', 1, 7.5))
+        for n in range(16, 23): self.assertFalse(rule.update('normal', 1, n*.5))
+        fires=[rule.update('lying', 1, n*.5) for n in range(23, 31)]
+        self.assertEqual(sum(fires), 1)
+
     def test_gap_identity_and_unknown_break_evidence(self):
         for reason in ('gap','identity','unknown'):
             rule=Temporal()
@@ -66,6 +85,61 @@ class RulesTests(unittest.TestCase):
         self.assertEqual(classify(person(shift=-.5)['points'],[self.bed],right,640,360,[self.floor]),'normal')
         narrow=rectangle(.05,.65,.18,.25)
         self.assertEqual(classify(person()['points'],[self.bed],right,640,360,[narrow]),'unknown')
+
+    def test_floor_edge_reclining_body_is_supported_without_turning_bed_lie_into_fall(self):
+        right=rectangle(.7,.5,.28,.48)
+        self.assertEqual(classify(floor_edge_person()['points'],[self.bed],right,640,360),'lying')
+        self.assertEqual(classify(person(shift=-.5)['points'],[self.bed],right,640,360,[self.floor]),'normal')
+
+    def test_model_fusion_accepts_image_two_style_fallback_for_three_seconds(self):
+        config=dict(roomId='101',beds=[dict(id='1',points=self.bed)],floor=self.floor,width=640,height=360,floorMode='manual')
+        candidate=floor_edge_person()
+        candidate.update(personFallback=True,teamLabel='lying_out_of_bed',teamConfidence=.96,
+                         teamLyingConfidence=.96,poseLabel='supine_in_bed',detectLabel='supine_in_bed',
+                         inSafeZone=False)
+        self.assertEqual(observe([candidate],config,require_model_fusion=True)['1'][0],'lying')
+        inside_bed=person(shift=-.5)
+        inside_bed.update(personFallback=True,teamLabel='lying_in_bed',teamConfidence=.96,
+                          teamLyingConfidence=.96,poseLabel='supine_in_bed',detectLabel='supine_in_bed',
+                          inSafeZone=True)
+        self.assertEqual(observe([inside_bed],config,require_model_fusion=True)['1'][0],'normal')
+
+    def test_fallback_bed_recovery_then_floor_fall_can_fire_again(self):
+        config=dict(roomId='101',beds=[dict(id='1',points=self.bed)],floor=self.floor,width=640,height=360,floorMode='manual')
+        floor=floor_edge_person()
+        floor.update(personFallback=True,teamLabel='lying_out_of_bed',teamConfidence=.96,
+                     teamLyingConfidence=.96,poseLabel='supine_in_bed',detectLabel='supine_in_bed',inSafeZone=False)
+        bed=person(shift=-.5)
+        bed.update(personFallback=True,teamLabel='lying_in_bed',teamConfidence=.96,
+                   teamLyingConfidence=.96,poseLabel='supine_in_bed',detectLabel='supine_in_bed',inSafeZone=True)
+        self.assertEqual(observe([floor],config,require_model_fusion=True)['1'][0],'lying')
+        self.assertEqual(observe([bed],config,require_model_fusion=True)['1'][0],'normal')
+
+        # Bed recovery is followed by a fresh floor timer.  The alert must be
+        # emitted on the first sample at the configured three-second boundary.
+        rule=Temporal()
+        for n in range(6): self.assertFalse(rule.update('lying', 1, n*.5))
+        for n in range(6, 13): self.assertFalse(rule.update('normal', 1, n*.5))
+        floor_start = 6.5
+        self.assertFalse(rule.update('lying', 1, floor_start))
+        for n in range(14, 19): self.assertFalse(rule.update('lying', 1, n*.5))
+        self.assertFalse(rule.update('lying', 1, floor_start + FALL_HOLD_SECONDS - .01))
+        self.assertTrue(rule.update('lying', 1, floor_start + FALL_HOLD_SECONDS + .01))
+
+    def test_fallback_floor_standing_then_floor_lying_emits_a_new_event(self):
+        config=dict(roomId='101',beds=[dict(id='1',points=self.bed)],floor=self.floor,width=640,height=360,floorMode='manual')
+        floor=floor_edge_person()
+        floor.update(personFallback=True,teamLabel='lying_out_of_bed',teamConfidence=.96,
+                     teamLyingConfidence=.96,poseLabel='supine_in_bed',detectLabel='supine_in_bed',inSafeZone=False)
+        standing=person(True)
+        standing.update(personFallback=True,teamLabel='standing_out_of_bed',teamConfidence=.96,
+                        teamLyingConfidence=0,poseLabel='standing_out_of_bed',detectLabel='standing_out_of_bed',inSafeZone=False)
+        state=State(require_model_fusion=True);state.size=(640,360);state.config=config;state.version=1;state.applied=1;state.rules={'1':Temporal()}
+        for n in range(7): state.analyze([floor],config,n*.5,now=n*.5)
+        for n in range(7,15): state.analyze([standing],config,n*.5,now=n*.5)
+        for n in range(15,22): state.analyze([floor],config,n*.5,now=n*.5)
+        self.assertEqual(len(state.events),2)
+        self.assertNotEqual(state.events[0]['id'],state.events[1]['id'])
 
     def test_multiple_people_do_not_merge(self):
         c=dict(beds=[dict(id='1',points=self.bed)],floor=self.floor,width=640,height=360)
@@ -146,13 +220,13 @@ class ApiTests(unittest.TestCase):
         self.state.analyze([],self.state.config,start+2.1,now=start+2.1)
         self.assertEqual(self.state.snapshot()['holdSeconds'],{})
         self.state.detections=[dict(box=[0,0,1,1],confidence=.9,label='person',track=1)]
-        self.state.detections_at=time.monotonic()-DETECTION_STALE_AGE-.1
+        self.state.detections_at=time.monotonic()-2
         self.assertEqual(self.state.snapshot()['detections'],[])
 
     def test_slow_inference_cannot_fire(self):
         self.assertEqual(self.call('PUT','/config',self.config)[0],200)
         start=time.monotonic()
-        for n in range(20): self.state.analyze([person()],self.state.config,start+n*.5,now=start+n*.5+MAX_ANALYSIS_AGE+.1)
+        for n in range(20): self.state.analyze([person()],self.state.config,start+n*.5,now=start+n*.5+2)
         self.assertEqual(len(self.state.events),0)
         self.assertEqual(self.state.results,{'1':'unknown'})
 

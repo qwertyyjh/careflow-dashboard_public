@@ -3,10 +3,9 @@ import {useState} from 'react';
 import {useJetsonSession,type Status} from './JetsonSession';
 import JetsonLiveVideo from './JetsonLiveVideo';
 function CameraTile({camera,visible,fresh}:{camera:Status;visible:boolean;fresh:boolean}){
-  const {placeLabel}=useJetsonSession();
   const [ready,setReady]=useState(false);
   return <article style={{minWidth:0,border:'1px solid #8a9a94',borderRadius:8,padding:8}}>
-    <strong>{camera.cameraLabel} · {camera.config?.roomId?camera.config.beds.map(b=>placeLabel(camera.cameraId||'',camera.config!.roomId,b.id)).join(' / '):'구역 미설정'}</strong>
+    <strong>{camera.cameraLabel} · {camera.config?.roomId?`${camera.config.roomId}호`:'구역 미설정'}</strong>
     <div style={{position:'relative',aspectRatio:'16 / 9',marginTop:6}}><JetsonLiveVideo visible={visible} cameraId={camera.cameraId} captureId={camera.captureId} onReady={setReady}/></div>
     <p role="status">{ready?'영상 수신':'영상 대기'} · {fresh&&camera.state==='active'?'분석 응답 수신':fresh?camera.detail:'연결 끊김 · 상태 확인 필요'}</p>
   </article>;

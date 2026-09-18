@@ -394,7 +394,7 @@ export default function QrWorkspace({ patients, tokens, vitals, infusions, medic
     const error = results.find((result) => result.error)?.error;
     setSaving(false);
     if (error) { setMessage(`저장 실패: ${error.message}`); return; }
-    setMessage("환자 관련 정보가 SAMPLE Supabase DB에 저장되었습니다.");
+    setMessage("환자 관련 정보가 SAMPLE Google Cloud SQL 데이터베이스에 저장되었습니다.");
     await onSaved();
   };
 

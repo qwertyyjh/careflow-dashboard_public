@@ -27,6 +27,7 @@ import {
   sendPasswordResetEmail,
   signInWithEmailAndPassword,
   signInWithPopup,
+  signInWithRedirect,
   signOut as identitySignOut,
   updateProfile,
 } from "firebase/auth";
@@ -428,29 +429,6 @@ function I({ n }: { n: string }) {
     </span>
   );
 }
-function ThemeModeIcon({ mode }: { mode: "sun" | "moon" }) {
-  return (
-    <span className="icon theme-mode-icon" aria-hidden="true">
-      {mode === "sun" ? (
-        <svg viewBox="0 0 24 24" focusable="false">
-          <circle cx="12" cy="12" r="5" />
-          <line x1="12" y1="1" x2="12" y2="3" />
-          <line x1="12" y1="21" x2="12" y2="23" />
-          <line x1="4.22" y1="4.22" x2="5.64" y2="5.64" />
-          <line x1="18.36" y1="18.36" x2="19.78" y2="19.78" />
-          <line x1="1" y1="12" x2="3" y2="12" />
-          <line x1="21" y1="12" x2="23" y2="12" />
-          <line x1="4.22" y1="19.78" x2="5.64" y2="18.36" />
-          <line x1="18.36" y1="5.64" x2="19.78" y2="4.22" />
-        </svg>
-      ) : (
-        <svg viewBox="0 0 24 24" focusable="false">
-          <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z" />
-        </svg>
-      )}
-    </span>
-  );
-}
 function Logo({ onHomeClick, dark = false }: { onHomeClick?: () => void; dark?: boolean }) {
   const brandContent = (
     <>
@@ -614,11 +592,22 @@ const dbErrorLabels: Record<string, string> = {
   "42501": "DB 권한 없음",
   PGRST116: "조회 결과가 없음",
 };
+const firebaseAuthErrorLabels: Record<string, string> = {
+  "auth/email-already-in-use": "이 이메일은 Firebase Authentication에 이미 등록되어 있습니다",
+  "auth/network-request-failed": "Firebase Authentication 네트워크 요청에 실패했습니다",
+  "auth/unauthorized-domain": "Firebase Authentication 허용 도메인이 아닙니다",
+  "auth/popup-blocked": "브라우저가 Firebase 로그인 팝업을 차단했습니다",
+  "auth/cancelled-popup-request": "Firebase 로그인 팝업 요청이 취소되었습니다",
+  "auth/invalid-api-key": "Firebase Authentication API 키 설정이 올바르지 않습니다",
+  "auth/invalid-credential": "Firebase Authentication 인증 정보가 올바르지 않습니다",
+  "auth/user-disabled": "Firebase Authentication 계정이 비활성화되어 있습니다",
+};
 function formatDbError(error: DbErrorLike | null | undefined) {
-  if (!error) return "알 수 없는 DB 오류";
+  if (!error) return "알 수 없는 Google Cloud DB 오류";
+  const authLabel = error.code ? firebaseAuthErrorLabels[error.code] : undefined;
   const code = error.code
-    ? `오류 코드 ${error.code}(${dbErrorLabels[error.code] ?? "Supabase DB 오류"})`
-    : "오류 코드 없음(일반 DB 오류)";
+    ? `오류 코드 ${error.code}(${authLabel ?? dbErrorLabels[error.code] ?? (error.code.startsWith("auth/") ? "Firebase Authentication 오류" : "Google Cloud SQL 오류")})`
+    : "오류 코드 없음(일반 Google Cloud DB 오류)";
   const constraint = error.message?.includes("patients_status_check")
     ? "환자 상태 값은 입원·전원·퇴원 중 하나여야 합니다."
     : "";
@@ -1641,31 +1630,18 @@ function DashboardPage({
   // 접힌 상태로 시작해 콘텐츠 영역을 우선한다.
   const [mobileMenuOpen, setMobileMenuOpen] = useState(() =>
     typeof window !== "undefined" &&
-    window.matchMedia("(min-width: 761px)").matches,
+    window.matchMedia("(min-width: 1101px)").matches,
   );
   const [currentTime, setCurrentTime] = useState("00시 00분 00초");
   const [sidebarCollapsed, setSidebarCollapsed] = useState(() =>
     typeof window === "undefined" ||
-    window.matchMedia("(max-width: 760px)").matches,
+    window.matchMedia("(max-width: 1100px)").matches,
   );
-  // Folding, rotating, or resizing across the breakpoint changes navigation
-  // mode. Manual drawer choices survive resizing within the same mode.
-  useEffect(() => {
-    const mobile = window.matchMedia("(max-width: 760px)");
-    const updateMode = () => {
-      setMobileMenuOpen(!mobile.matches);
-      setSidebarCollapsed(mobile.matches);
-    };
-    updateMode();
-    mobile.addEventListener("change", updateMode);
-    return () => mobile.removeEventListener("change", updateMode);
-  }, []);
   const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
   const [fontScale, setFontScale] = useState(100);
   const appRef = useRef<HTMLElement>(null);
   const headerRef = useRef<HTMLElement>(null);
   const navRef = useRef<HTMLElement>(null);
-  const {setPatients:setCameraPatients}=useJetsonSession();
   const [store, setStore] = useState<Store>(emptyStore);
   const [db, setDb] = useState("소속 요양병원 확인 중");
   const [hospitals,setHospitals]=useState<Array<{id:string;name:string}>>([]);
@@ -1778,7 +1754,6 @@ function DashboardPage({
       const payload=await response.json();if(!current())return;
       if(!response.ok)throw Error(payload.error||'병원 자료를 읽지 못했습니다.');
       const nextStore = postgresStoreFromPayload(payload);
-      setCameraPatients((nextStore.patients.length?nextStore.patients:localSampleStore.patients).filter(p=>!p.deleted_at));
       setStore(nextStore.patients.length ? nextStore : localSampleStore);
       setIsAdmin(payload.access?.isAdmin===true);
       const availableHospitals = payload.access?.isAdmin
@@ -1789,13 +1764,12 @@ function DashboardPage({
       setDb(`${label||'소속 요양병원'} · ${nextStore.patients.length ? 'DB 연결됨' : 'SAMPLE 가상 환자 표시'}`);
     } catch(error) {
       if(!current())return;
-      setCameraPatients(localSampleStore.patients);
       setStore(localSampleStore);
       setHospitals(effectiveAdmin ? [...SAMPLE_ADMIN_HOSPITALS] : []);
       setDb(error instanceof Error?error.message:'병원 자료를 읽지 못했습니다.');
     } finally {if(current())setLoading(false);}
   }, [userId,selectedHospital,effectiveAdmin]);
-  useEffect(()=>{setCameraPatients([]);setStore(emptyStore);setLoading(true);void load();const timer=window.setInterval(()=>void load(),15000);return()=>{loadGeneration.current++;window.clearInterval(timer);};},[load]);
+  useEffect(()=>{setStore(emptyStore);setLoading(true);void load();const timer=window.setInterval(()=>void load(),15000);return()=>{loadGeneration.current++;window.clearInterval(timer);};},[load]);
   useEffect(() => {
     const timer = window.setTimeout(() => void load(), 0);
     return () => window.clearTimeout(timer);
@@ -1960,7 +1934,7 @@ function DashboardPage({
     setTab(next);
     const shouldCloseDrawer =
       !preserveDesktopDrawer ||
-      window.matchMedia("(max-width: 760px)").matches;
+      window.matchMedia("(max-width: 1100px)").matches;
     if (shouldCloseDrawer) {
       setMobileMenuOpen(false);
       setSidebarCollapsed(true);
@@ -2077,7 +2051,7 @@ function DashboardPage({
             title={dark ? "라이트 테마로 전환" : "다크 테마로 전환"}
             data-tooltip={dark ? "라이트 테마로 전환" : "다크 테마로 전환"}
           >
-            <ThemeModeIcon mode={dark ? "sun" : "moon"} />
+            <I n={dark ? "sun" : "moon"} />
           </button>
           <button
             className="circle-btn bell-button"
@@ -2198,7 +2172,7 @@ function DashboardPage({
                 title={dark ? "라이트 테마로 전환" : "다크 테마로 전환"}
                 data-tooltip={dark ? "라이트 테마로 전환" : "다크 테마로 전환"}
               >
-                <ThemeModeIcon mode={dark ? "sun" : "moon"} />
+                <I n={dark ? "sun" : "moon"} />
               </button>
             </div>
             <button
@@ -2312,7 +2286,7 @@ function FallAlertWorkspace({
 }) {
   const edgeSession=useJetsonSession();
   const videoRef = useRef<HTMLVideoElement>(null);
-  const [source, setSource] = useState(() => edgeSession.connection?'Jetson Orin Nano':typeof window !== 'undefined'&&new URLSearchParams(window.location.search).get('edge')==='receive'?'Jetson Orin Nano':typeof window !== "undefined" && new URLSearchParams(window.location.search).get("camera") === "receive" ? "스마트폰 카메라" : "SAMPLE 영상");
+  const [source, setSource] = useState(() => edgeSession.connection?'Jetson Nano':typeof window !== 'undefined'&&new URLSearchParams(window.location.search).get('edge')==='receive'?'Jetson Nano':typeof window !== "undefined" && new URLSearchParams(window.location.search).get("camera") === "receive" ? "스마트폰 카메라" : "SAMPLE 영상");
   const [jetsonCapture]=useState(()=>typeof window!=='undefined'&&new URLSearchParams(window.location.search).get('edge')==='capture');
   const [roomCount,setRoomCount]=useState(()=>{const n=edgeSession.status?.config?.beds.length||(typeof window!=='undefined'?Number(new URLSearchParams(window.location.search).get('beds')):1);return [1,2,4,6].includes(n)?n:1;});
   const [roomId,setRoomId]=useState(()=>{const r=edgeSession.status?.config?.roomId||(typeof window!=='undefined'?new URLSearchParams(window.location.search).get('room')||'101':'101');return /^\d{1,4}$/.test(r)?r:'101';});
@@ -2324,7 +2298,7 @@ function FallAlertWorkspace({
   const [cameraVisible, setCameraVisible] = useState(true);
   const [virtualView,setVirtualView]=useState<"ceiling"|"side"|"side-reverse">("ceiling");
   const [virtualScenes,setVirtualScenes]=useState<number[]>([]);
-  const sources = ["SAMPLE 영상", "웹캠", "스마트폰 카메라", "Jetson Orin Nano"];
+  const sources = ["SAMPLE 영상", "웹캠", "스마트폰 카메라", "Jetson Nano"];
 
   const stopBrowserCamera = () => {
     const stream = videoRef.current?.srcObject as MediaStream | null;
@@ -2358,13 +2332,13 @@ function FallAlertWorkspace({
     if(localFileUrl.current)URL.revokeObjectURL(localFileUrl.current);
   }, []);
 
-  useEffect(()=>{if(edgeSession.connection){setSource('Jetson Orin Nano');setCameraVisible(true);}},[edgeSession.connection]);
+  useEffect(()=>{if(edgeSession.connection){setSource('Jetson Nano');setCameraVisible(true);}},[edgeSession.connection]);
 
   const selectSource = (next: string) => {
     setInputVersion(n=>n+1);
     if(videoRef.current){videoRef.current.pause();videoRef.current.removeAttribute("src");videoRef.current.load();}
     setSource(next);
-    if(next==='Jetson Orin Nano'&&!edgeSession.connection)edgeSession.connect(defaultJetsonOrigin,'');
+    if(next==='Jetson Nano'&&!edgeSession.connection)edgeSession.connect(defaultJetsonOrigin,'');
     setDetectedAlert(false);
     if (next === "웹캠") void startBrowserCamera(next);
     else {
@@ -2378,7 +2352,7 @@ function FallAlertWorkspace({
           <div className="camera-source-list" role="group" aria-label="카메라 선택">
             {sources.map((item) => <button key={item} className={source === item ? "active" : ""} onClick={() => selectSource(item)}>{item}</button>)}
           </div>
-          {source !== "Jetson Orin Nano" && <>
+          {source !== "Jetson Nano" && <>
           <div className="bed-buttons"><label>이 기기 카메라<select value={facing} onChange={e=>{stopBrowserCamera();setFacing(e.target.value as "user"|"environment");setInputVersion(n=>n+1);setCameraState("카메라 선택 후 연결 버튼을 눌러 주세요");}}><option value="environment">후면</option><option value="user">전면</option></select></label><label>시험 영상 열기<input type="file" accept="video/*" onChange={async e=>{const file=e.target.files?.[0];if(!file||!videoRef.current)return;stopBrowserCamera();if(localFileUrl.current)URL.revokeObjectURL(localFileUrl.current);localFileUrl.current=URL.createObjectURL(file);videoRef.current.src=localFileUrl.current;videoRef.current.loop=false;setSource("시험 MP4");setInputVersion(n=>n+1);try{await videoRef.current.play();setCameraState("미리 촬영한 영상 분석 입력");}catch{setCameraState("영상 재생 실패");}}}/></label></div>
           <details className="phone-connection-details" open={source === "스마트폰 카메라" || source === "스마트폰 수신"}><summary>스마트폰 카메라 연결 안내</summary><PhoneCamera videoRef={videoRef} source={source} visible={cameraVisible} onBeforeConnect={()=>{stopBrowserCamera();}} onConnected={()=>{setSource("스마트폰 수신");setCameraState("같은 계정 스마트폰 연결됨");setInputVersion(n=>n+1);}} /></details>
           </>}
@@ -2387,7 +2361,7 @@ function FallAlertWorkspace({
 
   return (
     <section className="fall-alert-workspace" aria-label="낙상 감지 대시보드">
-      <div className="panel room-setup"><h2>{jetsonCapture?'Jetson Orin Nano 촬영·감지':'병실 카메라'} · 카메라 1대로 다인실 보기</h2><div className="bed-buttons"><label>병실 번호<input value={roomId} inputMode="numeric" maxLength={4} onChange={e=>setRoomId(e.target.value.replace(/\D/g,'')||'1')}/></label><label>병실 크기<select value={roomCount} onChange={e=>{setRoomCount(Number(e.target.value));setInputVersion(n=>n+1);setDetectedAlert(false);}}>{[1,2,4,6].map(n=><option key={n} value={n}>{n}인실</option>)}</select></label></div><p>{source==='Jetson Orin Nano'?'웹캠 → Jetson Orin Nano (Super) YOLOv8-Pose 분석 → 웹 대시보드·Lenovo 태블릿 팝업 알림. 낙상 의심 기록은 fall_events의 source_id와 detection_method로 구분합니다.':'카메라 → 이 촬영 기기의 자세 분석 → 알림 서버 → 수신 PC. 실제 감지는 사람 확인을 돕는 시연 기능입니다.'}</p></div>
+      <div className="panel room-setup"><h2>{jetsonCapture?'Jetson 촬영·감지':'병실 카메라'} · 카메라 1대로 다인실 보기</h2><div className="bed-buttons"><label>병실 번호<input value={roomId} inputMode="numeric" maxLength={4} onChange={e=>setRoomId(e.target.value.replace(/\D/g,'')||'1')}/></label><label>병실 크기<select value={roomCount} onChange={e=>{setRoomCount(Number(e.target.value));setInputVersion(n=>n+1);setDetectedAlert(false);}}>{[1,2,4,6].map(n=><option key={n} value={n}>{n}인실</option>)}</select></label></div><p>{source==='Jetson Nano'?'웹캠 → 젯슨 YOLOv8-Pose 분석 → Tailscale → 이 웹사이트의 영상·알림. 젯슨에 저장된 침대 구역을 사용하며, 아래 화면에서 보정할 수 있습니다.':'카메라 → 이 촬영 기기의 자세 분석 → 알림 서버 → 수신 PC. 실제 감지는 사람 확인을 돕는 시연 기능입니다.'}</p></div>
       <div className={`fall-alert-banner${detectedAlert ? "" : " is-normal"}`}>
         <span className="fall-alert-icon" aria-hidden="true">!</span>
         <div><strong>{detectedAlert ? (source === "SAMPLE 영상" ? "가상 AI 시연 · 낙상 의심 알림" : "낙상 의심 알림") : "이 화면에서 새 낙상 의심 판정 없음"}</strong><small>사람이 확인하기 전까지는 낙상 의심 상태입니다.</small></div>
@@ -2395,13 +2369,13 @@ function FallAlertWorkspace({
       </div>
       <div className="fall-alert-grid">
         <section className="panel camera-panel compact-camera-panel">
-          <div className="panel-head"><div><span className="section-kicker">LIVE CAMERA</span><h2>카메라 화면</h2></div><span className="camera-status"><i /> {source==='Jetson Orin Nano'?'아래 젯슨 연결 상태 확인':cameraState}</span></div>
-          {source==='Jetson Orin Nano'&&<JetsonEdge connectionControls={connectionControls} key={`${roomId}:${roomCount}`} roomId={roomId} count={roomCount} visible={cameraVisible} onAlert={()=>setDetectedAlert(true)}/>}
-          {<div hidden={source==='Jetson Orin Nano'}><RoomAnalysis connectionControls={connectionControls} virtualScenes={virtualScenes} key={`${roomId}:${roomCount}`} visible={cameraVisible} videoRef={videoRef} sourceKey={`${source}:${facing}:${inputVersion}:${virtualView}`} roomId={roomId} count={roomCount} jetson={jetsonCapture} simulation={source==='SAMPLE 영상'} view={virtualView} onAlert={()=>setDetectedAlert(true)}>{source==='SAMPLE 영상'&&<VirtualCamera onScenes={setVirtualScenes} key={`${virtualView}:${roomCount}:${inputVersion}`} view={virtualView} count={roomCount} videoRef={videoRef} onReady={()=>setCameraState('가상 영상 연결됨')}/>}</RoomAnalysis></div>}
-          <p className="camera-note">스마트폰은 촬영용 URL로, Jetson Orin Nano는 등록된 Tailscale 계정으로 로그인하면 자동 연결됩니다. 낙상 의심 팝업은 웹 대시보드와 Lenovo 태블릿 수신을 기준으로 확인합니다.</p>
+          <div className="panel-head"><div><span className="section-kicker">LIVE CAMERA</span><h2>카메라 화면</h2></div><span className="camera-status"><i /> {source==='Jetson Nano'?'아래 젯슨 연결 상태 확인':cameraState}</span></div>
+          {source==='Jetson Nano'&&<JetsonEdge connectionControls={connectionControls} key={`${roomId}:${roomCount}`} roomId={roomId} count={roomCount} visible={cameraVisible} onAlert={()=>setDetectedAlert(true)}/>}
+          {<div hidden={source==='Jetson Nano'}><RoomAnalysis connectionControls={connectionControls} virtualScenes={virtualScenes} key={`${roomId}:${roomCount}`} visible={cameraVisible} videoRef={videoRef} sourceKey={`${source}:${facing}:${inputVersion}:${virtualView}`} roomId={roomId} count={roomCount} jetson={jetsonCapture} simulation={source==='SAMPLE 영상'} view={virtualView} onAlert={()=>setDetectedAlert(true)}>{source==='SAMPLE 영상'&&<VirtualCamera onScenes={setVirtualScenes} key={`${virtualView}:${roomCount}:${inputVersion}`} view={virtualView} count={roomCount} videoRef={videoRef} onReady={()=>setCameraState('가상 영상 연결됨')}/>}</RoomAnalysis></div>}
+          <p className="camera-note">스마트폰은 촬영용 URL로, Jetson Nano는 등록된 Tailscale 계정으로 로그인하면 자동 연결됩니다. 장치가 없으면 SAMPLE 영상을 선택하세요.</p>
         </section>
         <div className="fall-side-stack">
-          <section className="panel"><div className="panel-head"><div><span className="section-kicker">PATIENT / ALERT</span><h2>SAMPLE 환자·팝업 알림 상태</h2></div></div><div className="device-status-list"><div><b>101호</b><span className="state good">정상</span><small>웹·태블릿 대기</small></div><div><b>102호</b><span className="state danger">낙상 의심</span><small>Lenovo 태블릿 확인 필요</small></div><div><b>103호</b><span className="state">대기</span><small>source_id 미수신</small></div></div></section>
+          <section className="panel"><div className="panel-head"><div><span className="section-kicker">PATIENT / DEVICE</span><h2>SAMPLE 환자·장치 상태</h2></div></div><div className="device-status-list"><div><b>101호</b><span className="state good">정상</span><small>카메라 01 · 온라인</small></div><div><b>102호</b><span className="state danger">낙상 의심</span><small>카메라 02 · 확인 필요</small></div><div><b>103호</b><span className="state">오프라인</span><small>카메라 03 · 연결 대기</small></div></div></section>
           <section className="panel"><div className="panel-head"><div><span className="section-kicker">FALL ALERT LOG</span><h2>SAMPLE 낙상 알림 기록</h2></div><button className="text-button" onClick={onAlerts}>전체 보기 <I n="arrow" /></button></div><NoticeList alarms={activeAlarms.slice(0, 4)} patients={[]} onAck={() => undefined} userEmail="SAMPLE 사용자" /></section>
         </div>
       </div>
@@ -2422,57 +2396,26 @@ function CareFlowDesignDashboard({
 }) {
   const totalBeds = 24;
   const occupancy = Math.min(100, Math.round((store.patients.length / totalBeds) * 100));
-  const wards = ["SAMPLE 1병동", "SAMPLE 2병동", "SAMPLE 3병동", "SAMPLE 4병동", "SAMPLE 5병동", "SAMPLE 6병동"];
+  const wards = ["1병동", "2병동", "3병동", "4병동", "5병동", "6병동"];
   const colors = ["violet", "cyan", "yellow", "orange", "pink"];
-  const pendingAlarms = activeAlarms.filter((alarm) => !alarm.acknowledged_at);
-  const criticalAlarms = activeAlarms.filter((alarm) => severity(alarm.severity) === "danger");
-  const handledAlarms = store.alarms.filter((alarm) => alarm.acknowledged_at);
-  const safetyScore = Math.max(12, 100 - pendingAlarms.length * 12 - criticalAlarms.length * 8);
-  const wardBars = wards.map((ward, index) => {
-    const count = store.patients.filter((patient) => patient.ward === ward).length;
-    const risk = activeAlarms.some((alarm) =>
-      store.patients.some((patient) => patient.id === alarm.patient_id && patient.ward === ward),
-    );
-    return {
-      ward,
-      count,
-      height: Math.max(28, Math.round((count / 6) * 100) || 28 + index * 7),
-      risk,
-    };
-  });
-  const pipelineSteps = [
-    ["Jetson", "Orin Nano 분석"],
-    ["팝업", "웹·Lenovo 태블릿 동시 알림"],
-    ["확인", `${pendingAlarms.length}건 간호사 확인 대기`],
-    ["DB", "fall_events 저장"],
-  ];
   return (
     <section className="design-dashboard" aria-label="CareFlow 운영 대시보드">
       <div className="design-welcome">
-        <div><span className="section-kicker">CARE MONITORING · SAMPLE</span><h2>CareFlow 운영 대시보드</h2><p>환자·병동·장치·낙상 의심 알림을 한 화면에서 점검합니다.</p></div>
-        <button className="design-primary" onClick={() => onTab("camera")}><span>＋</span> 카메라 확인</button>
+        <div><span className="section-kicker">CARE MONITORING · SAMPLE</span><h2>Dashboard</h2><p>환자와 병동의 안전 상태를 한눈에 확인하세요.</p></div>
+        <button className="design-primary" onClick={() => onTab("camera")}><span>＋</span> Camera 열기</button>
         <button className="design-outline" onClick={() => onTab("input")}>데이터 입력</button>
       </div>
       <div className="design-kpis">
-        <article className="design-kpi featured"><span>모니터링 환자</span><strong>{store.patients.length}</strong><small>SAMPLE 명단 기준</small></article>
-        <article className="design-kpi"><span>미처리 알림</span><strong>{pendingAlarms.length}</strong><small>{criticalAlarms.length ? `${criticalAlarms.length}건 긴급` : "확인 대기 없음"}</small></article>
+        <article className="design-kpi featured"><span>전체 환자</span><strong>{store.patients.length}</strong><small>+5 이번 달</small></article>
+        <article className="design-kpi"><span>활성 알림</span><strong>{activeAlarms.length}</strong><small>확인 필요</small></article>
+        <article className="design-kpi"><span>운영 병동</span><strong>{wards.length}</strong><small>모니터링 중</small></article>
         <article className="design-kpi"><span>병상 사용률</span><strong>{occupancy}%</strong><small>총 {totalBeds}병상</small></article>
-        <article className="design-kpi"><span>조치 기록</span><strong>{handledAlarms.length}</strong><small>담당자 확인 완료</small></article>
-      </div>
-      <div className="design-pipeline" aria-label="Jetson 검증 흐름">
-        {pipelineSteps.map(([label, detail], index) => (
-          <button className="pipeline-step" key={label} onClick={() => onTab(index < 2 ? "camera" : index === 2 ? "alarms" : "audit")}>
-            <span>{index + 1}</span>
-            <b>{label}</b>
-            <small>{detail}</small>
-          </button>
-        ))}
       </div>
       <div className="design-columns">
-        <section className="design-card analytics-card"><div className="design-card-head"><h3>병동 운영 현황</h3><button onClick={() => onTab("floor-map")}>지도 보기 ↗</button></div><div className="design-bars">{wardBars.map(({ward, count, height, risk}, index) => <div className="design-bar-item" key={ward}><div className={`design-bar ${risk ? "bar-risk" : `bar-${index}`}`} style={{height: `${height}%`}} /><span>{ward.replace("SAMPLE ", "").replace("병동", "")}</span><small>{count}명</small></div>)}</div><div className="design-legend"><span><i className="legend-green"/> 정상 모니터링</span><span><i className="legend-dark"/> 주의 확인</span><span><i className="legend-risk"/> 낙상 의심</span></div></section>
-        <section className="design-card reminder-card"><div className="design-card-head"><h3>빠른 작업</h3><button onClick={() => onTab("alarms")}>전체 보기 ↗</button></div><strong>{pendingAlarms.length ? "태블릿 현장 확인이 필요한 알림이 있습니다" : "새로운 미처리 알림이 없습니다"}</strong><p>{pendingAlarms.length ? "낙상 의심 팝업은 웹 대시보드와 Lenovo 태블릿에 함께 표시됩니다. 담당자가 태블릿을 들고 환자 상태를 확인한 뒤 조치 기록을 남겨 주세요." : "SAMPLE 모니터링은 정상입니다. Jetson Orin Nano 연결은 카메라 화면에서 별도 확인하세요."}</p><button className="design-primary full" onClick={() => onTab(pendingAlarms.length ? "alarms" : "camera")}>{pendingAlarms.length ? "알림 확인하기" : "장비 확인하기"}</button></section>
-        <section className="design-card patient-summary"><div className="design-card-head"><h3>우선 확인 환자</h3><button onClick={() => onTab("patients")}>전체 보기 ↗</button></div>{store.patients.slice(0, 5).map((patient, index) => <button className="design-patient" key={patient.id} onClick={() => onTab("patients")}><i className={`patient-dot ${colors[index % colors.length]}`}/><span><b>{patient.display_name}</b><small>{patient.ward} · {patient.room}호 · {patient.bed} · {patientAgeLabel(patient, showKoreanAge)}</small></span><em>{activeAlarms.some(a => a.patient_id === patient.id) ? "주의" : "정상"}</em></button>)}{!store.patients.length && <p className="design-empty">표시할 SAMPLE 환자가 없습니다.</p>}</section>
-        <section className="design-card progress-card"><div className="design-card-head"><h3>오늘의 안전 지표</h3><span className="design-date">SAMPLE</span></div><div className="ring-progress" style={{"--progress": `${safetyScore}%`} as React.CSSProperties}><strong>{safetyScore}<small>%</small></strong></div><div className="design-legend"><span><i className="legend-green"/> 정상</span><span><i className="legend-light"/> 확인 대기</span></div><button className="design-outline full" onClick={() => onTab("handoff-board")}>인수인계 보기</button></section>
+        <section className="design-card analytics-card"><div className="design-card-head"><h3>병동 운영 현황</h3><button onClick={() => onTab("patients")}>지도 보기 ↗</button></div><div className="design-bars">{wards.map((ward, index) => <div className="design-bar-item" key={ward}><div className={`design-bar bar-${index}`} style={{height: `${42 + (index % 4) * 17}%`}} /><span>{ward.replace("병동", "")}</span></div>)}</div><div className="design-legend"><span><i className="legend-green"/> 정상 모니터링</span><span><i className="legend-dark"/> 주의 확인</span></div></section>
+        <section className="design-card reminder-card"><div className="design-card-head"><h3>빠른 작업</h3><button onClick={() => onTab("alarms")}>전체 보기 ↗</button></div><strong>{activeAlarms.length ? "확인이 필요한 알림이 있습니다" : "새로운 알림이 없습니다"}</strong><p>{activeAlarms.length ? "알림 센터에서 환자 상태를 확인해 주세요." : "현재 모든 SAMPLE 모니터링이 정상입니다."}</p><button className="design-primary full" onClick={() => onTab(activeAlarms.length ? "alarms" : "patients")}>{activeAlarms.length ? "알림 확인하기" : "환자 목록 보기"}</button></section>
+        <section className="design-card patient-summary"><div className="design-card-head"><h3>최근 환자</h3><button onClick={() => onTab("patients")}>전체 보기 ↗</button></div>{store.patients.slice(0, 5).map((patient, index) => <button className="design-patient" key={patient.id} onClick={() => onTab("patients")}><i className={`patient-dot ${colors[index % colors.length]}`}/><span><b>{patient.display_name}</b><small>{patient.ward} · {patient.room} · {patient.bed}</small></span><em>{activeAlarms.some(a => a.patient_id === patient.id) ? "주의" : "정상"}</em></button>)}{!store.patients.length && <p className="design-empty">표시할 SAMPLE 환자가 없습니다.</p>}</section>
+        <section className="design-card progress-card"><div className="design-card-head"><h3>오늘의 안전 지표</h3><span className="design-date">SAMPLE</span></div><div className="ring-progress" style={{"--progress": `${Math.max(12, 100 - activeAlarms.length * 12)}%`} as React.CSSProperties}><strong>{Math.max(12, 100 - activeAlarms.length * 12)}<small>%</small></strong></div><div className="design-legend"><span><i className="legend-green"/> 정상</span><span><i className="legend-light"/> 확인 대기</span></div></section>
       </div>
     </section>
   );
@@ -4213,7 +4156,7 @@ function ExcelWorkspace({
         });
       if (saved.error) throw saved.error;
       setMessage(
-        "SAMPLE XLSX가 생성되어 기기 로컬과 비공개 Supabase Storage·DB 보관함에 저장되었습니다.",
+        "SAMPLE XLSX가 생성되어 기기 로컬과 Google Cloud SQL·Cloud Storage 보관함에 저장되었습니다.",
       );
       await onSaved();
     } catch (error) {
@@ -4608,7 +4551,7 @@ function InputPanel({
       return;
     }
     event.currentTarget.reset();
-    setMessage("SAMPLE MOCKUP 데이터가 Supabase DB에 저장되었습니다.");
+    setMessage("SAMPLE MOCKUP 데이터가 Google Cloud SQL 데이터베이스에 저장되었습니다.");
     await onSaved();
   }
   const fields =
@@ -5568,13 +5511,21 @@ function accountEmailFontSize(email: string) {
 
 function formatAuthError(error: DbErrorLike | null | undefined) {
   const message = error?.message ?? "";
+  if (error?.code === "auth/email-already-in-use")
+    return "이 이메일은 Firebase Authentication에 이미 등록되어 있습니다. 로그인 탭에서 로그인해 주세요.";
+  if (error?.code === "auth/network-request-failed")
+    return "Firebase Authentication 서버에 연결하지 못했습니다. 젯슨의 인터넷 연결과 날짜·시간을 확인한 뒤 다시 시도해 주세요.";
+  if (error?.code === "auth/unauthorized-domain")
+    return "이 웹사이트 주소가 Google 로그인 허용 도메인에 등록되지 않았습니다. 관리자에게 Firebase authorized domain 설정을 요청해 주세요.";
+  if (error?.code === "auth/popup-blocked")
+    return "브라우저가 로그인 팝업을 차단했습니다. 리디렉션 방식으로 다시 시도해 주세요.";
   if (/invalid api key/i.test(message))
         return "Identity Platform 인증 설정 오류입니다. 관리자에게 설정 확인을 요청해 주세요.";
   if (/invalid login credentials/i.test(message))
     return "아이디 또는 비밀번호가 올바르지 않습니다.";
   if (/아이디 또는 비밀번호가 올바르지 않습니다/.test(message))
     return "아이디 또는 비밀번호가 올바르지 않습니다.";
-  if (/user already registered/i.test(message))
+  if (/user already registered|email-already-in-use/i.test(message))
     return "이미 가입된 이메일입니다. 로그인 탭을 이용해 주세요.";
   if (/password should be at least/i.test(message))
     return "비밀번호는 8자 이상 입력해 주세요.";
@@ -6105,8 +6056,30 @@ function AuthScreen({
     setBusy(true);
     setMessage("");
     try {
+      const userAgent = typeof navigator === "undefined" ? "" : navigator.userAgent;
+      // Jetson's Chromium frequently blocks the auxiliary popup. Starting
+      // with redirect preserves the click gesture and avoids a blank popup.
+      if (/(?:Chromium|Chrome)\//i.test(userAgent) && !/Edg\//i.test(userAgent)) {
+        setMessage("Google 로그인 화면으로 이동합니다…");
+        await signInWithRedirect(identityAuth, googleProvider);
+        return;
+      }
       await signInWithPopup(identityAuth, googleProvider);
     } catch (error) {
+      const code = (error as DbErrorLike).code;
+      // Chromium on the Jetson can block the auxiliary Google popup even
+      // though the same OAuth flow is valid. Redirect keeps the user gesture
+      // and does not weaken TLS or authentication checks.
+      if (code === "auth/popup-blocked" || code === "auth/cancelled-popup-request") {
+        try {
+          await signInWithRedirect(identityAuth, googleProvider);
+          return;
+        } catch (redirectError) {
+          setMessage(`Google 로그인 실패: ${formatAuthError(redirectError as DbErrorLike)}`);
+          setBusy(false);
+          return;
+        }
+      }
       setMessage(`Google 로그인 실패: ${formatAuthError(error as DbErrorLike)}`);
       setBusy(false);
     }
