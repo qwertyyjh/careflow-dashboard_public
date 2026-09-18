@@ -513,9 +513,11 @@ def inference_loop(state, pose_weights, detect_weights, classifier_dir, stop, fa
                                          detectLabel=matched['detectLabel'] if matched else None,
                                          detectConfidence=matched['detectConfidence'] if matched else None,
                                          track=int(track) if track is not None else None)
-                        if config and track is not None and index < len(coords):
+                        if index < len(coords):
                             confidences = keypoint_scores[index] if index < len(keypoint_scores) else [0.0] * len(coords[index])
                             points = [[p[0], p[1], c] for p, c in zip(coords[index], confidences)]
+                            detection['points'] = points
+                        if config and track is not None and index < len(coords):
                             with state.gpu_lock:
                                 team = classifier.predict(points, beds)
                             if team:
@@ -608,7 +610,10 @@ def main():
     gpu_lock = threading.Lock()
     for state in states:
         state.gpu_lock = gpu_lock
-        state.video_fps = 10 if len(states) > 1 else 30
+        # Keep capture and H264 encoding below the Jetson CPU ceiling. The
+        # latest-frame track prevents queue growth; 15fps is enough for the
+        # dashboard and avoids the observed encoder stalls.
+        state.video_fps = 10 if len(states) > 1 else 15
     stop, rtcs = threading.Event(), {}
     if args.rtc_host:
         from rtc_video import VideoRTC

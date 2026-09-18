@@ -7,6 +7,7 @@ def current_detections(detections, detected_at, frame_at):
 def draw_people(frame, detections, detected_at, frame_at):
     import cv2
     height, width = frame.shape[:2]
+    edges = ((0,1),(0,2),(1,3),(2,4),(0,5),(0,6),(5,7),(7,9),(6,8),(8,10),(5,6),(5,11),(6,12),(11,12),(11,13),(13,15),(12,14),(14,16))
     for i, detection in enumerate(current_detections(detections, detected_at, frame_at)):
         x1, y1, x2, y2 = detection['box']
         x1, x2 = [min(width-1, max(0, round(x*width))) for x in (x1, x2)]
@@ -14,7 +15,17 @@ def draw_people(frame, detections, detected_at, frame_at):
         if x2 <= x1 or y2 <= y1: continue
         color = (40, 220, 255)
         cv2.rectangle(frame, (x1, y1), (x2, y2), color, 2)
-        label = 'PERSON {} {}%'.format(detection['track'] if detection['track'] is not None else i+1, round(100*detection['confidence']))
+        points = detection.get('points') or []
+        joints = []
+        for point in points[:17]:
+            if len(point) < 3 or float(point[2]) < .35: joints.append(None); continue
+            px, py = int(max(0, min(width-1, point[0]*width))), int(max(0, min(height-1, point[1]*height)))
+            joints.append((px, py)); cv2.circle(frame, (px, py), 4, (0, 255, 80), -1)
+        for a, b in edges:
+            if a < len(joints) and b < len(joints) and joints[a] and joints[b]:
+                cv2.line(frame, joints[a], joints[b], (255, 170, 0), 2, cv2.LINE_AA)
+        posture = detection.get('teamLabel') or detection.get('poseLabel') or 'unknown'
+        label = 'PERSON {} {}% · {}'.format(detection['track'] if detection['track'] is not None else i+1, round(100*detection['confidence']), posture)
         cv2.putText(frame, label, (x1, max(15, y1-6)), cv2.FONT_HERSHEY_SIMPLEX, .45, (0,0,0), 3, cv2.LINE_AA)
         cv2.putText(frame, label, (x1, max(15, y1-6)), cv2.FONT_HERSHEY_SIMPLEX, .45, color, 1, cv2.LINE_AA)
     return frame

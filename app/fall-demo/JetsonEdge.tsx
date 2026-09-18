@@ -91,7 +91,7 @@ export default function JetsonEdge({roomId,count,visible,onAlert,connectionContr
       {!connection&&<div className="jetson-video-placeholder">오른쪽 연결 탭에서 젯슨을 연결하세요.</div>}
       {!visible&&<p>화면만 숨김 · 젯슨 분석과 알림 수신은 계속됩니다.</p>}
       <div className="camera-region-toolbar"><button type="button" disabled={!fresh||!videoReady||!visible||saving} onClick={()=>{setTarget('1');startDrawing();}}>침대 구역 다시 설정</button><button type="button" onClick={()=>setTab('beds')}>침대·바닥 구역 보정</button><button type="button" disabled={!fresh||!videoReady||!visible||saving} onClick={replaceFloor}>바닥 구역 다시 그리기</button><button type="button" disabled={!fresh||saving||floorMode==='disabled'} onClick={removeFloors}>바닥 구역 모두 제거</button><span> 침대 {beds.length}/{count}개 · 바닥 {floorMode==='disabled'?'사용 안 함':floor.length===4?`${1+extraFloors.length}개`:'설정 필요'}</span></div>
-      <p aria-live="polite"><strong>{fresh&&videoReady?(status?.detections?.length?`사람 ${status.detections.length}명 인식됨 · 영상의 노란 상자로 표시`:'현재 사람 인식 없음'):'사람 인식 상태 확인 대기'}</strong></p>
+      <p aria-live="polite"><strong>{fresh&&videoReady?(status?.detections?.length?`사람 ${status.detections.length}명 인식됨 · 관절 점·선과 자세 라벨로 표시`:'현재 사람 인식 없음'):'사람 인식 상태 확인 대기'}</strong></p>
       {fresh&&videoReady&&<p className="camera-setup-status">{status?.detectionReason||'젯슨 분석 진단 수신 중'}{status?.inferenceMs!==undefined?` · 분석 ${status.inferenceMs}ms`:''}{status?.analysisFrameAgeMs!==undefined?` · 프레임 지연 ${status.analysisFrameAgeMs}ms`:''}</p>}
       {status?.config?.floorMode==='auto'&&<p role="status">젯슨에 이전 자동 바닥 설정이 남아 있습니다. 바닥을 직접 그린 뒤 저장하세요. 기존 노란 영상 표시는 저장 후 바뀝니다.</p>}
       <p className="camera-setup-status" role="status">{message}</p>
