@@ -53,5 +53,8 @@
     "vite": "8.0.13",
     "wrangler": "4.92.0"
   },
+  "overrides": {
+    "brace-expansion": "1.1.18"
+  },
   "type": "module"
 }
