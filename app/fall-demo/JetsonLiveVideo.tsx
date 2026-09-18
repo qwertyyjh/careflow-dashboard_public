@@ -126,8 +126,16 @@ export default function JetsonLiveVideo({visible,captureId,onReady,cameraId}:{vi
           }else if(['failed','closed'].includes(pc.connectionState)){void startFallback();reconnect();}
         };
         await pc.setLocalDescription(await pc.createOffer());
+        // The Jetson endpoint is a non-trickle ICE answerer. Sending the SDP
+        // before gathering finishes intermittently omits the browser's
+        // Tailscale candidate, which looks like a random black/failed video.
+        if(pc.iceGatheringState!=='complete')await new Promise<void>(resolve=>{
+          const done=()=>{if(pc.iceGatheringState==='complete'){pc.removeEventListener('icegatheringstatechange',done);resolve();}};
+          pc.addEventListener('icegatheringstatechange',done);
+          setTimeout(()=>{pc.removeEventListener('icegatheringstatechange',done);resolve();},3000);
+        });
         // Browser starts ICE checks against the Jetson's private Tailscale candidate.
-        // Sending the initial SDP needs no public STUN server or ICE gathering wait.
+        // No public STUN/TURN server is used.
         const response=await call('/rtc/offer',{type:'offer',sdp:pc.localDescription?.sdp});
         const answer=await response.json();
         if(typeof answer.id!=='string'||!/^[A-Za-z0-9_-]{32}$/.test(answer.id)||answer.type!=='answer'||typeof answer.sdp!=='string'||answer.sdp.length>20000||answer.captureId!==captureId)throw Error('젯슨 영상 연결 정보를 다시 확인합니다.');

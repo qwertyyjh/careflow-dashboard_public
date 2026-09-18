@@ -7,6 +7,7 @@ import asyncio
 import concurrent.futures
 import fractions
 import ipaddress
+import re
 import secrets
 import threading
 import time
@@ -26,9 +27,27 @@ def private_offer(body):
     lines = body['sdp'].splitlines()
     if sum(line.startswith('m=video ') for line in lines) != 1 or any(line.startswith(('m=audio ', 'm=application ')) for line in lines):
         raise ValueError('One video receiver only')
-    # The browser initiates checks to our Tailscale candidate. Ignore mDNS/LAN/
-    # public candidates so signalling cannot make the Jetson probe other hosts.
-    return '\r\n'.join(line for line in lines if not line.startswith(('a=candidate:', 'a=end-of-candidates', 'a=remote-candidates:'))) + '\r\n'
+    # Keep only browser candidates that can be reached inside the private
+    # Tailscale network. Dropping every candidate makes non-trickle ICE
+    # impossible; accepting arbitrary candidates would let signalling probe
+    # LAN/public addresses and weaken the private-video boundary.
+    candidates=[]
+    for line in lines:
+        if not line.startswith('a=candidate:'): continue
+        match=re.search(r'\s(\d{1,3}(?:\.\d{1,3}){3})\s',line)
+        if not match: continue
+        try: address=ipaddress.ip_address(match.group(1))
+        except ValueError: continue
+        if address in ipaddress.ip_network('100.64.0.0/10'):
+            candidates.append(line)
+    if not candidates: raise ValueError('No private Tailscale ICE candidate')
+    result=[]
+    for line in lines:
+        if line.startswith(('a=candidate:','a=end-of-candidates','a=remote-candidates:')): continue
+        result.append(line)
+    insert=next((i for i,line in enumerate(result) if line.startswith('a=mid:')),len(result))
+    result[insert:insert]=candidates+['a=end-of-candidates']
+    return '\r\n'.join(result)+'\r\n'
 
 
 class VideoRTC:
