@@ -4,7 +4,7 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 const supabaseUrl = Deno.env.get("SUPABASE_URL") ?? "";
 const anonKey = Deno.env.get("SUPABASE_ANON_KEY") ?? "";
 const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
-const siteOrigin = "https://careflow-dashboard2.abraham0925.chatgpt.site";
+const siteOrigin = "https://careflow-dashboard2-web-f6maldwbfa-du.a.run.app";
 const usernamePattern = /^[A-Za-z0-9_]{4,20}$/;
 const genericMessage = "아이디 또는 비밀번호가 올바르지 않습니다.";
 

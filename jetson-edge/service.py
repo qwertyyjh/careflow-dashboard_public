@@ -416,7 +416,7 @@ def _normalized_score(value):
     return max(0.0, min(1.0, value)) if math.isfinite(value) else 0.0
 
 
-def inference_loop(state, pose_weights, detect_weights, classifier_dir, stop, fallback_weights=None, model_set='legacy'):
+def inference_loop(state, pose_weights, detect_weights=None, classifier_dir=None, stop=None, fallback_weights=None, model_set='legacy', single_pose=False):
     from cameras import LatestFrames
     states = state if isinstance(state, list) else [state]
     scheduler = LatestFrames(states)
@@ -425,22 +425,26 @@ def inference_loop(state, pose_weights, detect_weights, classifier_dir, stop, fa
         from ultralytics import YOLO
         from model_fusion import BoxTracker, TeamPoseClassifier, match_detection, reviewed_label_map
         pose_model = YOLO(pose_weights, task='pose')
-        detect_model = YOLO(detect_weights, task='detect')
+        detect_model = YOLO(detect_weights, task='detect') if not single_pose else None
         fallback_model = YOLO(fallback_weights, task='pose') if fallback_weights else None
         if fallback_model and (list(getattr(fallback_model.model.model[-1], 'kpt_shape', ())) != [17, 3] or fallback_model.names != {0: 'person'}):
             raise ValueError('Fallback must be a COCO person pose model')
         if pose_model.task != 'pose' or list(getattr(pose_model.model.model[-1], 'kpt_shape', ())) != [17, 3]:
             raise ValueError('CareFlow requires a COCO-17 pose model')
         pose_labels = reviewed_label_map(_labels(pose_model))
-        detect_labels = reviewed_label_map(_labels(detect_model))
-        classifier = TeamPoseClassifier(classifier_dir)
+        detect_labels = reviewed_label_map(_labels(detect_model)) if detect_model else {}
+        classifier = TeamPoseClassifier(classifier_dir) if not single_pose else None
         trackers, identities = {}, {}
         for state in states:
             with state.lock:
                 state.model_name = Path(pose_weights).name
-                state.models = {'pose': Path(pose_weights).name, 'detect': Path(detect_weights).name,
-                                'classifier': classifier.engine_name, 'fusion': 'required', 'modelSet': model_set,
-                                'personFallback': Path(fallback_weights).name if fallback_weights else None}
+                state.models = ({'pose': Path(pose_weights).name, 'detect': None, 'classifier': None,
+                                 'fusion': 'not-required', 'mode': 'single-pose-m', 'modelSet': 'm',
+                                 'personFallback': Path(fallback_weights).name if fallback_weights else None}
+                                if single_pose else
+                                {'pose': Path(pose_weights).name, 'detect': Path(detect_weights).name,
+                                 'classifier': classifier.engine_name, 'fusion': 'required', 'modelSet': model_set,
+                                 'personFallback': Path(fallback_weights).name if fallback_weights else None})
         while not stop.wait(.02):
             state = scheduler.next(time.monotonic())
             if state is None: continue
@@ -455,14 +459,14 @@ def inference_loop(state, pose_weights, detect_weights, classifier_dir, stop, fa
                 tracker = trackers[state.camera_id]
                 with state.gpu_lock:
                     output = pose_model.predict(frame, imgsz=320, conf=.25, max_det=30, agnostic_nms=True, verbose=False, device=0)[0]
-                    detect_output = detect_model.predict(frame, imgsz=320, conf=.25, max_det=30, agnostic_nms=True, verbose=False, device=0)[0]
+                    detect_output = detect_model.predict(frame, imgsz=320, conf=.25, max_det=30, agnostic_nms=True, verbose=False, device=0)[0] if detect_model else None
                 generic = False
                 if fallback_model and (output.boxes is None or len(output.boxes) == 0):
                     with state.gpu_lock:
                         output = fallback_model.predict(frame, imgsz=640, conf=.5, max_det=30, verbose=False, device=0)[0]
                     generic = True
                 detector_items = []
-                if detect_output.boxes is not None:
+                if detect_output is not None and detect_output.boxes is not None:
                     for box, score, cls in zip(detect_output.boxes.xyxyn.cpu().tolist(), detect_output.boxes.conf.cpu().tolist(), detect_output.boxes.cls.cpu().tolist()):
                         detector_items.append({'box': [max(0, min(1, v)) for v in box],
                                                'detectConfidence': round(float(score), 4),
@@ -499,10 +503,10 @@ def inference_loop(state, pose_weights, detect_weights, classifier_dir, stop, fa
                             if not points:
                                 continue
                             with state.gpu_lock:
-                                team = classifier.predict(points, beds)
+                                team = classifier.predict(points, beds) if classifier else None
                             if team:
                                 detection.update(team)
-                            if team or generic:
+                            if single_pose or team or generic:
                                 people.append(dict(track=int(track), points=points, poseLabel=pose_label,
                                                    detectLabel=matched['detectLabel'] if matched else None, personFallback=generic, **(team or {})))
                         detections.append(detection)
@@ -524,7 +528,8 @@ def inference_loop(state, pose_weights, detect_weights, classifier_dir, stop, fa
         traceback.print_exc()
         for state in states:
             with state.lock:
-                state.error = '3개 모델 결합 실행 실패 · 젯슨의 모델·TensorRT·추적기 설치를 확인하세요'
+                state.error = ('단일 YOLOv8-Pose M 실행 실패 · 젯슨의 Pose M 모델·카메라·추적기 상태를 확인하세요'
+                               if single_pose else '3개 모델 결합 실행 실패 · 젯슨의 모델·TensorRT·추적기 설치를 확인하세요')
                 state.analysis_at = 0
                 state.models = {}
     finally:
@@ -538,11 +543,12 @@ def main():
     parser.add_argument('--origin', action='append', required=True)
     parser.add_argument('--token-file', required=True)
     parser.add_argument('--weights', required=True)
-    parser.add_argument('--detect-weights', required=True)
-    parser.add_argument('--model-set', required=True, choices=('n', 'm'), help='같은 전이학습 세트의 Pose/Detect만 허용')
-    parser.add_argument('--model-manifest', required=True, help='선택한 N/M 모델 두 파일의 이름과 SHA-256')
+    parser.add_argument('--mode', choices=('fusion', 'pose-m'), default='pose-m', help='낙상 분석 모드')
+    parser.add_argument('--detect-weights', help='fusion 모드의 YOLOv8 Detect 모델')
+    parser.add_argument('--model-set', choices=('n', 'm'), help='fusion 모드의 모델 세트')
+    parser.add_argument('--model-manifest', help='fusion 모드 모델 매니페스트')
     parser.add_argument('--person-fallback-weights', help='Existing COCO person pose model for missed custom detections')
-    parser.add_argument('--pose-classifier-dir', required=True)
+    parser.add_argument('--pose-classifier-dir', help='fusion 모드 TensorRT 분류기 폴더')
     parser.add_argument('--device', default='/dev/video0')
     parser.add_argument('--event-device-id', default='careflow-yahboom')
     parser.add_argument('--event-signing-key-file', help='서버 등록용 별도 서명 키 파일')
@@ -558,19 +564,25 @@ def main():
         if url.username or url.password or url.query or url.fragment or url.path or not url.hostname or not (url.scheme == 'https' or url.scheme == 'http' and url.hostname in ('localhost', '127.0.0.1')):
             parser.error('--origin must be an exact HTTPS origin, or localhost for testing')
     if not Path(args.weights).is_file(): parser.error('기존 YOLOv8-Pose 모델 파일이 필요합니다. 자동 다운로드하지 않습니다.')
-    if not Path(args.detect_weights).is_file(): parser.error('Colab YOLOv8 객체 탐지 모델 파일이 필요합니다. 자동 다운로드하지 않습니다.')
-    if not Path(args.pose_classifier_dir).is_dir(): parser.error('팀장 TensorRT 자세 분류기 폴더가 필요합니다.')
-    from model_fusion import file_sha256
-    try:
-        manifest = json.loads(Path(args.model_manifest).read_text())
-        expected = manifest.get('sets', {}).get(args.model_set)
-        if not isinstance(expected, dict): raise ValueError('선택한 모델 세트가 없습니다.')
-        for role, path in (('pose', Path(args.weights)), ('detect', Path(args.detect_weights))):
-            item = expected.get(role)
-            if not isinstance(item, dict) or item.get('file') != path.name or not re.fullmatch(r'[0-9a-f]{64}', str(item.get('sha256', ''))) or file_sha256(path) != item['sha256']:
-                raise ValueError('%s 모델 파일명 또는 SHA-256이 선택 세트와 다릅니다.' % role)
-    except (OSError, ValueError, TypeError, json.JSONDecodeError) as exc:
-        parser.error('모델 매니페스트 확인 실패: %s' % str(exc)[:160])
+    single_pose = args.mode == 'pose-m'
+    if single_pose:
+        if 'yolov8m-pose' not in Path(args.weights).name.lower(): parser.error('pose-m 모드에는 YOLOv8-Pose M 가중치가 필요합니다.')
+    else:
+        if not args.detect_weights or not args.model_set or not args.model_manifest or not args.pose_classifier_dir:
+            parser.error('fusion 모드에는 detect-weights, model-set, model-manifest, pose-classifier-dir가 필요합니다.')
+        if not Path(args.detect_weights).is_file(): parser.error('Colab YOLOv8 객체 탐지 모델 파일이 필요합니다. 자동 다운로드하지 않습니다.')
+        if not Path(args.pose_classifier_dir).is_dir(): parser.error('팀장 TensorRT 자세 분류기 폴더가 필요합니다.')
+        from model_fusion import file_sha256
+        try:
+            manifest = json.loads(Path(args.model_manifest).read_text())
+            expected = manifest.get('sets', {}).get(args.model_set)
+            if not isinstance(expected, dict): raise ValueError('선택한 모델 세트가 없습니다.')
+            for role, path in (('pose', Path(args.weights)), ('detect', Path(args.detect_weights))):
+                item = expected.get(role)
+                if not isinstance(item, dict) or item.get('file') != path.name or not re.fullmatch(r'[0-9a-f]{64}', str(item.get('sha256', ''))) or file_sha256(path) != item['sha256']:
+                    raise ValueError('%s 모델 파일명 또는 SHA-256이 선택 세트와 다릅니다.' % role)
+        except (OSError, ValueError, TypeError, json.JSONDecodeError) as exc:
+            parser.error('모델 매니페스트 확인 실패: %s' % str(exc)[:160])
     if not re.fullmatch(r'/dev/video[0-9]+', args.device): parser.error('웹캠 장치 경로를 확인하세요')
     keypath = Path(args.token_file)
     if not keypath.exists():
@@ -582,7 +594,7 @@ def main():
     from cameras import camera_definitions
     try: definitions = camera_definitions(args.cameras_file, args.device, args.zones_file)
     except (ValueError, OSError): parser.error('카메라 설정 파일의 ID·장치·구역 경로를 확인하세요')
-    states = [State(item['zones'], bool(args.floor_weights), True, item['id'], item['label']) for item in definitions]
+    states = [State(item['zones'], bool(args.floor_weights), not single_pose, item['id'], item['label']) for item in definitions]
     if args.event_signing_key_file:
         from event_signing import make_signer
         signer = make_signer(args.event_device_id, Path(args.event_signing_key_file))
@@ -604,9 +616,9 @@ def main():
         allowed_users = {u.lower() for u in users}
     server = make_server(states[0], token, set(args.origin), args.port, allowed_users=allowed_users,
                          cameras={state.camera_id: state for state in states}, rtcs=rtcs)
-    def resilient_inference(state, pose_weights, detect_weights, classifier_dir, stop, fallback_weights, model_set):
+    def resilient_inference(state, pose_weights, detect_weights, classifier_dir, stop, fallback_weights, model_set, single_pose):
         while not stop.is_set():
-            inference_loop(state, pose_weights, detect_weights, classifier_dir, stop, fallback_weights, model_set)
+            inference_loop(state, pose_weights, detect_weights, classifier_dir, stop, fallback_weights, model_set, single_pose)
             if stop.wait(5): break
 
     if args.floor_weights:
@@ -633,7 +645,7 @@ def main():
     for state, definition in zip(states, definitions):
         threading.Thread(target=resilient_capture, args=(state, definition["device"], stop), daemon=True).start()
     threading.Thread(target=resilient_inference,
-                     args=(states, args.weights, args.detect_weights, args.pose_classifier_dir, stop, args.person_fallback_weights, args.model_set), daemon=True).start()
+                     args=(states, args.weights, args.detect_weights, args.pose_classifier_dir, stop, args.person_fallback_weights, args.model_set or 'm', single_pose), daemon=True).start()
     print('CareFlow Jetson: 127.0.0.1:%s · Tailscale Serve로 연결 · 새 구역 지정 필요' % args.port)
     try: server.serve_forever()
     except KeyboardInterrupt: pass

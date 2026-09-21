@@ -17,7 +17,7 @@ function AccountHospital({account,hospitals,save,busy}: {account:Account;hospita
   </select>
   {hospital==='new'&&<input aria-label="새 가상 요양병원 이름" placeholder="가상 요양병원 이름" maxLength={50} value={name} onChange={e=>setName(e.target.value)}/>}
  </>}</td><td>{account.role==='admin'?'전체 관리자':<select aria-label={`${account.email} 직무`} value={role} onChange={e=>setRole(e.target.value)} disabled={busy}>
-  <option value="">직무 선택</option>{['의사','간호사','관리자','학생'].map(r=><option key={r}>{r}</option>)}
+  <option value="">직무 선택</option>{['관리자','의사','간호사','간호조무사'].map(r=><option key={r}>{r}</option>)}
  </select>}</td><td>{account.role!=='admin'&&<button className="primary-button" disabled={busy||!!hospital&&!role||hospital==='new'&&!name.trim()} onClick={()=>void save(account.id,hospital==='new'?{newHospitalName:name.trim(),role}:{hospitalId:hospital||null,role})}>저장</button>}</td></tr>;
 }
 

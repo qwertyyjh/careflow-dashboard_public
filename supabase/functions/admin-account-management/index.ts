@@ -4,7 +4,7 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 const supabaseUrl = Deno.env.get("SUPABASE_URL") ?? "";
 const anonKey = Deno.env.get("SUPABASE_ANON_KEY") ?? "";
 const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
-const siteOrigin = "https://careflow-dashboard2.abraham0925.chatgpt.site";
+const siteOrigin = "https://careflow-dashboard2-web-f6maldwbfa-du.a.run.app";
 
 const corsHeaders = (request: Request) => ({
   "Access-Control-Allow-Origin": request.headers.get("origin") === siteOrigin ? siteOrigin : siteOrigin,

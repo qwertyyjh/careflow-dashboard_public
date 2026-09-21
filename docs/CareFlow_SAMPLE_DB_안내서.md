@@ -103,7 +103,7 @@ xychart-beta
 | `id` | uuid | 직원 고유 ID |
 | `auth_user_id` | uuid, nullable | Supabase 로그인 사용자 연결 ID |
 | `display_name` | text | 표시 이름 |
-| `role` | text | `의사`, `간호사`, `관리자`, `학생` |
+| `role` | text | `의사`, `간호사`, `간호조무사`, `관리자` |
 | `active` | boolean | 현재 활성 여부 |
 | `created_at` | timestamptz | 생성 시각 |
 | `data_origin` | text | SAMPLE/REAL 구분 |

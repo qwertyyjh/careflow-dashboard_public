@@ -1,0 +1,17 @@
+{
+  "checkedAt": "2026-09-15T12:09:00+09:00",
+  "productionRevision": "careflow-backend-test-00029-viv",
+  "trafficPercent": 100,
+  "database": "Cloud SQL for PostgreSQL",
+  "instance": "careflow-trial-20260915",
+  "connection": "Cloud SQL Auth Proxy Unix socket",
+  "runtimeRole": "careflow_app",
+  "serverIdentityVerified": true,
+  "academyOriginalPreserved": true,
+  "schemaColumns": 49,
+  "dataComparison": {"patients": 30, "staff": 14, "fall_events": 0, "identicalExcludingApprovedSixDroppedColumns": true},
+  "signedEventRuntimeRollbackTest": "passed",
+  "productionDbHealth": "passed",
+  "liveFallAndBrowserAlarm": "awaiting user-assisted camera test",
+  "billing": {"noPaidUpgradePerformed": true, "useThroughKst": "2026-10-06", "automaticShutdownConfigured": false}
+}

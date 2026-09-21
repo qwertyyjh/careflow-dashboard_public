@@ -1,0 +1,35 @@
+logLevel: info
+api: false
+metrics: false
+pprof: false
+playback: false
+rtsp: false
+rtmp: false
+srt: false
+moq: false
+webrtc: true
+webrtcAddress: 127.0.0.1:8889
+webrtcLocalUDPAddress: 127.0.0.1:8189
+webrtcLocalTCPAddress: ''
+webrtcIPsFromInterfaces: false
+webrtcAdditionalHosts: [127.0.0.1]
+webrtcICEServers2: []
+webrtcAllowOrigins: ['http://localhost:8787', 'http://localhost:8889']
+hls: true
+hlsAddress: 127.0.0.1:8888
+hlsVariant: mpegts
+hlsSegmentDuration: 1s
+hlsAllowOrigins: ['http://localhost:8787', 'http://localhost:8888']
+authMethod: internal
+authInternalUsers:
+  - user: any
+    ips: [127.0.0.1, '::1']
+    permissions:
+      - action: read
+        path: cam
+paths:
+  cam:
+    source: rtsp://127.0.0.1:18554/cam
+    rtspTransport: tcp
+    sourceOnDemand: false
+    record: false

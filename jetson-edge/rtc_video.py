@@ -26,9 +26,24 @@ def private_offer(body):
     lines = body['sdp'].splitlines()
     if sum(line.startswith('m=video ') for line in lines) != 1 or any(line.startswith(('m=audio ', 'm=application ')) for line in lines):
         raise ValueError('One video receiver only')
-    # The browser initiates checks to our Tailscale candidate. Ignore mDNS/LAN/
-    # public candidates so signalling cannot make the Jetson probe other hosts.
-    return '\r\n'.join(line for line in lines if not line.startswith(('a=candidate:', 'a=end-of-candidates', 'a=remote-candidates:'))) + '\r\n'
+    # Keep only candidates that can belong to the private Tailscale network.
+    # Dropping every candidate breaks ICE because the Jetson has no remote
+    # candidate to check. mDNS, LAN and public candidates remain excluded.
+    filtered=[]
+    for line in lines:
+        if not line.startswith('a=candidate:'):
+            if not line.startswith(('a=end-of-candidates', 'a=remote-candidates:')):
+                filtered.append(line)
+            continue
+        parts=line.split()
+        if len(parts)>=6:
+            try:
+                candidate_ip=ipaddress.ip_address(parts[4])
+            except ValueError:
+                continue
+            if candidate_ip in ipaddress.ip_network('100.64.0.0/10') or candidate_ip in ipaddress.ip_network('fd7a:115c:a1e0::/48'):
+                filtered.append(line)
+    return '\r\n'.join(filtered) + '\r\n'
 
 
 class VideoRTC:

@@ -2,6 +2,16 @@
 import {useEffect,useRef,useState} from 'react';
 import {useJetsonSession} from './JetsonSession';
 
+async function waitForIceGathering(pc:RTCPeerConnection){
+  if(pc.iceGatheringState==='complete')return;
+  await new Promise<void>(resolve=>{
+    const timer=setTimeout(done,8000);
+    function done(){clearTimeout(timer);pc.removeEventListener('icegatheringstatechange',check);resolve();}
+    function check(){if(pc.iceGatheringState==='complete')done();}
+    pc.addEventListener('icegatheringstatechange',check);
+  });
+}
+
 // Video is decoded by the browser; no JPEG fetch loop or queued image URLs.
 export default function JetsonLiveVideo({visible,captureId,onReady,cameraId}:{visible:boolean;captureId:string;cameraId?:string;onReady:(ready:boolean)=>void}){
   const session=useJetsonSession(),video=useRef<HTMLVideoElement>(null);
@@ -81,8 +91,9 @@ export default function JetsonLiveVideo({visible,captureId,onReady,cameraId}:{vi
           }else if(['failed','closed'].includes(pc.connectionState))reconnect();
         };
         await pc.setLocalDescription(await pc.createOffer());
-        // Browser starts ICE checks against the Jetson's private Tailscale candidate.
-        // Sending the initial SDP needs no public STUN server or ICE gathering wait.
+        // Send the complete offer so the Jetson can validate the browser's
+        // private Tailscale candidate and establish the media path.
+        await waitForIceGathering(pc);
         const response=await call('/rtc/offer',{type:'offer',sdp:pc.localDescription?.sdp});
         const answer=await response.json();
         if(typeof answer.id!=='string'||!/^[A-Za-z0-9_-]{32}$/.test(answer.id)||answer.type!=='answer'||typeof answer.sdp!=='string'||answer.sdp.length>20000||answer.captureId!==captureId)throw Error('젯슨 영상 연결 정보를 다시 확인합니다.');

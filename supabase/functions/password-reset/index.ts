@@ -4,7 +4,7 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 const supabaseUrl = Deno.env.get("SUPABASE_URL") ?? "";
 const anonKey = Deno.env.get("SUPABASE_ANON_KEY") ?? "";
 const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY") ?? "";
-const siteOrigin = "https://careflow-dashboard2.abraham0925.chatgpt.site";
+const siteOrigin = "https://careflow-dashboard2-web-f6maldwbfa-du.a.run.app";
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const usernamePattern = /^[A-Za-z0-9_]{4,20}$/;
 const genericMessage = "입력한 정보가 맞다면 등록된 이메일로 재설정 링크를 보냈습니다. 이메일의 링크를 열어 주세요.";

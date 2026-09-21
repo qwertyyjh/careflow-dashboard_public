@@ -1,0 +1,27 @@
+logLevel: info
+api: false
+metrics: false
+pprof: false
+playback: false
+rtsp: true
+rtspAddress: 127.0.0.1:8554
+rtspTransports: [tcp]
+rtmp: false
+hls: false
+webrtc: false
+srt: false
+moq: false
+authMethod: internal
+authInternalUsers:
+  - user: any
+    ips: [127.0.0.1, '::1']
+    permissions:
+      - action: publish
+        path: cam
+      - action: read
+        path: cam
+paths:
+  cam:
+    source: publisher
+    overridePublisher: false
+    record: false

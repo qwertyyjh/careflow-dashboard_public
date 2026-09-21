@@ -27,6 +27,7 @@ import {
   sendPasswordResetEmail,
   signInWithEmailAndPassword,
   signInWithPopup,
+  signInWithRedirect,
   signOut as identitySignOut,
   updateProfile,
 } from "firebase/auth";
@@ -259,8 +260,8 @@ const localSampleStore: Store = {
   ...emptyStore,
   patients: samplePatients.map((row, index) => ({
     id: row.id || `local-sample-patient-${index}`,
-    hospital_domain_id: "sample-hospital",
-    hospital_name: "SAMPLE 가상 요양병원",
+    hospital_domain_id: "careflow-virtual-hospital",
+    hospital_name: "CareFlow 가상 요양병원",
     patient_code: row.patient_code || `SAMPLE-PATIENT-${index + 1}`,
     display_name: row.display_name || "SAMPLE 가상 환자",
     birth_date: row.birth_date || null,
@@ -274,17 +275,11 @@ const localSampleStore: Store = {
       deleted_at: row.deleted_at || null,
   })),
 };
-const localSampleStaff = (hospitalId = "sample-hospital", hospitalName = "SAMPLE 가상 요양병원"): Staff[] =>
+const localSampleStaff = (hospitalId = "careflow-virtual-hospital", hospitalName = "CareFlow 가상 요양병원"): Staff[] =>
   [
-    ["김O서 간호사", "간호사"],
-    ["이O진 간호사", "간호사"],
-    ["박O은 간호사", "간호사"],
-    ["최O아 간호사", "간호사"],
-    ["정O연 간호사", "간호사"],
-    ["한O정 간호사", "간호사"],
-    ["김O훈 의사", "의사"],
-    ["이O준 의사", "의사"],
-    ["박O민 의사", "의사"],
+    ["김O서 간호사", "간호사"], ["이O진 간호사", "간호사"], ["박O은 간호사", "간호사"], ["최O아 간호사", "간호사"],
+    ["김O훈 간호조무사", "간호조무사"], ["이O준 간호조무사", "간호조무사"], ["박O민 간호조무사", "간호조무사"], ["최O민 간호조무사", "간호조무사"],
+    ["김O훈 의사", "의사"], ["이O준 의사", "의사"], ["박O민 의사", "의사"], ["최O현 의사", "의사"],
   ].map(([display_name, role], index) => ({
     id: `local-sample-staff-${index + 1}`,
     display_name,
@@ -333,7 +328,7 @@ function postgresStoreFromPayload(payload: {
   }));
   const sampleOnly = patients.length > 0 && patients.every(row => row.data_origin === "SAMPLE");
   const staffWithSampleFallback = sampleOnly && staff.length === 0
-    ? localSampleStaff(patients[0].hospital_domain_id || "sample-hospital", patients[0].hospital_name || "SAMPLE 가상 요양병원")
+    ? localSampleStaff(patients[0].hospital_domain_id || "careflow-virtual-hospital", patients[0].hospital_name || "CareFlow 가상 요양병원")
     : staff;
   return {
     ...emptyStore,
@@ -1632,8 +1627,7 @@ function DashboardPage({
   const navRef = useRef<HTMLElement>(null);
   const [store, setStore] = useState<Store>(emptyStore);
   const [db, setDb] = useState("소속 요양병원 확인 중");
-  const [hospitals,setHospitals]=useState<Array<{id:string;name:string}>>([]);
-  const [selectedHospital,setSelectedHospital]=useState("");
+  const selectedHospital = "careflow-virtual-hospital";
   const loadGeneration=useRef(0);
   const [loading, setLoading] = useState(true);
   const [showKoreanAge, setShowKoreanAge] = useState(false);
@@ -1744,16 +1738,10 @@ function DashboardPage({
       const nextStore = postgresStoreFromPayload(payload);
       setStore(nextStore.patients.length ? nextStore : localSampleStore);
       setIsAdmin(payload.access?.isAdmin===true);
-      const availableHospitals = payload.access?.isAdmin
-        ? Array.from(new Map([...SAMPLE_ADMIN_HOSPITALS, ...(payload.hospitals || []).filter(isNursingHospital)].map(h => [h.id, h])).values())
-        : [];
-      setHospitals(availableHospitals);
-      const label=payload.access?.isAdmin?(selectedHospital?availableHospitals.find((h:{id:string})=>h.id===selectedHospital)?.name:'전체 요양병원'):payload.access?.hospitalName;
-      setDb(`${label||'소속 요양병원'} · ${nextStore.patients.length ? 'DB 연결됨' : 'SAMPLE 가상 환자 표시'}`);
+      setDb(`CareFlow 가상 요양병원 · ${nextStore.patients.length ? 'DB 연결됨' : 'SAMPLE 가상 환자 표시'}`);
     } catch(error) {
       if(!current())return;
       setStore(localSampleStore);
-      setHospitals(effectiveAdmin ? [...SAMPLE_ADMIN_HOSPITALS] : []);
       setDb(error instanceof Error?error.message:'병원 자료를 읽지 못했습니다.');
     } finally {if(current())setLoading(false);}
   }, [userId,selectedHospital,effectiveAdmin]);
@@ -2218,7 +2206,7 @@ function DashboardPage({
                   : `SAMPLE ${labels[tab]}`}
             </h1>
             <span>{db} · EMR 보조 서비스</span>
-            {isAdmin&&<label>병원 조회 <select aria-label="관리자 병원 조회" value={selectedHospital} onChange={e=>{setStore(emptyStore);setSelectedHospital(e.target.value);}}><option value="">전체 요양병원</option>{hospitals.map(h=><option key={h.id} value={h.id}>{h.name}</option>)}</select></label>}
+            <span className="single-hospital-badge">CareFlow 가상 요양병원</span>
             <span className="page-privacy-note">
               SAMPLE MOCKUP · 실환자 정보는 저장하지 않습니다.
             </span>
@@ -2227,14 +2215,6 @@ function DashboardPage({
             {loading ? (
               <section className="panel empty">
                 SAMPLE MOCKUP 데이터를 불러오는 중입니다.
-              </section>
-            ) : isAdmin && !selectedHospital && !["admin","account"].includes(tab) ? (
-              <section className="panel">
-                <h2>전체 요양병원 현황</h2>
-                <p>환자 {store.patients.length}명 · 가상 간호사 {store.staff.filter(s=>s.role==='간호사').length}명 · 가상 의사 {store.staff.filter(s=>s.role==='의사').length}명</p>
-                <p>병원을 선택하면 해당 병원의 환자·근무 인력·병실 현황을 확인할 수 있습니다.</p>
-                <div className="table-wrap"><table><thead><tr><th>요양병원</th><th>환자</th><th>간호사</th><th>의사</th><th>조회</th></tr></thead><tbody>{hospitals.map(h=><tr key={h.id}><td>{h.name}</td><td>{store.patients.filter(p=>p.hospital_domain_id===h.id).length}명</td><td>{store.staff.filter(s=>s.hospital_domain_id===h.id&&s.role==='간호사').length}명</td><td>{store.staff.filter(s=>s.hospital_domain_id===h.id&&s.role==='의사').length}명</td><td><button className="primary-button" onClick={()=>{setStore(emptyStore);setSelectedHospital(h.id);}}>병원 보기</button></td></tr>)}</tbody></table></div>
-                {!hospitals.length&&<p role="status">{db}</p>}
               </section>
             ) : (
               <Dashboard
@@ -3138,6 +3118,9 @@ function Dashboard({
         <div className="ward-map-room-grid">
           {activeWardMap.rooms.map((room) => {
             const roomInfo = rooms.find((item) => item.room.endsWith(room.replace("호", "")));
+            const roomPatients = allStore.patients
+              .filter((patient) => patient.room.endsWith(room.replace("호", "")))
+              .sort((a, b) => a.bed.localeCompare(b.bed, undefined, { numeric: true }));
             return (
               <button
                 key={room}
@@ -3148,6 +3131,15 @@ function Dashboard({
               >
                 <b>{room}</b>
                 <small>{roomInfo ? `SAMPLE ${roomInfo.count}/${roomInfo.beds}명` : "SAMPLE 상태 확인"}</small>
+                <span className="ward-map-patients" aria-label={`${room} SAMPLE 환자 ${roomPatients.length}명`}>
+                  {roomPatients.map((patient) => (
+                    <span className="ward-map-patient" key={patient.id} title={`${patient.display_name} · ${patient.bed}번`}>
+                      <I n="user" />
+                      <span>{patient.bed.replace(/\D/g, "")}번</span>
+                    </span>
+                  ))}
+                  {!roomPatients.length && <span className="ward-map-empty">빈 침상</span>}
+                </span>
               </button>
             );
           })}
@@ -5468,9 +5460,7 @@ const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const ADMIN_EMAIL = "yangjeehoo0925@gmail.com";
 const ADMIN_USERNAME = "admin";
 const SAMPLE_ADMIN_HOSPITALS = [
-  { id: "sample-hospital", name: "가상 CareFlow 요양병원" },
-  { id: "sample-green-hospital", name: "가상 늘푸른 요양병원" },
-  { id: "sample-haneul-hospital", name: "가상 하늘빛 요양병원" },
+  { id: "careflow-virtual-hospital", name: "CareFlow 가상 요양병원" },
 ] as const;
 const isNursingHospital = (hospital: { name?: string }) =>
   hospital.name?.includes("요양병원") === true;
@@ -5487,6 +5477,17 @@ function accountEmailFontSize(email: string) {
 
 function formatAuthError(error: DbErrorLike | null | undefined) {
   const message = error?.message ?? "";
+  const authCode = error?.code ?? "";
+  if (authCode === "auth/unauthorized-domain" || /unauthorized-domain/i.test(message))
+    return "이 웹사이트 주소가 Google 로그인 허용 도메인에 등록되지 않았습니다. Firebase Authentication의 승인된 도메인을 확인해 주세요.";
+  if (authCode === "auth/operation-not-allowed")
+    return "Google 로그인 제공자가 Identity Platform에서 활성화되지 않았습니다.";
+  if (authCode === "auth/popup-blocked")
+    return "브라우저가 Google 로그인 팝업을 차단했습니다. 리디렉션 로그인으로 다시 시도합니다.";
+  if (authCode === "auth/popup-closed-by-user")
+    return "Google 로그인 창이 닫혀 로그인이 취소되었습니다.";
+  if (authCode === "auth/network-request-failed")
+    return "Google 로그인 네트워크 요청이 실패했습니다. 인터넷 연결과 브라우저의 추적·팝업 차단 설정을 확인해 주세요.";
   if (/invalid api key/i.test(message))
         return "Identity Platform 인증 설정 오류입니다. 관리자에게 설정 확인을 요청해 주세요.";
   if (/invalid login credentials/i.test(message))
@@ -6023,10 +6024,31 @@ function AuthScreen({
     }
     setBusy(true);
     setMessage("");
+    // Jetson Chromium commonly blocks popup-based OAuth even when the site
+    // itself is allowed. Use the redirect flow directly on Linux Chromium;
+    // getRedirectResult below completes the round trip after Google returns.
+    const useRedirect =
+      typeof navigator !== "undefined" &&
+      /Linux/.test(navigator.userAgent) &&
+      /(?:Chrome|Chromium)/.test(navigator.userAgent);
     try {
+      if (useRedirect) {
+        await signInWithRedirect(identityAuth, googleProvider);
+        return;
+      }
       await signInWithPopup(identityAuth, googleProvider);
     } catch (error) {
-      setMessage(`Google 로그인 실패: ${formatAuthError(error as DbErrorLike)}`);
+      const authError = error as DbErrorLike;
+      if (authError.code === "auth/popup-blocked") {
+        try {
+          await signInWithRedirect(identityAuth, googleProvider);
+          return;
+        } catch (redirectError) {
+          setMessage(`Google 로그인 실패: ${formatAuthError(redirectError as DbErrorLike)}`);
+        }
+      } else {
+        setMessage(`Google 로그인 실패: ${formatAuthError(authError)}`);
+      }
       setBusy(false);
     }
   };

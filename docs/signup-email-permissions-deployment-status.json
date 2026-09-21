@@ -1,0 +1,29 @@
+{
+  "checked_at": "2026-09-15T00:49:53.489798+00:00",
+  "authorization": "사용자가 2026-09-15 운영 DB 및 서버/화면 배포 진행 승인",
+  "status": "existing_columns_verified_deployment_blocked_by_tls",
+  "sites_harness_phase": "verified",
+  "sites_version": 209,
+  "cloud_run_serving_revision": "careflow-backend-test-00022-jef",
+  "traffic_percent": 100,
+  "db_tls_configured": true,
+  "db_ca_environment_present": false,
+  "tls_probe": "DEPTH_ZERO_SELF_SIGNED_CERT",
+  "health_db_http": 503,
+  "health_db_error": "Database connection failed",
+  "database_changed": false,
+  "deployed": false,
+  "current_database_backup_completed": false,
+  "resume": "신뢰 가능한 서버 DB 연결을 마련한 후 공유 저장소 변경 범위를 조율하여 서버·Sites 배포 및 실계정 가입 검증. 신규 테이블 적용 불필요.",
+  "schema_change_required": false,
+  "storage": "public.staff.email + public.staff.signup_allowed",
+  "schema_tables": [
+    "patients",
+    "staff",
+    "fall_events"
+  ],
+  "schema_column_count": 55,
+  "dbeaver_sql_verification": "PASS: add, duplicate, remove, no hospital access, test data rolled back",
+  "verification_evidence": "../outputs/careflow-signup-existing-columns-pass-20260915.png",
+  "tls_note": "DBeaver 접속 성공은 Cloud Run의 서버 인증서 검증 문제 해결을 의미하지 않음. TLS 검증 우회 금지."
+}

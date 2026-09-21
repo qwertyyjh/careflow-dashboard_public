@@ -84,7 +84,7 @@ export { patientAgeLabel };
 export function createQrPayload(tokenHash: string) {
   const origin =
     typeof window === "undefined"
-      ? "https://careflow-dashboard2.abraham0925.chatgpt.site"
+      ? "https://careflow-dashboard2-web-f6maldwbfa-du.a.run.app"
       : window.location.origin;
   return `${origin}/?qr=${encodeURIComponent(`CF2.${tokenHash.slice(0, opaqueTokenLength)}`)}`;
 }

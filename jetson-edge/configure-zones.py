@@ -12,7 +12,7 @@ import numpy as np
 def main():
     p=argparse.ArgumentParser()
     p.add_argument('--token-file',required=True)
-    p.add_argument('--origin',default='https://careflow-dashboard2.abraham0925.chatgpt.site')
+    p.add_argument('--origin',default='https://careflow-dashboard2-web-f6maldwbfa-du.a.run.app')
     p.add_argument('--room',default='101')
     p.add_argument('--camera-id', help='다중 카메라 설정 파일의 id')
     p.add_argument('--beds',type=int,choices=[1,2,4,6],default=1)
