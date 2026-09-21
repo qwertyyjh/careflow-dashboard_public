@@ -241,6 +241,10 @@ type Store = {
   qrTokens: QrToken[];
 };
 
+const CAREFLOW_HOSPITAL = {
+  id: "sample-careflow-20260914",
+  name: "가상 CareFlow 요양병원",
+} as const;
 const emptyStore: Store = {
   patients: [],
   staff: [],
@@ -260,8 +264,8 @@ const localSampleStore: Store = {
   ...emptyStore,
   patients: samplePatients.map((row, index) => ({
     id: row.id || `local-sample-patient-${index}`,
-    hospital_domain_id: "sample-hospital",
-    hospital_name: "SAMPLE 가상 요양병원",
+    hospital_domain_id: CAREFLOW_HOSPITAL.id,
+    hospital_name: CAREFLOW_HOSPITAL.name,
     patient_code: row.patient_code || `SAMPLE-PATIENT-${index + 1}`,
     display_name: row.display_name || "SAMPLE 가상 환자",
     birth_date: row.birth_date || null,
@@ -275,7 +279,7 @@ const localSampleStore: Store = {
       deleted_at: row.deleted_at || null,
   })),
 };
-const localSampleStaff = (hospitalId = "sample-hospital", hospitalName = "SAMPLE 가상 요양병원"): Staff[] =>
+const localSampleStaff = (hospitalId = CAREFLOW_HOSPITAL.id, hospitalName = CAREFLOW_HOSPITAL.name): Staff[] =>
   [
     ["김O서 간호사", "간호사"],
     ["이O진 간호사", "간호사"],
@@ -334,7 +338,7 @@ function postgresStoreFromPayload(payload: {
   }));
   const sampleOnly = patients.length > 0 && patients.every(row => row.data_origin === "SAMPLE");
   const staffWithSampleFallback = sampleOnly && staff.length === 0
-    ? localSampleStaff(patients[0].hospital_domain_id || "sample-hospital", patients[0].hospital_name || "SAMPLE 가상 요양병원")
+    ? localSampleStaff(patients[0].hospital_domain_id || CAREFLOW_HOSPITAL.id, patients[0].hospital_name || CAREFLOW_HOSPITAL.name)
     : staff;
   return {
     ...emptyStore,
@@ -1645,8 +1649,6 @@ function DashboardPage({
   const navRef = useRef<HTMLElement>(null);
   const [store, setStore] = useState<Store>(emptyStore);
   const [db, setDb] = useState("소속 요양병원 확인 중");
-  const [hospitals,setHospitals]=useState<Array<{id:string;name:string}>>([]);
-  const [selectedHospital,setSelectedHospital]=useState("");
   const loadGeneration=useRef(0);
   const [loading, setLoading] = useState(true);
   const [showKoreanAge, setShowKoreanAge] = useState(false);
@@ -1655,6 +1657,7 @@ function DashboardPage({
     isAdmin ||
     (userEmail.trim().toLowerCase() === ADMIN_EMAIL &&
       userUsername.trim().toLowerCase() === ADMIN_USERNAME);
+  const selectedHospital = effectiveAdmin ? CAREFLOW_HOSPITAL.id : "";
   useEffect(() => {
     const updateCurrentTime = () => {
       const parts = new Intl.DateTimeFormat("ko-KR", {
@@ -1757,17 +1760,11 @@ function DashboardPage({
       const nextStore = postgresStoreFromPayload(payload);
       setStore(nextStore.patients.length ? nextStore : localSampleStore);
       setIsAdmin(payload.access?.isAdmin===true);
-      const availableHospitals = payload.access?.isAdmin
-        ? Array.from(new Map([...SAMPLE_ADMIN_HOSPITALS, ...(payload.hospitals || []).filter((h: { id?: string; name?: string }) =>
-            h.id === 'sample-hospital' && isNursingHospital(h))].map(h => [h.id, h])).values())
-        : [];
-      setHospitals(availableHospitals);
-      const label=payload.access?.isAdmin?(selectedHospital?availableHospitals.find((h:{id:string})=>h.id===selectedHospital)?.name:'전체 요양병원'):payload.access?.hospitalName;
+      const label=payload.access?.isAdmin?CAREFLOW_HOSPITAL.name:payload.access?.hospitalName;
       setDb(`${label||'소속 요양병원'} · ${nextStore.patients.length ? 'DB 연결됨' : 'SAMPLE 가상 환자 표시'}`);
     } catch(error) {
       if(!current())return;
       setStore(localSampleStore);
-      setHospitals(effectiveAdmin ? [...SAMPLE_ADMIN_HOSPITALS] : []);
       setDb(error instanceof Error?error.message:'병원 자료를 읽지 못했습니다.');
     } finally {if(current())setLoading(false);}
   }, [userId,selectedHospital,effectiveAdmin]);
@@ -2232,7 +2229,7 @@ function DashboardPage({
                   : `SAMPLE ${labels[tab]}`}
             </h1>
             <span>{db} · EMR 보조 서비스</span>
-            {isAdmin&&<label>병원 조회 <select aria-label="관리자 병원 조회" value={selectedHospital} onChange={e=>{setStore(emptyStore);setSelectedHospital(e.target.value);}}><option value="">전체 요양병원</option>{hospitals.map(h=><option key={h.id} value={h.id}>{h.name}</option>)}</select></label>}
+            {effectiveAdmin&&<span>병원 조회 {CAREFLOW_HOSPITAL.name}</span>}
             <span className="page-privacy-note">
               SAMPLE MOCKUP · 실환자 정보는 저장하지 않습니다.
             </span>
@@ -2241,14 +2238,6 @@ function DashboardPage({
             {loading ? (
               <section className="panel empty">
                 SAMPLE MOCKUP 데이터를 불러오는 중입니다.
-              </section>
-            ) : isAdmin && !selectedHospital && !["admin","account"].includes(tab) ? (
-              <section className="panel">
-                <h2>전체 요양병원 현황</h2>
-                <p>환자 {store.patients.length}명 · 가상 간호사 {store.staff.filter(s=>s.role==='간호사').length}명 · 가상 의사 {store.staff.filter(s=>s.role==='의사').length}명</p>
-                <p>병원을 선택하면 해당 병원의 환자·근무 인력·병실 현황을 확인할 수 있습니다.</p>
-                <div className="table-wrap"><table><thead><tr><th>요양병원</th><th>환자</th><th>간호사</th><th>의사</th><th>조회</th></tr></thead><tbody>{hospitals.map(h=><tr key={h.id}><td>{h.name}</td><td>{store.patients.filter(p=>p.hospital_domain_id===h.id).length}명</td><td>{store.staff.filter(s=>s.hospital_domain_id===h.id&&s.role==='간호사').length}명</td><td>{store.staff.filter(s=>s.hospital_domain_id===h.id&&s.role==='의사').length}명</td><td><button className="primary-button" onClick={()=>{setStore(emptyStore);setSelectedHospital(h.id);}}>병원 보기</button></td></tr>)}</tbody></table></div>
-                {!hospitals.length&&<p role="status">{db}</p>}
               </section>
             ) : (
               <Dashboard
@@ -5508,11 +5497,6 @@ const usernamePattern = /^[A-Za-z0-9_]{4,20}$/;
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const ADMIN_EMAIL = "yangjeehoo0925@gmail.com";
 const ADMIN_USERNAME = "admin";
-const SAMPLE_ADMIN_HOSPITALS = [
-  { id: "sample-hospital", name: "가상 CareFlow 요양병원" },
-] as const;
-const isNursingHospital = (hospital: { name?: string }) =>
-  hospital.name?.includes("요양병원") === true;
 const referenceAccountEmailLength = 23;
 
 function accountEmailFontSize(email: string) {

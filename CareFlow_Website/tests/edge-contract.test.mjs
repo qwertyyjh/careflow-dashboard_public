@@ -46,6 +46,11 @@ test('automatic floor status is bounded and old devices remain compatible',()=>{
  for(const value of [{available:'true',state:'ready',coverage:.1},{available:true,state:'normal',coverage:.1},{available:true,state:'ready',coverage:2},{available:true,state:'ready',coverage:NaN}])assert.throws(()=>validateEdgeStatus({...status(),autoFloor:value}));
 });
 
+test('pending live analysis diagnostics accept null values from a healthy camera',()=>{
+ const live={...status(),cameraId:'camera-1',cameraLabel:'카메라 1',frameAgeMs:69,inferenceMs:66,analysisFrameAgeMs:null,detectionReason:'YOLOv8 Pose 관절 17개를 가진 사람 없음 · 카메라 각도 또는 Pose 모델 확인 필요',models:{pose:'careflow_yolov8n-pose_best.pt',detect:'careflow_yolov8n_best.pt',classifier:'pose_classifier_final2.engine',fusion:'required',personFallback:'yolov8n-pose.pt',modelSet:'n'},autoFloor:{available:true,state:'loading',coverage:0},detections:[]};
+ assert.equal(validateEdgeStatus(live),live);
+});
+
 test('multi-camera response rejects duplicate cameras and cross-camera events',async()=>{
  const {validateCameraStatuses}=await import('../app/fall-demo/edge-contract.mjs');
  const cameras=['a','b','c'].map(cameraId=>({...status(),cameraId,cameraLabel:cameraId,events:[{id:'same-event',cameraId,cameraLabel:cameraId,roomId:'101',regionId:'1',at:Date.now(),acknowledged:false,configVersion:1,sequence:1}]}));

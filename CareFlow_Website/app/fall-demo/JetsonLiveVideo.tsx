@@ -2,6 +2,7 @@
 import {useEffect,useRef,useState} from 'react';
 import {useJetsonSession} from './JetsonSession';
 import {createFramePoller,videoRecoveryDue} from './frame-poller.mjs';
+import {waitForIceGathering} from './webrtc-ice.mjs';
 
 export default function JetsonLiveVideo({visible,captureId,onReady,cameraId}:{visible:boolean;captureId:string;cameraId?:string;onReady:(ready:boolean)=>void}){
   const session=useJetsonSession(),video=useRef<HTMLVideoElement>(null);
@@ -98,6 +99,8 @@ export default function JetsonLiveVideo({visible,captureId,onReady,cameraId}:{vi
         pc.ontrack=e=>{if(disposed||peer!==pc)return;try{e.track.contentHint='motion';}catch{/* Optional browser hint. */}el.srcObject=new MediaStream([e.track]);void el.play().catch(error=>{if(!disposed&&peer===pc){if(error?.name==='NotAllowedError')setMessage('영상 재생 버튼을 눌러 주세요.');else fallback();}});};
         pc.onconnectionstatechange=()=>{if(disposed||peer!==pc)return;if(['failed','closed'].includes(pc.connectionState))fallback();};
         await pc.setLocalDescription(await pc.createOffer());
+        await waitForIceGathering(pc);
+        if(disposed||peer!==pc||version!==attempt)return;
         const response=await call('/rtc/offer',{type:'offer',sdp:pc.localDescription?.sdp}),answer=await response.json();
         const validId=typeof answer.id==='string'&&/^[A-Za-z0-9_-]{32}$/.test(answer.id);
         if(disposed||peer!==pc||version!==attempt){if(validId)void call('/rtc/close',{id:answer.id}).catch(()=>{});return;}
