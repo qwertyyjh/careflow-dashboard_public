@@ -450,7 +450,8 @@ def inference_loop(state, pose_weights, detect_weights, classifier_dir, stop, fa
     classifier = None
     try:
         from ultralytics import YOLO
-        from model_fusion import BoxTracker, COLAB_LABELS, TeamPoseClassifier, match_detection
+        from model_fusion import (BoxTracker, COLAB_LABELS, TeamPoseClassifier,
+                                  confirmed_person_detection, match_detection)
         pose_model = YOLO(pose_weights, task='pose')
         detect_model = YOLO(detect_weights, task='detect')
         fallback_model = YOLO(fallback_weights, task='pose') if fallback_weights else None
@@ -508,14 +509,18 @@ def inference_loop(state, pose_weights, detect_weights, classifier_dir, stop, fa
                         box = [max(0, min(1, v)) for v in box]
                         pose_label = str(output.names[int(cls)])
                         matched = match_detection(box, detector_items)
+                        points = []
+                        if index < len(coords):
+                            confidences = keypoint_scores[index] if index < len(keypoint_scores) else [0.0] * len(coords[index])
+                            points = [[p[0], p[1], c] for p, c in zip(coords[index], confidences)]
+                        if not confirmed_person_detection(pose_label, float(score), points, box, matched, generic):
+                            continue
                         detection = dict(box=box, confidence=round(float(score), 4), label=pose_label[:80],
                                          poseLabel=pose_label, poseConfidence=round(float(score), 4),
                                          detectLabel=matched['detectLabel'] if matched else None,
                                          detectConfidence=matched['detectConfidence'] if matched else None,
                                          track=int(track) if track is not None else None)
-                        if index < len(coords):
-                            confidences = keypoint_scores[index] if index < len(keypoint_scores) else [0.0] * len(coords[index])
-                            points = [[p[0], p[1], c] for p, c in zip(coords[index], confidences)]
+                        if points:
                             detection['points'] = points
                         if config and track is not None and index < len(coords):
                             with state.gpu_lock:

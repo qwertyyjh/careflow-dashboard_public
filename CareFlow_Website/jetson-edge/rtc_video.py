@@ -99,7 +99,7 @@ class VideoRTC:
         from aiortc import RTCPeerConnection, RTCConfiguration, RTCSessionDescription, VideoStreamTrack, RTCRtpSender
         from aiortc.mediastreams import MediaStreamError
         from av import VideoFrame
-        from detection_overlay import draw_people
+        from detection_overlay import PoseMotionProjector, draw_people
         from auto_floor import draw_floor
         state = self.state
         with state.lock:
@@ -111,6 +111,7 @@ class VideoRTC:
             def __init__(self):
                 super().__init__()
                 self.last, self.started, self.sent = 0, time.monotonic(), 0
+                self.overlay = PoseMotionProjector()
 
             async def recv(self):
                 while self.readyState == 'live':
@@ -126,7 +127,7 @@ class VideoRTC:
                         continue
                     self.last, self.sent = at, time.monotonic()
                     frame = draw_floor(frame, floor_mask)
-                    frame = draw_people(frame, detections, detected_at, at)
+                    frame = draw_people(frame, detections, detected_at, at, self.overlay)
                     video = VideoFrame.from_ndarray(frame, format='bgr24')
                     video.pts = max(0, round((at-self.started)*90000))
                     video.time_base = fractions.Fraction(1, 90000)

@@ -2,7 +2,8 @@ import unittest
 from pathlib import Path
 
 from model_fusion import (BoxTracker, TEAM_LABELS, box_iou, build_feature_vector,
-                          file_sha256, fuse_observation, match_detection,
+                          confirmed_person_detection, file_sha256, fuse_observation,
+                          match_detection, plausible_person_pose,
                           PACKAGE_SHA256)
 from rules import Temporal
 from service import State
@@ -33,6 +34,8 @@ class ModelFusionTests(unittest.TestCase):
 
     def test_team_package_files_match_reviewed_checksums(self):
         package = Path(__file__).with_name('pose-classifier-team')
+        if any(not (package/name).is_file() for name in PACKAGE_SHA256):
+            self.skipTest('Jetson TensorRT binary package is intentionally not stored in Git')
         self.assertEqual({name: file_sha256(package/name) for name in PACKAGE_SHA256}, PACKAGE_SHA256)
 
     def test_all_models_and_geometry_are_required_for_lying(self):
@@ -52,6 +55,18 @@ class ModelFusionTests(unittest.TestCase):
         self.assertAlmostEqual(box_iou([.1, .1, .5, .8], items[1]['box']), 1)
         self.assertIs(match_detection([.12, .1, .48, .8], items), items[1])
         self.assertIsNone(match_detection([0, 0, .05, .05], items))
+
+    def test_only_two_model_human_geometry_reaches_display_and_rules(self):
+        points = person()['points']
+        points[0] = [.25, .2, .9]
+        box = [.05, .1, .6, .9]
+        matched = {'detectLabel': 'standing_out_of_bed', 'detectConfidence': .88}
+        self.assertTrue(plausible_person_pose(points, box))
+        self.assertTrue(confirmed_person_detection('standing_out_of_bed', .8, points, box, matched))
+        self.assertFalse(confirmed_person_detection('person', .48, points, box, matched, generic=True))
+        self.assertFalse(confirmed_person_detection('person', .8, points, box, None, generic=True))
+        clustered = [[.2, .2, .9] for _ in range(17)]
+        self.assertFalse(confirmed_person_detection('person', .9, clustered, box, matched, generic=True))
 
     def test_dependency_free_tracker_preserves_identity_and_expires(self):
         tracker = BoxTracker(minimum_iou=.25, maximum_age=1.5)
