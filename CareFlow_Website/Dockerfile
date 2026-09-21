@@ -14,5 +14,6 @@ COPY --from=build /app/dist ./dist
 COPY --from=build /app/vite.config.ts ./vite.config.ts
 COPY --from=build /app/.openai ./.openai
 COPY --from=build /app/worker ./worker
+COPY --from=build /app/scripts ./scripts
 EXPOSE 8080
 CMD ["npm", "run", "start"]
