@@ -5509,8 +5509,6 @@ const ADMIN_EMAIL = "yangjeehoo0925@gmail.com";
 const ADMIN_USERNAME = "admin";
 const SAMPLE_ADMIN_HOSPITALS = [
   { id: "sample-hospital", name: "가상 CareFlow 요양병원" },
-  { id: "sample-green-hospital", name: "가상 늘푸른 요양병원" },
-  { id: "sample-haneul-hospital", name: "가상 하늘빛 요양병원" },
 ] as const;
 const isNursingHospital = (hospital: { name?: string }) =>
   hospital.name?.includes("요양병원") === true;
