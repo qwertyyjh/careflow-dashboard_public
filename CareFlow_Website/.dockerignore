@@ -1,6 +1,7 @@
 .git
 .env*
 .release-state
+.vinext
 .wrangler
 node_modules
 dist
