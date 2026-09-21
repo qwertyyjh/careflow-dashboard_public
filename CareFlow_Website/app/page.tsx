@@ -1758,7 +1758,8 @@ function DashboardPage({
       setStore(nextStore.patients.length ? nextStore : localSampleStore);
       setIsAdmin(payload.access?.isAdmin===true);
       const availableHospitals = payload.access?.isAdmin
-        ? Array.from(new Map([...SAMPLE_ADMIN_HOSPITALS, ...(payload.hospitals || []).filter(isNursingHospital)].map(h => [h.id, h])).values())
+        ? Array.from(new Map([...SAMPLE_ADMIN_HOSPITALS, ...(payload.hospitals || []).filter((h: { id?: string; name?: string }) =>
+            h.id === 'sample-hospital' && isNursingHospital(h))].map(h => [h.id, h])).values())
         : [];
       setHospitals(availableHospitals);
       const label=payload.access?.isAdmin?(selectedHospital?availableHospitals.find((h:{id:string})=>h.id===selectedHospital)?.name:'전체 요양병원'):payload.access?.hospitalName;
