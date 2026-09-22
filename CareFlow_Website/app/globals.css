@@ -2452,7 +2452,9 @@ button, input { font:inherit; } button { cursor:pointer; }
     position:fixed !important; top:0 !important; left:6px !important; z-index:120 !important;
     display:block !important; width:min(400px,calc(100vw - 12px)) !important; height:88px !important;
     min-height:88px !important; padding:0 !important; background:#133f2f !important;
-    border:0 !important; border-bottom:1px solid rgba(220,244,235,.18) !important; pointer-events:none !important;
+    border:0 !important; border-bottom:1px solid rgba(220,244,235,.18) !important;
+    /* The expanded header contains the search field; descendants inherit this. */
+    pointer-events:auto !important;
   }
   .app:has(.html-sidebar.mobile-open) .html-header > .mobile-brand-row {
     position:absolute !important; inset:0 !important; display:flex !important; align-items:center !important;
