@@ -71,7 +71,9 @@ export default function JetsonEdge({roomId,count,visible,onAlert,connectionContr
     try{await request('/ack',{id,bootId:status.bootId});setMessage('사건 확인 상태를 젯슨에 전달했습니다.');}catch(e){setMessage(e instanceof Error?e.message:'확인 전달 실패');}
   }
   const all=[...beds.map(b=>({id:b.id,label:`침대 ${b.id}`,points:b.points,color:'#36ed9c'})),...safeZones.map((z,i)=>({id:`safe:${z.id}`,label:`${z.kind==='chair'?'의자':'보호자·간병인 침대'} ${i+1}`,points:z.points,color:'#65b5ff'}))];
-  const overlays=(status?.detections||[]) as OverlayDetection[];
+  // New devices compose pose into the video itself; never paint it twice.
+  const overlays=(fresh&&videoReady&&status?.poseOverlayMode!=='frame-aligned-v1'?status?.detections||[]:[]) as OverlayDetection[];
+  const overlayWidth=status?.width||640,overlayHeight=status?.height||360;
   const activeModelSet=(status?.models as ({modelSet?:'n'|'m'|'legacy'}|undefined))?.modelSet;
   return <section className="phone-camera bed-analysis camera-workbench jetson-workbench" aria-label="젯슨에서 분석하는 웹캠 연결">
     <div className="camera-preview-pane">
@@ -80,18 +82,16 @@ export default function JetsonEdge({roomId,count,visible,onAlert,connectionContr
       <div className="camera-preview-heading"><strong>{Array.from({length:count},(_,i)=>session.placeLabel(status?.cameraId||'',roomId,String(i+1))).join(' / ')}</strong><span>Jetson Orin Nano (Super) · {videoReady?'실시간 영상':'영상 연결 대기'}</span></div>
       {visible&&connection&&<div style={{position:'relative',width:'100%',aspectRatio:`${status?.width||640}/${status?.height||360}`,background:'#111'}}>
       <JetsonLiveVideo visible={visible} captureId={status?.captureId||''} onReady={session.setVideoReady}/>
-      <svg viewBox="0 0 1000 1000" preserveAspectRatio="none" style={{position:'absolute',inset:0,width:'100%',height:'100%',touchAction:'none',pointerEvents:picking?'auto':'none'}} role="img" aria-label="젯슨 침대와 알림 제외 구역" onPointerDown={e=>{
+      <svg viewBox={`0 0 ${overlayWidth} ${overlayHeight}`} preserveAspectRatio="none" style={{position:'absolute',inset:0,width:'100%',height:'100%',touchAction:'none',pointerEvents:picking?'auto':'none'}} role="img" aria-label="젯슨 침대와 알림 제외 구역" onPointerDown={e=>{
         if(!picking||!fresh||!videoReady||saving)return;const rect=e.currentTarget.getBoundingClientRect();const p={x:Math.max(0,Math.min(1,(e.clientX-rect.left)/rect.width)),y:Math.max(0,Math.min(1,(e.clientY-rect.top)/rect.height))};const next=[...points,p];setPoints(next);
         if(next.length===4){if(target.startsWith('safe:'))setSafeZones(old=>old.map(z=>`safe:${z.id}`===target?{...z,points:next}:z));else setBeds(old=>[...old.filter(b=>b.id!==target),{id:target,points:next}]);setPicking(false);setPoints([]);setEditMessage('네 모서리 지정 완료 · 아래 저장 버튼을 눌러 젯슨에 적용하세요.');}
       }}>
-        {all.filter(p=>p.points.length===4).map(p=><polygon key={p.id} points={p.points.map(v=>`${v.x*1000},${v.y*1000}`).join(' ')} fill="none" stroke={p.color} strokeWidth="4"/>)}
-        {overlays.map((d,i)=>{const [x1,y1,x2,y2]=d.box;const points=d.keypoints||[];return <g key={`${d.label}-${i}`} aria-label={`${d.label} Pose 관절`}>
-          <rect x={x1*1000} y={y1*1000} width={(x2-x1)*1000} height={(y2-y1)*1000} fill="none" stroke="#ffcf4a" strokeWidth="4"/>
-          <text x={x1*1000+6} y={Math.max(16,y1*1000-6)} fill="#ffcf4a" fontSize="24" stroke="#111" strokeWidth="3" paintOrder="stroke">{`${d.label} ${Math.round(d.confidence*100)}%`}</text>
-          {POSE_EDGES.map(([a,b])=>{const p=points[a],q=points[b];return poseEdgeVisible(points,d.box,a,b)?<line key={`${a}-${b}`} x1={p[0]*1000} y1={p[1]*1000} x2={q[0]*1000} y2={q[1]*1000} stroke="#ff4d7d" strokeWidth="4"/>:null;})}
-          {points.map((p,index)=>posePointVisible(p,d.box)?<circle key={index} cx={p[0]*1000} cy={p[1]*1000} r="7" fill="#4dd6ff" stroke="#111" strokeWidth="2"/>:null)}
+        {all.filter(p=>p.points.length===4).map(p=><polygon key={p.id} points={p.points.map(v=>`${v.x*overlayWidth},${v.y*overlayHeight}`).join(' ')} fill="none" stroke={p.color} strokeWidth="4"/>)}
+        {overlays.map((d,i)=>{const points=d.keypoints||[];return <g key={`${d.label}-${i}`} aria-label="사람 관절 표시">
+          {POSE_EDGES.filter(([a])=>a>=5).map(([a,b])=>{const p=points[a],q=points[b];return poseEdgeVisible(points,d.box,a,b,.45)?<line key={`${a}-${b}`} x1={p[0]*overlayWidth} y1={p[1]*overlayHeight} x2={q[0]*overlayWidth} y2={q[1]*overlayHeight} stroke="#46e2ba" strokeWidth="2" vectorEffect="non-scaling-stroke" strokeLinecap="round"/>:null;})}
+          {points.map((p,index)=>index>=5&&posePointVisible(p,d.box,.45)?<circle key={index} cx={p[0]*overlayWidth} cy={p[1]*overlayHeight} r={Math.max(2,overlayWidth/320)} fill="#46e2ba" stroke="#f5f5f5" strokeWidth="1" vectorEffect="non-scaling-stroke"/>:null)}
         </g>;})}
-        {points.map((p,i)=><circle key={i} cx={p.x*1000} cy={p.y*1000} r="8" fill="#ffcf4a"/>)}
+        {points.map((p,i)=><circle key={i} cx={p.x*overlayWidth} cy={p.y*overlayHeight} r={Math.max(3,overlayWidth/160)} fill="#ffcf4a"/>)}
       </svg></div>}
 
       {!connection&&<div className="jetson-video-placeholder">오른쪽 연결 탭에서 젯슨을 연결하세요.</div>}
@@ -147,6 +147,10 @@ export default function JetsonEdge({roomId,count,visible,onAlert,connectionContr
         </div>
         <div role="tabpanel" id={`${tabId}-analysis-panel`} aria-labelledby={`${tabId}-analysis`} hidden={tab!=='analysis'}>
           <h3>젯슨 분석 상태</h3>
+          <p>{status?.poseOverlayMode==='frame-aligned-v1'?'영상 프레임에 맞춘 관절 표시 적용됨':'웹 관절 표시 · 젯슨 동기화 업데이트 대기'}</p>
+          {status?.poseOverlayStatus==='unavailable'&&<p role="status">관절 표시를 복구하는 중입니다. 원본 영상과 낙상 분석은 계속됩니다.</p>}
+          <p>모델 분석 {status?.inferenceMs==null?'확인 중':`${status.inferenceMs} ms`} · 관절 관측 경과 {status?.poseAgeMs==null?'확인 중':`${status.poseAgeMs} ms`} · 영상 보정 {status?.overlayRenderMs==null?'확인 중':`${status.overlayRenderMs} ms`}</p>
+          <p>흐리거나 가려진 관절과 오래된 관절은 표시하지 않습니다. 화면 보정은 낙상 판정에 사용하지 않습니다.</p>
           <p>{status?.models?.fusion==='required'&&(activeModelSet==='n'||activeModelSet==='m')&&status.models.classifier==='pose_classifier_final2.engine'?`검증된 ${activeModelSet.toUpperCase()} 모델 쌍 적용됨 · Pose 관절 + Detect 교차 검증 + TensorRT 분류기`:'검증된 Pose/Detect 모델 쌍 연결 확인 중'}</p>
           <p><strong>{fresh&&status?.state==='active'?'젯슨 분석 응답 수신':'판단 불가 · 연결/설정 확인 필요'}</strong></p>
           <p>{status?.config?.floorMode==='outside_beds'?'환자 침대와 제외 구역 밖에서 누운 자세·엎드린 자세가 2.5초 연속 확인되면 낙상 의심 사건을 만듭니다. 같은 사건은 중복 알림하지 않습니다.':'기존 감지 방식이 적용 중입니다. 침대 탭에서 저장해 침대 밖 눕기 확인을 적용하세요.'}</p>

@@ -8,6 +8,12 @@ test('device keys only go to exact HTTPS Tailscale origins',()=>{
   assert.throws(()=>edgeConnection('https://camera.example.ts.net','short'));
 });
 const status=()=>({bootId:'boot',captureId:'capture',width:640,height:360,config:null,configVersion:0,appliedVersion:0,state:'unknown',detail:'ready',results:{},events:[],sequence:0});
+test('frame-aligned overlay capability is optional and diagnostics are bounded',()=>{
+  const s={...status(),poseOverlayMode:'frame-aligned-v1',poseOverlayStatus:'ready',poseAgeMs:80,overlayRenderMs:2.5};
+  assert.equal(validateEdgeStatus(s),s);
+  assert.equal(validateEdgeStatus(status()).poseOverlayMode,undefined);
+  for(const patch of [{poseOverlayMode:'unknown'},{poseOverlayStatus:'normal'},{poseAgeMs:-1},{overlayRenderMs:Infinity},{overlayRenderMs:'2'}])assert.throws(()=>validateEdgeStatus({...s,...patch}));
+});
 test('reject malformed device events before alert rendering',()=>{
   const s=status();s.events=[{id:'event',roomId:'101',regionId:'1',at:Date.now(),acknowledged:false,configVersion:1,sequence:1}];
   assert.equal(validateEdgeStatus(s),s);

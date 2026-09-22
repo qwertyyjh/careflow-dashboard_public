@@ -12,6 +12,7 @@ export default function JetsonLiveVideo({visible,captureId,onReady,cameraId}:{vi
   const [message,setMessage]=useState('실시간 영상 연결 중…'),[frame,setFrame]=useState(''),[useFrame,setUseFrame]=useState(true),[fps,setFps]=useState(0),[bufferMs,setBufferMs]=useState(0);
   useEffect(()=>()=>{if(frame.startsWith('blob:'))URL.revokeObjectURL(frame);},[frame]);
   const targetCamera=cameraId??session.selectedCamera;
+  const alignedPose=(session.cameras.find(camera=>camera.cameraId===targetCamera)||session.status)?.poseOverlayMode==='frame-aligned-v1';
   useEffect(()=>{
     if(!visible||!session.connection||!captureId){readyCallback.current(false);return;}
     const el=video.current!,target=targetCamera;
@@ -42,7 +43,7 @@ export default function JetsonLiveVideo({visible,captureId,onReady,cameraId}:{vi
     const poller=createFramePoller({
       interval:250,maxRetryDelay:1000,
       load:async()=>{
-        const response=await call('/frame');
+        const response=await call(alignedPose?'/frame-overlay':'/frame');
         if(!response.headers.get('content-type')?.toLowerCase().startsWith('image/jpeg'))throw Error('카메라 영상 형식 확인 필요');
         const blob=await response.blob();if(blob.size<4||blob.size>2700000)throw Error('카메라 영상 크기 확인 필요');
         return blob;
@@ -101,7 +102,7 @@ export default function JetsonLiveVideo({visible,captureId,onReady,cameraId}:{vi
         await pc.setLocalDescription(await pc.createOffer());
         await waitForIceGathering(pc);
         if(disposed||peer!==pc||version!==attempt)return;
-        const response=await call('/rtc/offer',{type:'offer',sdp:pc.localDescription?.sdp}),answer=await response.json();
+        const response=await call('/rtc/offer',{type:'offer',sdp:pc.localDescription?.sdp,...(alignedPose?{poseOverlay:'frame-aligned-v1'}:{})}),answer=await response.json();
         const validId=typeof answer.id==='string'&&/^[A-Za-z0-9_-]{32}$/.test(answer.id);
         if(disposed||peer!==pc||version!==attempt){if(validId)void call('/rtc/close',{id:answer.id}).catch(()=>{});return;}
         if(validId)remoteId=answer.id;
@@ -123,7 +124,7 @@ export default function JetsonLiveVideo({visible,captureId,onReady,cameraId}:{vi
     document.addEventListener('visibilitychange',resume);window.addEventListener('online',resume);
     if(!document.hidden)void start();else pauseVideo();
     return()=>{disposed=true;clearTimeout(resetTimer);poller.stop();observer.disconnect();document.removeEventListener('visibilitychange',resume);window.removeEventListener('online',resume);clearInterval(monitor);if(frameCallback)el.cancelVideoFrameCallback?.(frameCallback);restart.current=()=>{};closePeer();readyCallback.current(false);};
-  },[session.connection,visible,captureId,targetCamera]);
+  },[session.connection,visible,captureId,targetCamera,alignedPose]);
   return <>
     <video ref={video} autoPlay muted playsInline aria-label="젯슨 실시간 웹캠 영상" style={{display:visible?'block':'none',width:'100%',height:'100%',objectFit:'contain',background:'#111'}}/>
     {visible&&useFrame&&frame&&<img src={frame} alt="젯슨 최신 수신 화면" style={{position:'absolute',inset:0,width:'100%',height:'100%',objectFit:'contain',pointerEvents:'none'}}/>}

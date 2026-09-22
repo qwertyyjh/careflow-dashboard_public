@@ -1,104 +1,134 @@
-"""Draw confirmed people and project fresh joints between inference frames."""
+"""Frame-aligned display only. Tracked pixels never enter fall decisions."""
 import copy
 import math
+import time
 
-def current_detections(detections, detected_at, frame_at, maximum_age=.75):
+MAX_OVERLAY_AGE = .6
+POSE_EDGES = ((5,6),(5,7),(7,9),(6,8),(8,10),(5,11),(6,12),(11,12),
+              (11,13),(13,15),(12,14),(14,16))
+
+
+def current_detections(detections, detected_at, frame_at, maximum_age=MAX_OVERLAY_AGE):
     return detections if 0 <= frame_at-detected_at <= maximum_age else []
 
 
-def _bounded_velocity(current, previous, seconds, maximum=1.5):
-    if seconds <= 0:
-        return 0.0
-    value = (current-previous)/seconds
-    return max(-maximum, min(maximum, value)) if math.isfinite(value) else 0.0
+def visible_point(point, box):
+    if not isinstance(point, (list, tuple)) or len(point) < 3:
+        return False
+    if not all(isinstance(v, (int, float)) and math.isfinite(v) for v in point[:3]):
+        return False
+    x,y,score = point[:3]
+    margin = max(box[2]-box[0], box[3]-box[1])*.08
+    return (score >= .45 and 0 < x < 1 and 0 < y < 1 and
+            box[0]-margin <= x <= box[2]+margin and box[1]-margin <= y <= box[3]+margin)
 
 
-class PoseMotionProjector:
-    """Short-horizon linear motion for a smooth 15/30fps display overlay.
+def align_people(reference, frame, detections, detected_at, frame_at):
+    """Track visible joints to this exact video frame with forward/backward LK.
 
-    Fall decisions continue to use raw inference.  This state is display-only,
-    expires quickly, and never invents a new track.
+    No velocity extrapolation or synthetic missing joints. Failed/occluded
+    points disappear; a fresh YOLO result supplies the next reference.
     """
-    def __init__(self, maximum_age=.75, prediction_horizon=.2):
-        self.maximum_age = maximum_age
-        self.prediction_horizon = prediction_horizon
-        self.detected_at = None
-        self.tracks = {}
-
-    def project(self, detections, detected_at, frame_at):
-        if not current_detections(detections, detected_at, frame_at, self.maximum_age):
-            return []
-        if detected_at != self.detected_at:
-            updated = {}
-            for index, detection in enumerate(detections):
-                key = detection.get('track')
-                if key is None:
-                    key = 'untracked-%s' % index
-                current = copy.deepcopy(detection)
-                previous = self.tracks.get(key)
-                box_velocity = [0.0]*4
-                point_velocity = [[0.0, 0.0] for _ in current.get('points', [])]
-                if previous and detected_at > previous['at']:
-                    seconds = detected_at-previous['at']
-                    box_velocity = [_bounded_velocity(a, b, seconds)
-                                    for a, b in zip(current['box'], previous['detection']['box'])]
-                    old_points = previous['detection'].get('points', [])
-                    for point_index, point in enumerate(current.get('points', [])):
-                        if (point_index < len(old_points) and len(point) >= 3 and len(old_points[point_index]) >= 3 and
-                                point[2] >= .35 and old_points[point_index][2] >= .35):
-                            point_velocity[point_index] = [
-                                _bounded_velocity(point[0], old_points[point_index][0], seconds),
-                                _bounded_velocity(point[1], old_points[point_index][1], seconds),
-                            ]
-                updated[key] = {'at': detected_at, 'detection': current,
-                                'boxVelocity': box_velocity, 'pointVelocity': point_velocity}
-            self.tracks = updated
-            self.detected_at = detected_at
-        seconds = min(self.prediction_horizon, max(0.0, frame_at-detected_at))
-        projected = []
-        for item in self.tracks.values():
-            detection = copy.deepcopy(item['detection'])
-            detection['box'] = [max(0.0, min(1.0, value+velocity*seconds))
-                                for value, velocity in zip(detection['box'], item['boxVelocity'])]
-            for index, point in enumerate(detection.get('points', [])):
-                if index >= len(item['pointVelocity']) or len(point) < 2:
-                    continue
-                point[0] = max(0.0, min(1.0, point[0]+item['pointVelocity'][index][0]*seconds))
-                point[1] = max(0.0, min(1.0, point[1]+item['pointVelocity'][index][1]*seconds))
-            projected.append(detection)
-        return projected
-
-
-def draw_people(frame, detections, detected_at, frame_at, projector=None):
     import cv2
-    height, width = frame.shape[:2]
-    edges = ((0,1),(0,2),(1,3),(2,4),(0,5),(0,6),(5,7),(7,9),(6,8),(8,10),(5,6),(5,11),(6,12),(11,12),(11,13),(13,15),(12,14),(14,16))
-    visible = projector.project(detections, detected_at, frame_at) if projector else current_detections(detections, detected_at, frame_at)
-    for i, detection in enumerate(visible):
-        x1, y1, x2, y2 = detection['box']
-        x1, x2 = [min(width-1, max(0, round(x*width))) for x in (x1, x2)]
-        y1, y2 = [min(height-1, max(0, round(y*height))) for y in (y1, y2)]
-        if x2 <= x1 or y2 <= y1: continue
-        color = (40, 220, 255)
-        cv2.rectangle(frame, (x1, y1), (x2, y2), color, 2)
-        points = detection.get('points') or []
-        joints = []
-        for point in points[:17]:
-            # Never clamp malformed model output to an image corner: doing so
-            # creates misleading diagonal skeletons to (0, 0).
-            try:
-                x, y, confidence = float(point[0]), float(point[1]), float(point[2])
-            except (TypeError, ValueError, IndexError):
-                joints.append(None); continue
-            if not all(map(lambda value: value == value and abs(value) != float('inf'), (x, y, confidence))) or not (0 <= x <= 1 and 0 <= y <= 1) or confidence < .35:
-                joints.append(None); continue
-            px, py = int(x*width), int(y*height)
-            joints.append((px, py)); cv2.circle(frame, (px, py), 4, (0, 255, 80), -1)
-        for a, b in edges:
-            if a < len(joints) and b < len(joints) and joints[a] and joints[b]:
-                cv2.line(frame, joints[a], joints[b], (255, 170, 0), 2, cv2.LINE_AA)
-        posture = detection.get('teamLabel') or detection.get('poseLabel') or 'unknown'
-        label = 'PERSON {} {}% · {}'.format(detection['track'] if detection['track'] is not None else i+1, round(100*detection['confidence']), posture)
-        cv2.putText(frame, label, (x1, max(15, y1-6)), cv2.FONT_HERSHEY_SIMPLEX, .45, (0,0,0), 3, cv2.LINE_AA)
-        cv2.putText(frame, label, (x1, max(15, y1-6)), cv2.FONT_HERSHEY_SIMPLEX, .45, color, 1, cv2.LINE_AA)
+    import numpy as np
+    if not detections or reference is None or reference.shape != frame.shape or not current_detections(detections, detected_at, frame_at):
+        return []
+    output = copy.deepcopy(detections)
+    if frame_at == detected_at:
+        return output
+    height,width = frame.shape[:2]
+    scale = min(1., 480./width)
+    size = (max(1, round(width*scale)), max(1, round(height*scale)))
+    def gray(image):
+        return cv2.cvtColor(cv2.resize(image, size), cv2.COLOR_BGR2GRAY)
+    previous,current = gray(reference),gray(frame)
+    origins,slots = [],[]
+    for di,detection in enumerate(output):
+        points = detection.get('keypoints', detection.get('points', []))
+        detection['points'] = points
+        for pi,point in enumerate(points[:17]):
+            if visible_point(point, detection['box']):
+                origins.append([point[0]*size[0],point[1]*size[1]])
+                slots.append((di,pi))
+            elif len(point) >= 3:
+                point[2] = 0.
+    if not origins:
+        return []
+    source = np.array(origins,dtype=np.float32).reshape(-1,1,2)
+    options = dict(winSize=(21,21),maxLevel=2,
+                   criteria=(cv2.TERM_CRITERIA_EPS|cv2.TERM_CRITERIA_COUNT,20,.01))
+    try:
+        target,forward,error = cv2.calcOpticalFlowPyrLK(previous,current,source,None,**options)
+        if target is None or forward is None or error is None:
+            return []
+        back,backward,_ = cv2.calcOpticalFlowPyrLK(current,previous,target,source.copy(),flags=cv2.OPTFLOW_USE_INITIAL_FLOW,**options)
+        if back is None or backward is None:
+            return []
+    except cv2.error:
+        return []
+    deltas = {}
+    for i,(di,pi) in enumerate(slots):
+        point = output[di]['points'][pi]
+        xy = target[i,0]
+        reliable = (forward[i,0] and backward[i,0] and np.isfinite(xy).all() and
+                    np.linalg.norm(back[i,0]-source[i,0]) <= 1.5 and error[i,0] <= 25 and
+                    np.linalg.norm(xy-source[i,0]) <= size[0]*.2 and
+                    0 < xy[0] < size[0] and 0 < xy[1] < size[1])
+        if not reliable:
+            point[2] = 0.
+            continue
+        x,y = float(xy[0]/size[0]),float(xy[1]/size[1])
+        deltas.setdefault(di,[]).append((x-point[0],y-point[1]))
+        point[0],point[1] = x,y
+    for di,detection in enumerate(output):
+        if di in deltas:
+            dx,dy = np.median(deltas[di],axis=0)
+            detection['box'] = [float(max(0,min(1,v+(dx if i%2==0 else dy)))) for i,v in enumerate(detection['box'])]
+    return output
+
+
+def draw_people(frame, detections, detected_at, frame_at):
+    import cv2
+    height,width = frame.shape[:2]
+    thickness = max(1, round(width/480))
+    radius = max(2, round(width/320))
+    for detection in current_detections(detections,detected_at,frame_at):
+        box = detection['box']
+        points = detection.get('points',detection.get('keypoints',[]))
+        joints = [((round(p[0]*width),round(p[1]*height)) if visible_point(p,box) else None) for p in points[:17]]
+        diagonal = math.hypot((box[2]-box[0])*width,(box[3]-box[1])*height)
+        for a,b in POSE_EDGES:
+            if max(a,b) < len(joints) and joints[a] and joints[b] and math.dist(joints[a],joints[b]) <= diagonal*.7:
+                cv2.line(frame,joints[a],joints[b],(186,226,70),thickness,cv2.LINE_AA)
+        for joint in joints[5:]:
+            if joint:
+                cv2.circle(frame,joint,radius,(186,226,70),-1,cv2.LINE_AA)
+                cv2.circle(frame,joint,radius,(245,245,245),1,cv2.LINE_AA)
     return frame
+
+
+def synchronized_preview(state, frame, frame_at):
+    """Cache one immutable composed frame for all viewers and JPEG fallback."""
+    with state.preview_lock:
+        started = time.monotonic()
+        with state.lock:
+            identity = (state.capture_id,state.version,frame_at,state.detections_at)
+            if state.preview_identity == identity:
+                return state.preview_frame
+            reference,detected_at = state.pose_frame,state.detections_at
+            detections = state.detections if state.pose_identity == identity[:2] else []
+        try:
+            people = align_people(reference,frame,detections,detected_at,frame_at)
+            preview = draw_people(frame.copy(),people,frame_at,frame_at)
+            failed = False
+        except Exception:
+            # Display failures keep raw video available, without a stale pose.
+            # Raw model points and fall decisions are never modified here.
+            preview,failed = frame.copy(),True
+        with state.lock:
+            if (state.capture_id,state.version) != identity[:2]:
+                return frame.copy()
+            state.overlay_render_ms = round((time.monotonic()-started)*1000,1)
+            state.overlay_error = failed
+            state.preview_identity,state.preview_frame = identity,preview
+        return preview

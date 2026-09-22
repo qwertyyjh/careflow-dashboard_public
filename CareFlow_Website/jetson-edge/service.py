@@ -49,6 +49,10 @@ class State:
         self.applied = 0
         self.results = {}
         self.detections, self.detections_at = [], 0
+        self.pose_frame, self.pose_identity = None, None
+        self.preview_lock = threading.Lock()
+        self.preview_identity, self.preview_frame = None, None
+        self.overlay_render_ms, self.overlay_error = None, False
         self.inference_ms = None
         self.analysis_frame_age_ms = None
         self.detection_reason = '모델 분석 대기'
@@ -77,6 +81,10 @@ class State:
                         models=copy.deepcopy(self.models),
                         autoFloor=dict(available=self.auto_floor, state=self.floor_status if self.active_floor() is not None or self.floor_status != 'ready' else 'uncertain', coverage=round(float(self.active_floor().mean()),4) if self.active_floor() is not None else 0),
                         detections=copy.deepcopy(self.detections) if now-self.detections_at < DETECTION_STALE_AGE else [],
+                        poseOverlayMode='frame-aligned-v1',
+                        poseOverlayStatus='unavailable' if self.overlay_error else 'ready',
+                        poseAgeMs=round(min(600000, max(0, now-self.detections_at)*1000)) if self.detections_at else None,
+                        overlayRenderMs=self.overlay_render_ms,
                         inferenceMs=self.inference_ms,
                         analysisFrameAgeMs=self.analysis_frame_age_ms,
                         detectionReason=self.detection_reason,
@@ -315,6 +323,18 @@ def make_server(state, token, origins, port=8765, rtc=None, allowed_users=(), ca
                 except (OSError, TimeoutError): pass
                 finally: stream_slots.release()
                 return
+            if self.path == '/frame-overlay':
+                with state.lock:
+                    frame, at = state.frame, state.frame_at
+                if frame is None or time.monotonic()-at > 2:
+                    return self.reply(503, {'error': '새 영상이 없습니다'})
+                import cv2
+                from detection_overlay import synchronized_preview
+                preview = synchronized_preview(state, frame, at)
+                ok, jpg = cv2.imencode('.jpg', preview, [cv2.IMWRITE_JPEG_QUALITY, 90])
+                if not ok:
+                    return self.reply(503, {'error': '영상 처리 대기'})
+                return self.reply(200, jpg.tobytes(), 'image/jpeg')
             if self.path == '/frame':
                 with state.lock:
                     jpeg, at = state.jpeg, state.jpeg_at
@@ -424,11 +444,7 @@ def capture_loop(state, device, stop):
                 # Legacy snapshots need only 5fps. Keep capture / pose / WebRTC
                 # on the latest frame instead of encoding unused JPEGs at 30fps.
                 if at-jpeg_at >= .2:
-                    from auto_floor import draw_floor
-                    from detection_overlay import draw_people
-                    with state.lock:
-                        preview = draw_floor(frame.copy(), state.active_floor())
-                        preview = draw_people(preview, state.detections, state.detections_at, at)
+                    preview = frame
                     ok, jpg = cv2.imencode('.jpg', preview, [cv2.IMWRITE_JPEG_QUALITY, 65])
                     if ok:
                         jpeg_at = at
@@ -552,6 +568,7 @@ def inference_loop(state, pose_weights, detect_weights, classifier_dir, stop, fa
                 with state.lock:
                     if identity != (state.capture_id, state.version): continue
                     state.detections, state.detections_at = detections, at
+                    state.pose_frame, state.pose_identity = frame, identity
                     state.inference_ms = round((time.monotonic()-inference_started)*1000)
                     if not detections:
                         state.detection_reason = 'YOLOv8 Pose 관절 17개를 가진 사람 없음 · 카메라 각도 또는 Pose 모델 확인 필요'

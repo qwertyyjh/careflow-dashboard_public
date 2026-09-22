@@ -3,6 +3,7 @@ import {createContext,useContext,useEffect,useRef,useState,type ReactNode} from 
 import {onAuthStateChanged} from 'firebase/auth';
 import {identityAuth} from '../identity-client';
 import {automaticJetsonAddress} from './jetson-autoconnect.mjs';
+import {statusPollDelay} from './status-poll-policy.mjs';
 import {announceFall} from './FallWarning';
 import samplePatients from '../existing-sample-patients.json';
 import {patientPlace,placeKey} from './patient-place.mjs';
@@ -17,7 +18,7 @@ export type SafeZone={id:string;kind:'chair'|'caregiver_bed';points:Point[]};
 export type Config={safeZones?:SafeZone[];roomId:string;beds:Bed[];floor:Point[];floorRegions?:Point[][];floorMode?:'auto'|'manual'|'disabled'|'outside_beds';width:number;height:number;configVersion:number;captureId:string};
 export type ModelEvidence={poseClass:string;detectClass:string;teamClass:string;teamConfidence:number;inSafeZone:boolean;decision:'three-model-zone-duration'};
 export type EdgeEvent={detectionPolicy?:'bed-exterior-posture-immediate'|'floor-posture-held';jetson?:{deviceId:string;cameraId:string;roomId:string;regionId:string;at:number;configVersion:number;signature:string};cameraId?:string;cameraLabel?:string;id:string;sequence:number;roomId:string;regionId:string;at:number;acknowledged:boolean;configVersion:number;evidence?:ModelEvidence};
-export type Status={fallHoldSeconds?:number;cameraId?:string;cameraLabel?:string;bootId:string;captureId:string;width:number;height:number;config:Config|null;configVersion:number;appliedVersion:number;state:string;detail:string;results:Record<string,string>;holdSeconds?:Record<string,number>;rearm?:Record<string,{ready:boolean;recoverySeconds:number}>;modelFile?:string;models?:{pose?:string;detect?:string;classifier?:string;fusion?:string;personFallback?:string|null;modelSet?:string};inferenceMs?:number|null;analysisFrameAgeMs?:number|null;detectionReason?:string|null;autoFloor?:{available:boolean;state:string;coverage:number};detections?:{box:number[];confidence:number;label:string;track:number|null;poseLabel?:string;poseConfidence?:number;detectLabel?:string|null;detectConfidence?:number|null;teamLabel?:string;teamConfidence?:number;inSafeZone?:boolean;keypoints?:number[][]}[];events:EdgeEvent[];sequence:number;frameAgeMs:number|null};
+export type Status={poseOverlayMode?:'frame-aligned-v1';poseOverlayStatus?:'ready'|'unavailable';poseAgeMs?:number|null;overlayRenderMs?:number|null;fallHoldSeconds?:number;cameraId?:string;cameraLabel?:string;bootId:string;captureId:string;width:number;height:number;config:Config|null;configVersion:number;appliedVersion:number;state:string;detail:string;results:Record<string,string>;holdSeconds?:Record<string,number>;rearm?:Record<string,{ready:boolean;recoverySeconds:number}>;modelFile?:string;models?:{pose?:string;detect?:string;classifier?:string;fusion?:string;personFallback?:string|null;modelSet?:string};inferenceMs?:number|null;analysisFrameAgeMs?:number|null;detectionReason?:string|null;autoFloor?:{available:boolean;state:string;coverage:number};detections?:{box:number[];confidence:number;label:string;track:number|null;poseLabel?:string;poseConfidence?:number;detectLabel?:string|null;detectConfidence?:number|null;teamLabel?:string;teamConfidence?:number;inSafeZone?:boolean;keypoints?:number[][]}[];events:EdgeEvent[];sequence:number;frameAgeMs:number|null};
 type Connection={origin:string;key:string};
 export type PlacePatient={data_origin?:string;id:string;display_name:string;room:string;bed:string;hospital_name?:string;ward?:string;deleted_at?:string|null};
 type Session={patients:PlacePatient[];setPatients:(p:PlacePatient[])=>void;assignPatient:(camera:string,room:string,region:string,id:string)=>void;patientFor:(camera:string,room:string,region:string)=>string;placeLabel:(camera:string,room:string,region:string)=>string;cameras:Status[];selectedCamera:string;selectCamera:(id:string)=>void;cameraRequest:(id:string,path:string,body?:unknown,method?:string)=>Promise<Response>;connection:Connection|null;status:Status|null;image:string;videoReady:boolean;setVideoReady:(v:boolean)=>void;fresh:boolean;message:string;sound:boolean;setMessage:(s:string)=>void;connect:(a:string,k:string)=>void;disconnect:()=>void;enableSound:()=>void;setViewing:(v:boolean)=>void;request:(path:string,body?:unknown,method?:string)=>Promise<Response>};
@@ -71,7 +72,7 @@ export default function JetsonSessionProvider({children}:{children:ReactNode}){
   }):undefined;},[]);
   async function rawRequest(path:string,body?:unknown,method='POST'){
     const c=active.current,gen=generation.current;if(!c)throw Error('젯슨을 먼저 연결하세요.');
-    const response=await fetch(c.origin+path,{method:body===undefined?'GET':method,credentials:'omit',redirect:'error',cache:'no-store',headers:{...(c.key?{Authorization:`Bearer ${c.key}`}:{}) ,...(body===undefined?{}:{'Content-Type':'application/json'})},body:body===undefined?undefined:JSON.stringify(body),signal:AbortSignal.any([AbortSignal.timeout(path.endsWith('/frame')?8000:path==='/stream'?60000:20000),...(abort.current?[abort.current.signal]:[])])});
+    const response=await fetch(c.origin+path,{method:body===undefined?'GET':method,credentials:'omit',redirect:'error',cache:'no-store',headers:{...(c.key?{Authorization:`Bearer ${c.key}`}:{}) ,...(body===undefined?{}:{'Content-Type':'application/json'})},body:body===undefined?undefined:JSON.stringify(body),signal:AbortSignal.any([AbortSignal.timeout((path.endsWith('/frame')||path.endsWith('/frame-overlay'))?8000:path==='/stream'?60000:20000),...(abort.current?[abort.current.signal]:[])])});
     if(gen!==generation.current)throw Error('연결이 변경되었습니다.');
     if(!response.ok){const result=await response.json().catch(()=>({}));throw Object.assign(Error(result.error||`젯슨 응답 ${response.status} · 주소·연결 키를 확인하세요.`),{status:response.status});}return response;
   }
@@ -101,7 +102,8 @@ export default function JetsonSessionProvider({children}:{children:ReactNode}){
       }).finally(()=>{if(current())saving.current.delete(eventKey);});
     }
     async function poll(){
-      try{const started=performance.now();let all:Status[];
+      const started=performance.now();let failed=false;
+      try{let all:Status[];
         try{all=validateCameraStatuses(await(await rawRequest('/cameras')).json()) as Status[];if(!current())return;multi.current=true;}
         catch(error){if((error as {status?:number}).status!==404)throw error;all=[validateEdgeStatus(await(await rawRequest('/status')).json()) as Status];if(!current())return;multi.current=false;}
         cameraStates.current=all;setCameras(all);
@@ -120,8 +122,8 @@ export default function JetsonSessionProvider({children}:{children:ReactNode}){
           }
           saveEvent(e);
         }
-      }catch(e){if(current()){setFresh(false);clearImage();setMessage(e instanceof Error&& !['AbortError','TimeoutError'].includes(e.name)?e.message:'젯슨 응답 지연 · 자동으로 다시 연결합니다.');}}
-      if(current())timer=setTimeout(()=>void poll(),1000);
+      }catch(e){failed=true;if(current()){setFresh(false);clearImage();setMessage(e instanceof Error&& !['AbortError','TimeoutError'].includes(e.name)?e.message:'젯슨 응답 지연 · 자동으로 다시 연결합니다.');}}
+      if(current())timer=setTimeout(()=>void poll(),statusPollDelay({viewing:viewing.current,hidden:document.hidden,failed,elapsed:performance.now()-started}));
     }
     void poll();return()=>{canceled=true;clearTimeout(timer);clearImage();};
     // Session lifetime is independent of dashboard navigation and camera selection.
