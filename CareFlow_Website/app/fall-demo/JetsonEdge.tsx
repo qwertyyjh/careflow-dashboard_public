@@ -149,7 +149,7 @@ export default function JetsonEdge({roomId,count,visible,onAlert,connectionContr
           <h3>젯슨 분석 상태</h3>
           <p>{status?.models?.fusion==='required'&&(activeModelSet==='n'||activeModelSet==='m')&&status.models.classifier==='pose_classifier_final2.engine'?`검증된 ${activeModelSet.toUpperCase()} 모델 쌍 적용됨 · Pose 관절 + Detect 교차 검증 + TensorRT 분류기`:'검증된 Pose/Detect 모델 쌍 연결 확인 중'}</p>
           <p><strong>{fresh&&status?.state==='active'?'젯슨 분석 응답 수신':'판단 불가 · 연결/설정 확인 필요'}</strong></p>
-          <p>{status?.config?.floorMode==='outside_beds'?'환자 침대와 제외 구역 밖에서 누운 자세·엎드린 자세가 2.5초 연속 확인되면 낙상 의심 사건을 만듭니다. 같은 사건은 중복 알림하지 않습니다.':'기존 감지 방식이 적용 중입니다. 침대 탭에서 저장해 침대 밖 눕기 확인를 적용하세요.'}</p>
+          <p>{status?.config?.floorMode==='outside_beds'?'환자 침대와 제외 구역 밖에서 누운 자세·엎드린 자세가 2.5초 연속 확인되면 낙상 의심 사건을 만듭니다. 같은 사건은 중복 알림하지 않습니다.':'기존 감지 방식이 적용 중입니다. 침대 탭에서 저장해 침대 밖 눕기 확인을 적용하세요.'}</p>
           <div aria-live="polite">{fresh&&status?.state==='active'&&status.config?.roomId===roomId?Object.entries(status.results).map(([id,result])=><p key={id}><strong>침대 {id}: {({normal:'정상 자세',lying:'침대 밖 눕기 감지',unknown:'판단 불가'} as Record<string,string>)[result]}</strong>{result==='lying'&&status.holdSeconds?.[id]!==undefined?` · ${status.holdSeconds[id].toFixed(1)} / ${status.fallHoldSeconds??3}초`:''}</p>):<p>분석 응답을 기다리고 있습니다.</p>}</div>
           <p>확인 항목: 침대 밖 누운 자세·엎드린 자세, 침대 위 자세, 서 있는 자세를 구분하는지 확인하세요. 몸이 가려지거나 침대 경계와 겹치면 판단 불가일 수 있습니다.</p>
           <button type="button" onClick={session.enableSound}>{sound?'알림음 허용됨':'알림음 켜기'}</button>
