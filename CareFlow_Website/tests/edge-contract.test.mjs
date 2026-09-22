@@ -68,3 +68,11 @@ test('disabled floor accepts only empty geometry and preserves bed validation',(
  assert.equal(validateEdgeStatus(good),good);
  for(const patch of [{floor:quad},{floorRegions:[quad]},{floorMode:'manual'},{floorMode:'auto'},{beds:[{id:'1',points:[]}]}])assert.throws(()=>validateEdgeStatus({...good,config:{...good.config,...patch}}));
 });
+
+test('sustained floor policy accepts 2.5 seconds and keeps legacy devices readable',()=>{
+ const s={...status(),fallHoldSeconds:2.5,events:[{id:'held-event',roomId:'101',regionId:'1',at:Date.now(),acknowledged:false,configVersion:1,sequence:1,detectionPolicy:'floor-posture-held'}]};
+ assert.equal(validateEdgeStatus(s),s);
+ for(const fallHoldSeconds of [0,1.9,3.1,NaN,'2.5'])assert.throws(()=>validateEdgeStatus({...s,fallHoldSeconds}));
+ assert.equal(validateEdgeStatus(status()).fallHoldSeconds,undefined);
+ assert.throws(()=>validateEdgeStatus({...s,events:[{...s.events[0],detectionPolicy:'skip-duration'}]}));
+});

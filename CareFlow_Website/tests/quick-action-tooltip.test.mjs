@@ -8,8 +8,8 @@ const cssPath = new URL("../app/globals.css", import.meta.url);
 test("quick action buttons expose a clear hover/focus description", async () => {
   const page = await readFile(pagePath, "utf8");
   for (const label of [
-    "SAMPLE 환자·간호 데이터 입력",
-    "SAMPLE 알람센터",
+    "환자·간호 데이터 입력",
+    "알람센터",
     "로그아웃",
     "다크 테마로 전환",
   ]) {

@@ -1,0 +1,11 @@
+.patient-search-results{margin-bottom:18px;padding:20px;min-width:0}
+.patient-search-heading{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.patient-search-heading h2{margin:0;font-size:18px}
+.patient-search-results button{cursor:pointer;border:1px solid var(--line,#d9e1e7);border-radius:10px;padding:10px 14px;background:var(--panel,#fff);color:inherit;text-align:left}
+.patient-search-results button:hover,.patient-search-results button:focus-visible{border-color:#248565;outline:2px solid #248565;outline-offset:2px}
+.search-room-results{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
+.search-patient-results{list-style:none;display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:10px;padding:0;margin:12px 0;max-height:360px;overflow:auto}
+.search-patient-results button{display:flex;flex-direction:column;gap:5px;width:100%}
+.search-patient-results span{font-size:13px;opacity:.8}
+.dark .patient-search-results button{background:#1c3038;border-color:#45606c}
+@media(max-width:600px){.patient-search-results{padding:14px}.search-patient-results{grid-template-columns:1fr}}

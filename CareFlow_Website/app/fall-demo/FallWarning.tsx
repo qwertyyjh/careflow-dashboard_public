@@ -1,4 +1,6 @@
 'use client';
+
+import {displayText} from '../display-text.mjs';
 import {useEffect,useRef,useState} from 'react';
 import {onAuthStateChanged} from 'firebase/auth';
 import {identityAuth} from '../identity-client';
@@ -40,6 +42,6 @@ export default function FallWarning(){
   const current=queue[0];
   return <>{receiving&&<aside className="fall-receiver-status" role="status">{status||'서버 연결 중'}{failed&&<button onClick={()=>setRetryVersion(v=>v+1)}>원인 해결 후 조회 다시 시도</button>}<button onClick={()=>setReceiving(false)}>수신 중지</button></aside>}
     <dialog ref={dialog} className="fall-warning-dialog" aria-labelledby="fall-warning-title" onCancel={e=>{e.preventDefault();dismiss();}}>
-      {current&&<div className="fall-warning-card"><span className="fall-warning-symbol" aria-hidden="true">!</span><p>{current.simulation?'가상 환경':'실제 입력'} · 낙상 의심—확인 필요</p><h2 id="fall-warning-title">{current.area} 낙상 알림</h2><p>{koreanEventTime(current.at)}</p><p>환자의 상태를 직접 확인하세요. 확정 진단이 아닙니다.</p><button onClick={dismiss}>경고 닫기{queue.length>1?` · 다음 ${queue.length-1}건`:''}</button><small>경고가 표시되는 즉시 DB 저장도 요청합니다. 저장 실패는 별도로 안내하며, 닫아도 조치 완료로 바뀌지 않습니다.</small></div>}
+      {current&&<div className="fall-warning-card"><span className="fall-warning-symbol" aria-hidden="true">!</span><p>{current.simulation?'가상 환경':'실제 입력'} · 낙상 의심—확인 필요</p><h2 id="fall-warning-title">{displayText(current.area)} 낙상 알림</h2><p>{displayText(koreanEventTime(current.at))}</p><p>환자의 상태를 직접 확인하세요. 확정 진단이 아닙니다.</p><button onClick={dismiss}>경고 닫기{displayText(queue.length>1?` · 다음 ${queue.length-1}건`:'')}</button><small>경고가 표시되는 즉시 DB 저장도 요청합니다. 저장 실패는 별도로 안내하며, 닫아도 조치 완료로 바뀌지 않습니다.</small></div>}
     </dialog></>;
 }

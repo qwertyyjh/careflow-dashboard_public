@@ -10,7 +10,7 @@ test("SAMPLE 2D ward map exposes selectable ward layouts and room actions", asyn
   const css = await readFile(cssPath, "utf8");
   assert.match(page, /wardMapDefinitions/);
   assert.match(page, /setSelectedWardMap\(ward\.id\)/);
-  assert.match(page, /role="tablist" aria-label="SAMPLE 병동 지도 선택"/);
+  assert.match(page, /role="tablist" aria-label="병동 지도 선택"/);
   assert.match(page, /className="ward-map-canvas"/);
   assert.match(page, /onClick=\{\(\) => onTab\("emr"\)\}/);
   assert.match(css, /\.ward-map-canvas\s*\{/);

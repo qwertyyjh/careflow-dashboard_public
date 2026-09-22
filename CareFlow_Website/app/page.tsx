@@ -10,6 +10,10 @@ import {
 } from "react";
 
 
+import {displayText} from './display-text.mjs';
+import {searchPatients} from './patient-search.mjs';
+import './patient-search.css';
+
 import { supabase } from "./supabase-client";
 import HospitalAssignments from "./HospitalAssignments";
 import {
@@ -430,7 +434,7 @@ function I({ n }: { n: string }) {
   }
   return (
     <span className={`icon icon-${n}`} aria-hidden="true">
-      {icons[n] ?? "•"}
+      {displayText(icons[n] ?? "•")}
     </span>
   );
 }
@@ -456,10 +460,10 @@ function Logo({ onHomeClick, dark = false }: { onHomeClick?: () => void; dark?: 
       onClick={onHomeClick}
       aria-label="CareFlow 홈으로 이동"
     >
-      {brandContent}
+      {displayText(brandContent)}
     </button>
   ) : (
-    <div className="brand">{brandContent}</div>
+    <div className="brand">{displayText(brandContent)}</div>
   );
 }
 function Title({
@@ -474,10 +478,10 @@ function Title({
   return (
     <div className="panel-head">
       <div>
-        <span className="section-kicker">{ey}</span>
-        <h2>{title}</h2>
+        <span className="section-kicker">{displayText(ey)}</span>
+        <h2>{displayText(title)}</h2>
       </div>
-      {action}
+      {displayText(action)}
     </div>
   );
 }
@@ -636,9 +640,9 @@ function Metric({
         <I n={icon} />
       </div>
       <div>
-        <span>{label}</span>
-        <strong>{value}</strong>
-        <small>SAMPLE MOCKUP 실시간 집계</small>
+        <span>{displayText(label)}</span>
+        <strong>{displayText(value)}</strong>
+        <small>실시간 집계</small>
       </div>
     </article>
   );
@@ -662,7 +666,7 @@ function NoticeList({
   const [note,setNote]=useState('');
   const [saving,setSaving]=useState(false);
   if (!alarms.length)
-    return <div className="empty">SAMPLE MOCKUP 미조치 알림이 없습니다.</div>;
+    return <div className="empty">미조치 알림이 없습니다.</div>;
   return (
     <div className="alert-list">
       {alarms.map((alarm) => (
@@ -675,19 +679,19 @@ function NoticeList({
           </div>
           <div className="notice-body">
             <div>
-              <span className="severity">{sample(alarm.alarm_type)}</span>
-              <time>{when(alarm.occurred_at)}</time>
+              <span className="severity">{displayText(sample(alarm.alarm_type))}</span>
+              <time>{displayText(when(alarm.occurred_at))}</time>
             </div>
-            <b>{sample(alarm.message)}</b>
+            <b>{displayText(sample(alarm.message))}</b>
             <small>
-              {patientLabel(alarm.patient_id, patients)} · SAMPLE DB 연동
+              {displayText(patientLabel(alarm.patient_id, patients))} · DB 연동
             </small>
             <small className="notice-meta">
-              확인자: {alarm.acknowledged_at ? userEmail : "미확인"} · 확인
+              확인자: {displayText(alarm.acknowledged_at ? userEmail : "미확인")} · 확인
               시각:{" "}
-              {alarm.acknowledged_at
+              {displayText(alarm.acknowledged_at
                 ? new Date(alarm.acknowledged_at).toLocaleString("ko-KR")
-                : "-"}{" "}
+                : "-")}{" "}
               · 처리 상태: {alarm.acknowledged_at ? "완료" : "미처리"}
             </small>
           </div>
@@ -733,85 +737,85 @@ function PatientCard({
       <div className="patient-top">
         <div>
           <span className="sample-code">
-            SAMPLE MOCKUP · {patient.patient_code}
+            {displayText(patient.patient_code)}
           </span>
-          <h3>{patient.display_name}</h3>
+          <h3>{displayText(patient.display_name)}</h3>
           <p>
-            {patient.ward} · {patient.room}호 · {patient.bed}번 · {patientAgeLabel(patient, showKoreanAge)}
+            {displayText(patient.ward)} · {displayText(patient.room)}호 · {displayText(patient.bed)}번 · {displayText(patientAgeLabel(patient, showKoreanAge))}
           </p>
         </div>
-        <span className="state good">SAMPLE {patient.status}</span>
+        <span className="state good">{displayText(patient.status)}</span>
       </div>
       <div className="patient-values">
         <div>
           <span>체온</span>
           <b>
-            {vital?.temperature_c
+            {displayText(vital?.temperature_c
               ? `${vital.temperature_c}°C`
-              : "SAMPLE 미입력"}
+              : "SAMPLE 미입력")}
           </b>
         </div>
         <div>
           <span>수액</span>
           <b>
-            {infusion
+            {displayText(infusion
               ? `SAMPLE ${infusion.remaining_volume_ml ?? "-"}/${infusion.total_volume_ml}ml`
-              : "SAMPLE 없음"}
+              : "SAMPLE 없음")}
           </b>
         </div>
         <div>
           <span>복약</span>
-          <b>{medication ? `SAMPLE ${medication.status}` : "SAMPLE 없음"}</b>
+          <b>{displayText(medication ? `SAMPLE ${medication.status}` : "SAMPLE 없음")}</b>
         </div>
       </div>
       <div className="patient-focus-grid">
         <div>
           <span>환자 기본정보</span>
           <b>
-            {patient.room}호 · {patient.bed}번 · {patient.status}
+            {displayText(patient.room)}호 · {displayText(patient.bed)}번 · {displayText(patient.status)}
           </b>
         </div>
         <div>
           <span>활력징후</span>
           <b>
-            {vital
+            {displayText(vital
               ? `${vital.temperature_c ?? "-"}°C · ${vital.systolic_bp ?? "-"}/${vital.diastolic_bp ?? "-"}`
-              : "SAMPLE 미입력"}
+              : "SAMPLE 미입력")}
           </b>
         </div>
         <div>
           <span>투약·수액</span>
           <b>
-            {medication?.medication_name ??
+            {displayText(medication?.medication_name ??
               infusion?.fluid_name ??
-              "SAMPLE 기록 없음"}
+              "SAMPLE 기록 없음")}
           </b>
         </div>
         <div>
           <span>알림·조치 이력</span>
           <b>
-            {alarms.length
+            {displayText(alarms.length
               ? `${alarms.length}건 · ${alarms.some((alarm) => !alarm.acknowledged_at) ? "미처리" : "처리 완료"}`
-              : "SAMPLE 이력 없음"}
+              : "SAMPLE 이력 없음")}
           </b>
         </div>
         <div>
           <span>인수인계</span>
-          <b>{handoff?.content ?? "SAMPLE 미확인 인수인계 없음"}</b>
+          <b>{displayText(handoff?.content ?? "SAMPLE 미확인 인수인계 없음")}</b>
         </div>
       </div>
       {qrToken ? (
         <QrCodePreview
           code={qrToken.token_code}
           tokenHash={qrToken.token_hash}
-          patientName={patient.display_name}
+          patientName={displayText(patient.display_name)}
           birthDate={patient.birth_date}
           birthYear={patient.birth_year}
           showKoreanAge={showKoreanAge}
           compact
         />
       ) : (
-        <div className="qr-inline-empty">SAMPLE QR 식별 코드 준비 중</div>
+        <div className="qr-inline-empty">QR 식별 코드 준비 중</div>
       )}
     </article>
   );
@@ -1115,17 +1119,17 @@ function PatientWorkspace({
         편집
       </button>
       <button className="outline-button" onClick={() => onTab("input")}>
-        + SAMPLE 환자 입력
+        + 환자 입력
       </button>
     </div>
   );
   const editPanel =
     editing && selectedPatient && draft ? (
       <section className="panel patient-edit-panel">
-        <Title ey="SAMPLE INLINE EDITOR" title="SAMPLE 환자 정보 바로 수정" />
+        <Title ey="SAMPLE INLINE EDITOR" title="환자 정보 바로 수정" />
         <p className="muted">
           환자 기본정보, 생체 데이터, 수액, 복약을 한 번에 수정하고 저장합니다.
-          SAMPLE 데이터만 저장됩니다.
+          데이터만 저장됩니다.
         </p>
         <form className="data-form patient-edit-form" onSubmit={saveEdit}>
           <label>
@@ -1136,7 +1140,7 @@ function PatientWorkspace({
             >
               {patients.map((patient) => (
                 <option key={patient.id} value={patient.id}>
-                  {patient.display_name} · {patient.room}호 · {patient.bed}번
+                  {displayText(patient.display_name)} · {displayText(patient.room)}호 · {displayText(patient.bed)}번
                 </option>
               ))}
             </select>
@@ -1178,7 +1182,7 @@ function PatientWorkspace({
             >
               {roomDefinitions.map((room) => (
                 <option key={room.room} value={room.room}>
-                  {room.label}
+                  {displayText(room.label)}
                 </option>
               ))}
             </select>
@@ -1391,7 +1395,7 @@ function PatientWorkspace({
           </label>
           <div className="full form-actions">
             <button className="primary-button" disabled={saving}>
-              {saving ? "저장 중…" : "SAMPLE 정보 저장"}
+              {displayText(saving ? "저장 중…" : "SAMPLE 정보 저장")}
             </button>
             {message && (
               <span
@@ -1399,7 +1403,7 @@ function PatientWorkspace({
                   message.includes("실패") ? "form-error" : "form-success"
                 }
               >
-                {message}
+                {displayText(message)}
               </span>
             )}
           </div>
@@ -1416,7 +1420,7 @@ function PatientWorkspace({
             className="patient-drag-item"
             key={patient.id}
           >
-            {patientCard(patient)}
+            {displayText(patientCard(patient))}
           </div>
         ))}
       </section>
@@ -1431,9 +1435,9 @@ function PatientWorkspace({
           <section className="panel patient-group" key={group}>
             <Title
               ey={viewMode === "room" ? "SAMPLE ROOM VIEW" : "SAMPLE WARD VIEW"}
-              title={group}
+              title={displayText(group)}
             />
-            <div className="patient-grid">{groupPatients.map(patientCard)}</div>
+            <div className="patient-grid">{displayText(groupPatients.map(patientCard))}</div>
           </section>
         );
       })
@@ -1443,7 +1447,7 @@ function PatientWorkspace({
       <section className="panel">
         <Title
           ey="SAMPLE PATIENT WORKSPACE"
-          title="SAMPLE 환자 중심 작업공간"
+          title="환자 중심 작업공간"
           action={actions}
         />
         <p className="muted">
@@ -1468,7 +1472,7 @@ function PatientWorkspace({
               className={viewMode === value ? "active" : ""}
               onClick={() => changeViewMode(value)}
             >
-              {label}
+              {displayText(label)}
             </button>
           ))}
         </div>
@@ -1476,7 +1480,7 @@ function PatientWorkspace({
           <label htmlFor="patient-sort-order">정렬 기준</label>
           <select
             id="patient-sort-order"
-            aria-label={`${viewMode === "patient" ? "환자별" : viewMode === "room" ? "병실별" : "병동별"} 정렬 기준`}
+            aria-label={displayText(`${viewMode === "patient" ? "환자별" : viewMode === "room" ? "병실별" : "병동별"} 정렬 기준`)}
             value={activeSortOrder}
             onChange={(event) =>
               setSortOrder(event.target.value as PatientSortOrder)
@@ -1484,17 +1488,17 @@ function PatientWorkspace({
           >
             {activeSortOptions.map((option) => (
               <option key={option.value} value={option.value}>
-                {option.label}
+                {displayText(option.label)}
               </option>
             ))}
           </select>
         </div>
       </section>
-      {editPanel}
+      {displayText(editPanel)}
       {message && !editPanel && (
-        <div className="form-success workspace-message">{message}</div>
+        <div className="form-success workspace-message">{displayText(message)}</div>
       )}
-      {cards}
+      {displayText(cards)}
     </section>
   );
 }
@@ -1511,7 +1515,7 @@ function ManagementWorkspace({
   return (
     <section className="management-workspace">
       <section className="panel">
-        <Title ey="SAMPLE MANAGEMENT WORKSPACE" title="SAMPLE 관리 작업공간" />
+        <Title ey="SAMPLE MANAGEMENT WORKSPACE" title="관리 작업공간" />
         <p className="muted">
           환경설정과 데이터 작업 기능을 한곳에 모았습니다. 좌측 메뉴는 웹
           대시보드와 동일한 초록색 공통 사이드바를 사용합니다.
@@ -1540,7 +1544,7 @@ function ManagementWorkspace({
             <div>
               <b>엑셀 작업공간</b>
               <small>
-                SAMPLE 데이터를 내보내고 저장된 작업 파일을 관리합니다.
+                데이터를 내보내고 저장된 작업 파일을 관리합니다.
               </small>
             </div>
           </button>
@@ -1564,7 +1568,7 @@ function ManagementWorkspace({
         </p>
         <label className="font-scale-setting" htmlFor="management-font-scale">
           <span>글자 크기</span>
-          <output>{fontScale}%</output>
+          <output>{displayText(fontScale)}%</output>
           <input
             id="management-font-scale"
             type="range"
@@ -1631,6 +1635,8 @@ function DashboardPage({
   const [dark, setDark] = useState(false);
   const [tab, setTab] = useState<Tab>(()=>initialQrCode ? "qr" : typeof window!=='undefined'&&new URLSearchParams(window.location.search).has('edge')?'camera':'main');
   const [query, setQuery] = useState("");
+  const [searchPatientId, setSearchPatientId] = useState("");
+  const [searchExpanded, setSearchExpanded] = useState(true);
   // 데스크톱에서는 첫 화면부터 왼쪽 메뉴를 펼친다. 좁은 화면만 기존처럼
   // 접힌 상태로 시작해 콘텐츠 영역을 우선한다.
   const [mobileMenuOpen, setMobileMenuOpen] = useState(() =>
@@ -1918,15 +1924,9 @@ function DashboardPage({
     () => store.alarms.filter((alarm) => !alarm.acknowledged_at),
     [store.alarms],
   );
-  const filteredPatients = useMemo(
-    () =>
-      store.patients.filter((patient) =>
-        `${patient.display_name} ${patient.patient_code} ${patient.ward} ${patient.room}`
-          .toLowerCase()
-          .includes(query.toLowerCase()),
-      ),
-    [store.patients, query],
-  );
+  const searchMatches = useMemo(() => searchPatients(store.patients, query), [store.patients, query]);
+  const filteredPatients = searchPatientId ? searchMatches.filter((patient:Patient) => patient.id === searchPatientId) : searchMatches;
+  const searchRooms = [...new Set(searchMatches.map((patient:Patient) => displayText(patient.room)))];
   // A desktop drawer is user-controlled: only its hamburger button can close it.
   // On narrow screens navigation still closes the overlay so the destination is usable.
   const go = (next: Tab, preserveDesktopDrawer = true) => {
@@ -2021,25 +2021,29 @@ function DashboardPage({
             <I n="search" />
             <input
               value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              placeholder="SAMPLE 병실 또는 환자 검색"
-              aria-label="SAMPLE 병실 또는 환자 검색"
+              onChange={(event) => {setQuery(event.target.value);setSearchPatientId("");setSearchExpanded(true);}}
+              onFocus={() => setSearchExpanded(true)}
+              onKeyDown={(event) => {if(event.key==="Enter"&&query.trim()){event.preventDefault();go("patients");setSearchExpanded(false);}if(event.key==="Escape"){setQuery("");setSearchPatientId("");}}}
+              type="search"
+              aria-controls="patient-search-results"
+              placeholder="병실 또는 환자 검색"
+              aria-label="병실 또는 환자 검색"
             />
           </label>
           <button
             className="circle-btn mobile-search-toggle"
             onClick={() => setMobileSearchOpen((open) => !open)}
             aria-expanded={mobileSearchOpen}
-            aria-label={mobileSearchOpen ? "SAMPLE 검색 닫기" : "SAMPLE 검색 열기"}
+            aria-label={displayText(mobileSearchOpen ? "SAMPLE 검색 닫기" : "SAMPLE 검색 열기")}
           >
             <I n="search" />
           </button>
           <button
             className="circle-btn"
             onClick={() => go("input")}
-            aria-label="SAMPLE 데이터 입력"
-            title="SAMPLE 환자·간호 데이터 입력"
-            data-tooltip="SAMPLE 환자·간호 데이터 입력"
+            aria-label="데이터 입력"
+            title="환자·간호 데이터 입력"
+            data-tooltip="환자·간호 데이터 입력"
           >
             <I n="plus" />
           </button>
@@ -2055,9 +2059,9 @@ function DashboardPage({
           <button
             className="circle-btn bell-button"
             onClick={() => go("alarms")}
-            aria-label="SAMPLE 데이터 표"
-            title="SAMPLE 알림·데이터 표 보기"
-            data-tooltip="SAMPLE 알림·데이터 표 보기"
+            aria-label="데이터 표"
+            title="알림·데이터 표 보기"
+            data-tooltip="알림·데이터 표 보기"
           >
             <I n="table" />
             {activeAlarms.length > 0 && <i className="bell-dot" />}
@@ -2107,12 +2111,12 @@ function DashboardPage({
               className={tab === item.tab ? "active" : ""}
               onClick={() => go(item.tab)}
             >
-              {item.label}
+              {displayText(item.label)}
             </button>
           ))}
         </nav>
         <div className="mobile-mode-banner" role="status">
-          <span aria-hidden="true">●</span> SAMPLE / MOCKUP 모드 실행 중
+          <span aria-hidden="true">●</span> 돌봄 모니터링
         </div>
       </header>
       <div className="app-body">
@@ -2139,18 +2143,18 @@ function DashboardPage({
               <button
                 className="circle-btn sidebar-input-button"
                 onClick={() => go("input")}
-                aria-label="SAMPLE 데이터 입력"
-                title="SAMPLE 환자·간호 데이터 입력"
-                data-tooltip="SAMPLE 환자·간호 데이터 입력"
+                aria-label="데이터 입력"
+                title="환자·간호 데이터 입력"
+                data-tooltip="환자·간호 데이터 입력"
               >
                 <I n="plus" />
               </button>
               <button
                 className="circle-btn bell-button"
                 onClick={() => go("alarms")}
-                aria-label="SAMPLE 알람센터"
-                title="SAMPLE 알람센터"
-                data-tooltip="SAMPLE 알람센터"
+                aria-label="알람센터"
+                title="알람센터"
+                data-tooltip="알람센터"
               >
                 <I n="table" />
                 {activeAlarms.length > 0 && <i className="bell-dot" />}
@@ -2205,39 +2209,47 @@ function DashboardPage({
                 className={tab === item.tab ? "active" : ""}
                 onClick={() => go(item.tab)}
               >
-                {item.label}
+                {displayText(item.label)}
               </button>
             ))}
           </nav>
           <div className="sidebar-footer">
             <div className="sample-mode">
-              <span /> SAMPLE / MOCKUP 모드
+              <span /> 돌봄 모니터링
             </div>
-            <p>SAMPLE 요양병원 안전·돌봄 모니터링</p>
+            <p>요양병원 안전·돌봄 모니터링</p>
           </div>
         </aside>
         <section className="content">
           <div className="page-context">
             <p className="eyebrow">
-              SAMPLE MOCKUP · <time dateTime={currentTime}>{currentTime}</time>
+              <time dateTime={currentTime}>{currentTime}</time>
             </p>
             <h1>
-              {tab === "main"
+              {displayText(tab === "main"
                 ? "SAMPLE 실시간 안전 모니터링"
                 : tab === "excel"
                   ? "SAMPLE 엑셀 작업공간"
-                  : `SAMPLE ${labels[tab]}`}
+                  : `SAMPLE ${labels[tab]}`)}
             </h1>
-            <span>{db} · EMR 보조 서비스</span>
-            {effectiveAdmin&&<span>병원 조회 {CAREFLOW_HOSPITAL.name}</span>}
+            <span>{displayText(db)} · EMR 보조 서비스</span>
+            {effectiveAdmin&&<span>병원 조회 {displayText(CAREFLOW_HOSPITAL.name)}</span>}
             <span className="page-privacy-note">
-              SAMPLE MOCKUP · 실환자 정보는 저장하지 않습니다.
+              실환자 정보는 저장하지 않습니다.
             </span>
           </div>
+          {query.trim()&&<section id="patient-search-results" className="patient-search-results panel" aria-label="병실·환자 검색 결과">
+            <div className="patient-search-heading"><h2>검색 결과</h2><button type="button" onClick={()=>{setQuery("");setSearchPatientId("");setSearchExpanded(true);}}>검색 지우기</button></div>
+            <p role="status">{loading?'환자 목록을 불러오는 중입니다.':`${displayText(query)} · 환자 ${searchMatches.length}명 · 병실 ${searchRooms.length}개`}</p>
+            {!loading&&!searchMatches.length&&<p>일치하는 병실이나 환자가 없습니다. 이름 또는 병실 번호를 확인해 주세요.</p>}
+            {!loading&&searchExpanded&&<><div className="search-room-results">{searchRooms.map(room=><button type="button" key={String(room)} onClick={()=>{setQuery(`${String(room).replace(/호(?:실)?$/, '')}호`);setSearchPatientId("");setSearchExpanded(false);go("patients");}}>{String(room).replace(/호(?:실)?$/, '')}호 · {searchMatches.filter((p:Patient)=>displayText(p.room)===room).length}명 보기</button>)}</div>
+            <ul className="search-patient-results">{searchMatches.map((patient:Patient)=><li key={patient.id}><button type="button" onClick={()=>{setSearchPatientId(patient.id);setSearchExpanded(false);go("patients");}}><strong>{displayText(patient.display_name)}</strong><span>{displayText(patient.room).replace(/호(?:실)?$/, '')}호 · {displayText(patient.bed)} · 상세 보기</span></button></li>)}</ul></>}
+            {!searchExpanded&&searchMatches.length>0&&<button type="button" onClick={()=>{setSearchPatientId("");setSearchExpanded(true);}}>검색 결과 목록 다시 보기</button>}
+          </section>}
           <div className="dashboard">
             {loading ? (
               <section className="panel empty">
-                SAMPLE MOCKUP 데이터를 불러오는 중입니다.
+                데이터를 불러오는 중입니다.
               </section>
             ) : (
               <Dashboard
@@ -2341,7 +2353,7 @@ function FallAlertWorkspace({
   const connectionControls = <>
           <div className="camera-controls"><button className="outline-button mini" type="button" onClick={() => setCameraVisible((visible) => !visible)}>{cameraVisible ? "화면 끄기" : "화면 켜기"}</button><span className="camera-privacy-note">{cameraVisible ? "화면 표시 중" : "화면만 숨김 · 연결 유지"}</span></div>
           <div className="camera-source-list" role="group" aria-label="카메라 선택">
-            {sources.map((item) => <button key={item} className={source === item ? "active" : ""} onClick={() => selectSource(item)}>{item}</button>)}
+            {sources.map((item) => <button key={item} className={source === item ? "active" : ""} onClick={() => selectSource(item)}>{displayText(item)}</button>)}
           </div>
           {source !== "Jetson Nano" && <>
           <div className="bed-buttons"><label>이 기기 카메라<select value={facing} onChange={e=>{stopBrowserCamera();setFacing(e.target.value as "user"|"environment");setInputVersion(n=>n+1);setCameraState("카메라 선택 후 연결 버튼을 눌러 주세요");}}><option value="environment">후면</option><option value="user">전면</option></select></label><label>시험 영상 열기<input type="file" accept="video/*" onChange={async e=>{const file=e.target.files?.[0];if(!file||!videoRef.current)return;stopBrowserCamera();if(localFileUrl.current)URL.revokeObjectURL(localFileUrl.current);localFileUrl.current=URL.createObjectURL(file);videoRef.current.src=localFileUrl.current;videoRef.current.loop=false;setSource("시험 MP4");setInputVersion(n=>n+1);try{await videoRef.current.play();setCameraState("미리 촬영한 영상 분석 입력");}catch{setCameraState("영상 재생 실패");}}}/></label></div>
@@ -2352,22 +2364,22 @@ function FallAlertWorkspace({
 
   return (
     <section className="fall-alert-workspace" aria-label="낙상 감지 대시보드">
-      <div className="panel room-setup"><h2>{jetsonCapture?'Jetson 촬영·감지':'병실 카메라'} · 카메라 1대로 다인실 보기</h2><div className="bed-buttons"><label>병실 번호<input value={roomId} inputMode="numeric" maxLength={4} onChange={e=>setRoomId(e.target.value.replace(/\D/g,'')||'1')}/></label><label>병실 크기<select value={roomCount} onChange={e=>{setRoomCount(Number(e.target.value));setInputVersion(n=>n+1);setDetectedAlert(false);}}>{[1,2,4,6].map(n=><option key={n} value={n}>{n}인실</option>)}</select></label></div><p>{source==='Jetson Nano'?'웹캠 → 젯슨 YOLOv8-Pose 분석 → Tailscale → 이 웹사이트의 영상·알림. 젯슨에 저장된 침대 구역을 사용하며, 아래 화면에서 보정할 수 있습니다.':'카메라 → 이 촬영 기기의 자세 분석 → 알림 서버 → 수신 PC. 실제 감지는 사람 확인을 돕는 시연 기능입니다.'}</p></div>
+      <div className="panel room-setup"><h2>{jetsonCapture?'Jetson 촬영·감지':'병실 카메라'} · 카메라 1대로 다인실 보기</h2><div className="bed-buttons"><label>병실 번호<input value={roomId} inputMode="numeric" maxLength={4} onChange={e=>setRoomId(e.target.value.replace(/\D/g,'')||'1')}/></label><label>병실 크기<select value={roomCount} onChange={e=>{setRoomCount(Number(e.target.value));setInputVersion(n=>n+1);setDetectedAlert(false);}}>{[1,2,4,6].map(n=><option key={n} value={n}>{displayText(n)}인실</option>)}</select></label></div><p>{source==='Jetson Nano'?'웹캠 → 젯슨 YOLOv8-Pose 분석 → Tailscale → 이 웹사이트의 영상·알림. 젯슨에 저장된 침대 구역을 사용하며, 아래 화면에서 보정할 수 있습니다.':'카메라 → 이 촬영 기기의 자세 분석 → 알림 서버 → 수신 PC. 실제 감지는 사람 확인을 돕는 시연 기능입니다.'}</p></div>
       <div className={`fall-alert-banner${detectedAlert ? "" : " is-normal"}`}>
         <span className="fall-alert-icon" aria-hidden="true">!</span>
-        <div><strong>{detectedAlert ? (source === "SAMPLE 영상" ? "가상 AI 시연 · 낙상 의심 알림" : "낙상 의심 알림") : "이 화면에서 새 낙상 의심 판정 없음"}</strong><small>사람이 확인하기 전까지는 낙상 의심 상태입니다.</small></div>
+        <div><strong>{displayText(detectedAlert ? (source === "SAMPLE 영상" ? "가상 AI 시연 · 낙상 의심 알림" : "낙상 의심 알림") : "이 화면에서 새 낙상 의심 판정 없음")}</strong><small>사람이 확인하기 전까지는 낙상 의심 상태입니다.</small></div>
         <button onClick={onAlerts}>{detectedAlert ? "확인 필요" : "알림 기록 보기"}</button>
       </div>
       <div className="fall-alert-grid">
         <section className="panel camera-panel compact-camera-panel">
-          <div className="panel-head"><div><span className="section-kicker">LIVE CAMERA</span><h2>카메라 화면</h2></div><span className="camera-status"><i /> {source==='Jetson Nano'?'아래 젯슨 연결 상태 확인':cameraState}</span></div>
+          <div className="panel-head"><div><span className="section-kicker">LIVE CAMERA</span><h2>카메라 화면</h2></div><span className="camera-status"><i /> {displayText(source==='Jetson Nano'?'아래 젯슨 연결 상태 확인':cameraState)}</span></div>
           {source==='Jetson Nano'&&<JetsonEdge connectionControls={connectionControls} key={`${roomId}:${roomCount}`} roomId={roomId} count={roomCount} visible={cameraVisible} onAlert={()=>setDetectedAlert(true)}/>}
           {<div hidden={source==='Jetson Nano'}><RoomAnalysis connectionControls={connectionControls} virtualScenes={virtualScenes} key={`${roomId}:${roomCount}`} visible={cameraVisible} videoRef={videoRef} sourceKey={`${source}:${facing}:${inputVersion}:${virtualView}`} roomId={roomId} count={roomCount} jetson={jetsonCapture} simulation={source==='SAMPLE 영상'} view={virtualView} onAlert={()=>setDetectedAlert(true)}>{source==='SAMPLE 영상'&&<VirtualCamera onScenes={setVirtualScenes} key={`${virtualView}:${roomCount}:${inputVersion}`} view={virtualView} count={roomCount} videoRef={videoRef} onReady={()=>setCameraState('가상 영상 연결됨')}/>}</RoomAnalysis></div>}
-          <p className="camera-note">스마트폰은 촬영용 URL로, Jetson Nano는 등록된 Tailscale 계정으로 로그인하면 자동 연결됩니다. 장치가 없으면 SAMPLE 영상을 선택하세요.</p>
+          <p className="camera-note">스마트폰은 촬영용 URL로, Jetson Nano는 등록된 Tailscale 계정으로 로그인하면 자동 연결됩니다. 장치가 없으면 영상을 선택하세요.</p>
         </section>
         <div className="fall-side-stack">
-          <section className="panel"><div className="panel-head"><div><span className="section-kicker">PATIENT / DEVICE</span><h2>SAMPLE 환자·장치 상태</h2></div></div><div className="device-status-list"><div><b>101호</b><span className="state good">정상</span><small>카메라 01 · 온라인</small></div><div><b>102호</b><span className="state danger">낙상 의심</span><small>카메라 02 · 확인 필요</small></div><div><b>103호</b><span className="state">오프라인</span><small>카메라 03 · 연결 대기</small></div></div></section>
-          <section className="panel"><div className="panel-head"><div><span className="section-kicker">FALL ALERT LOG</span><h2>SAMPLE 낙상 알림 기록</h2></div><button className="text-button" onClick={onAlerts}>전체 보기 <I n="arrow" /></button></div><NoticeList alarms={activeAlarms.slice(0, 4)} patients={[]} onAck={() => undefined} userEmail="SAMPLE 사용자" /></section>
+          <section className="panel"><div className="panel-head"><div><span className="section-kicker">PATIENT / DEVICE</span><h2>환자·장치 상태</h2></div></div><div className="device-status-list"><div><b>101호</b><span className="state good">정상</span><small>카메라 01 · 온라인</small></div><div><b>102호</b><span className="state danger">낙상 의심</span><small>카메라 02 · 확인 필요</small></div><div><b>103호</b><span className="state">오프라인</span><small>카메라 03 · 연결 대기</small></div></div></section>
+          <section className="panel"><div className="panel-head"><div><span className="section-kicker">FALL ALERT LOG</span><h2>낙상 알림 기록</h2></div><button className="text-button" onClick={onAlerts}>전체 보기 <I n="arrow" /></button></div><NoticeList alarms={activeAlarms.slice(0, 4)} patients={[]} onAck={() => undefined} userEmail="SAMPLE 사용자" /></section>
         </div>
       </div>
     </section>
@@ -2392,7 +2404,7 @@ function CareFlowDesignDashboard({
   return (
     <section className="design-dashboard" aria-label="CareFlow 운영 대시보드">
       <div className="design-welcome">
-        <div><span className="section-kicker">CARE MONITORING · SAMPLE</span><h2>Dashboard</h2><p>환자와 병동의 안전 상태를 한눈에 확인하세요.</p></div>
+        <div><span className="section-kicker">CARE MONITORING · </span><h2>Dashboard</h2><p>환자와 병동의 안전 상태를 한눈에 확인하세요.</p></div>
         <button className="design-primary" onClick={() => onTab("camera")}><span>＋</span> Camera 열기</button>
         <button className="design-outline" onClick={() => onTab("input")}>데이터 입력</button>
       </div>
@@ -2400,13 +2412,13 @@ function CareFlowDesignDashboard({
         <article className="design-kpi featured"><span>전체 환자</span><strong>{store.patients.length}</strong><small>+5 이번 달</small></article>
         <article className="design-kpi"><span>활성 알림</span><strong>{activeAlarms.length}</strong><small>확인 필요</small></article>
         <article className="design-kpi"><span>운영 병동</span><strong>{wards.length}</strong><small>모니터링 중</small></article>
-        <article className="design-kpi"><span>병상 사용률</span><strong>{occupancy}%</strong><small>총 {totalBeds}병상</small></article>
+        <article className="design-kpi"><span>병상 사용률</span><strong>{displayText(occupancy)}%</strong><small>총 {displayText(totalBeds)}병상</small></article>
       </div>
       <div className="design-columns">
-        <section className="design-card analytics-card"><div className="design-card-head"><h3>병동 운영 현황</h3><button onClick={() => onTab("patients")}>지도 보기 ↗</button></div><div className="design-bars">{wards.map((ward, index) => <div className="design-bar-item" key={ward}><div className={`design-bar bar-${index}`} style={{height: `${42 + (index % 4) * 17}%`}} /><span>{ward.replace("병동", "")}</span></div>)}</div><div className="design-legend"><span><i className="legend-green"/> 정상 모니터링</span><span><i className="legend-dark"/> 주의 확인</span></div></section>
-        <section className="design-card reminder-card"><div className="design-card-head"><h3>빠른 작업</h3><button onClick={() => onTab("alarms")}>전체 보기 ↗</button></div><strong>{activeAlarms.length ? "확인이 필요한 알림이 있습니다" : "새로운 알림이 없습니다"}</strong><p>{activeAlarms.length ? "알림 센터에서 환자 상태를 확인해 주세요." : "현재 모든 SAMPLE 모니터링이 정상입니다."}</p><button className="design-primary full" onClick={() => onTab(activeAlarms.length ? "alarms" : "patients")}>{activeAlarms.length ? "알림 확인하기" : "환자 목록 보기"}</button></section>
-        <section className="design-card patient-summary"><div className="design-card-head"><h3>최근 환자</h3><button onClick={() => onTab("patients")}>전체 보기 ↗</button></div>{store.patients.slice(0, 5).map((patient, index) => <button className="design-patient" key={patient.id} onClick={() => onTab("patients")}><i className={`patient-dot ${colors[index % colors.length]}`}/><span><b>{patient.display_name}</b><small>{patient.ward} · {patient.room} · {patient.bed}</small></span><em>{activeAlarms.some(a => a.patient_id === patient.id) ? "주의" : "정상"}</em></button>)}{!store.patients.length && <p className="design-empty">표시할 SAMPLE 환자가 없습니다.</p>}</section>
-        <section className="design-card progress-card"><div className="design-card-head"><h3>오늘의 안전 지표</h3><span className="design-date">SAMPLE</span></div><div className="ring-progress" style={{"--progress": `${Math.max(12, 100 - activeAlarms.length * 12)}%`} as React.CSSProperties}><strong>{Math.max(12, 100 - activeAlarms.length * 12)}<small>%</small></strong></div><div className="design-legend"><span><i className="legend-green"/> 정상</span><span><i className="legend-light"/> 확인 대기</span></div></section>
+        <section className="design-card analytics-card"><div className="design-card-head"><h3>병동 운영 현황</h3><button onClick={() => onTab("patients")}>지도 보기 ↗</button></div><div className="design-bars">{wards.map((ward, index) => <div className="design-bar-item" key={ward}><div className={`design-bar bar-${index}`} style={{height: `${42 + (index % 4) * 17}%`}} /><span>{displayText(ward.replace("병동", ""))}</span></div>)}</div><div className="design-legend"><span><i className="legend-green"/> 정상 모니터링</span><span><i className="legend-dark"/> 주의 확인</span></div></section>
+        <section className="design-card reminder-card"><div className="design-card-head"><h3>빠른 작업</h3><button onClick={() => onTab("alarms")}>전체 보기 ↗</button></div><strong>{activeAlarms.length ? "확인이 필요한 알림이 있습니다" : "새로운 알림이 없습니다"}</strong><p>{displayText(activeAlarms.length ? "알림 센터에서 환자 상태를 확인해 주세요." : "현재 모든 SAMPLE 모니터링이 정상입니다.")}</p><button className="design-primary full" onClick={() => onTab(activeAlarms.length ? "alarms" : "patients")}>{activeAlarms.length ? "알림 확인하기" : "환자 목록 보기"}</button></section>
+        <section className="design-card patient-summary"><div className="design-card-head"><h3>최근 환자</h3><button onClick={() => onTab("patients")}>전체 보기 ↗</button></div>{store.patients.slice(0, 5).map((patient, index) => <button className="design-patient" key={patient.id} onClick={() => onTab("patients")}><i className={`patient-dot ${colors[index % colors.length]}`}/><span><b>{displayText(patient.display_name)}</b><small>{displayText(patient.ward)} · {displayText(patient.room)} · {displayText(patient.bed)}</small></span><em>{activeAlarms.some(a => a.patient_id === patient.id) ? "주의" : "정상"}</em></button>)}{!store.patients.length && <p className="design-empty">표시할 환자가 없습니다.</p>}</section>
+        <section className="design-card progress-card"><div className="design-card-head"><h3>오늘의 안전 지표</h3><span className="design-date"></span></div><div className="ring-progress" style={{"--progress": `${Math.max(12, 100 - activeAlarms.length * 12)}%`} as React.CSSProperties}><strong>{displayText(Math.max(12, 100 - activeAlarms.length * 12))}<small>%</small></strong></div><div className="design-legend"><span><i className="legend-green"/> 정상</span><span><i className="legend-light"/> 확인 대기</span></div></section>
       </div>
     </section>
   );
@@ -2534,7 +2546,7 @@ function AccountWorkspace({
   return (
     <section className="account-workspace">
       <section className="panel">
-        <Title ey="SAMPLE ACCOUNT" title="SAMPLE 계정 관리" />
+        <Title ey="SAMPLE ACCOUNT" title="계정 관리" />
         <p className="muted">
           Dashboard2 전용 계정 정보와 보안 설정을 관리합니다. 원본 CareFlow
           사이트와 계정·DB를 공유하지 않습니다.
@@ -2632,7 +2644,7 @@ function AccountWorkspace({
           role="status"
           aria-live="polite"
         >
-          {message}
+          {displayText(message)}
         </p>
       )}
       {isAdmin && <AdminWorkspace userId={userId} />}
@@ -2882,7 +2894,7 @@ function AdminWorkspace({ userId }: { userId: string }) {
             className={message.includes("실패") ? "form-error" : "form-success"}
             role="status"
           >
-            {message}
+            {displayText(message)}
           </p>
         )}
         <div className="table-wrap">
@@ -2955,7 +2967,7 @@ function AdminWorkspace({ userId }: { userId: string }) {
         </p>
         {accountMessage && (
           <p className={accountMessage.includes("실패") ? "form-error" : "form-success"} role="status">
-            {accountMessage}
+            {displayText(accountMessage)}
           </p>
         )}
         <div className="table-wrap">
@@ -2984,7 +2996,7 @@ function AdminWorkspace({ userId }: { userId: string }) {
                         {account.banned && <span className="state warn">로그인 정지</span>}
                       </div>
                     </td>
-                    <td>{account.last_sign_in_at ? new Date(account.last_sign_in_at).toLocaleString("ko-KR") : "로그인 기록 없음"}</td>
+                    <td>{displayText(account.last_sign_in_at ? new Date(account.last_sign_in_at).toLocaleString("ko-KR") : "로그인 기록 없음")}</td>
                     <td>
                       <div className="row-actions">
                         <button
@@ -3101,14 +3113,14 @@ function Dashboard({
             <I n="home" />
           </span>
           <div>
-            <b>{room.label}</b>
+            <b>{displayText(room.label)}</b>
             <small className="zone-card-detail">
-              <span>SAMPLE 환자 {room.count}/{room.beds}명</span>
-              <span>MOCKUP 센서</span>
+              <span>환자 {room.count}/{room.beds}명</span>
+              <span>센서</span>
             </small>
           </div>
           <span className={`state ${room.risk}`}>
-            {room.risk === "danger" ? "SAMPLE 주의" : "SAMPLE 정상"}
+            {displayText(room.risk === "danger" ? "SAMPLE 주의" : "SAMPLE 정상")}
           </span>
         </button>
       ))}
@@ -3116,12 +3128,12 @@ function Dashboard({
   );
   const floorMap = (
     <section className="panel floor-map">
-      <Title ey="SAMPLE FLOOR MAP" title="SAMPLE 2D 병동 지도" />
+      <Title ey="SAMPLE FLOOR MAP" title="2D 병동 지도" />
       <p className="muted">
-        SAMPLE 병동을 선택하면 해당 병동의 2D 배치와 병실 상태를 확인할 수 있습니다.
+        병동을 선택하면 해당 병동의 2D 배치와 병실 상태를 확인할 수 있습니다.
       </p>
       <p className="ward-map-summary">4인실 3개 · 6인실 2개 · 총 24병상</p>
-      <div className="ward-map-tabs" role="tablist" aria-label="SAMPLE 병동 지도 선택">
+      <div className="ward-map-tabs" role="tablist" aria-label="병동 지도 선택">
         {wardMapDefinitions.map((ward) => (
           <button
             key={ward.id}
@@ -3131,25 +3143,25 @@ function Dashboard({
             className={activeWardMap.id === ward.id ? "active" : ""}
             onClick={() => setSelectedWardMap(ward.id)}
           >
-            {ward.label}
+            {displayText(ward.label)}
           </button>
         ))}
       </div>
       <div className="map-legend">
         <span>
           <i className="legend-dot good" />
-          SAMPLE 정상
+          정상
         </span>
         <span>
           <i className="legend-dot warn" />
-          SAMPLE 주의
+          주의
         </span>
         <span>
           <i className="legend-dot danger" />
-          SAMPLE 낙상위험
+          낙상위험
         </span>
       </div>
-      <div className="ward-map-canvas" aria-label={`${activeWardMap.label} SAMPLE 2D 지도`}>
+      <div className="ward-map-canvas" aria-label={displayText(`${activeWardMap.label} SAMPLE 2D 지도`)}>
         <div className="ward-map-corridor" aria-hidden="true" />
         <div className="ward-map-room-grid">
           {activeWardMap.rooms.map((room) => {
@@ -3163,15 +3175,15 @@ function Dashboard({
                 type="button"
                 className={`ward-map-room ${roomInfo?.risk === "danger" ? "danger" : ""}`}
                 onClick={() => onTab("emr")}
-                aria-label={`${activeWardMap.label} ${room} SAMPLE 병실 보기`}
+                aria-label={displayText(`${activeWardMap.label} ${room} SAMPLE 병실 보기`)}
               >
-                <b>{room}</b>
-                <small>{roomInfo ? `SAMPLE ${roomInfo.count}/${roomInfo.beds}명` : "SAMPLE 상태 확인"}</small>
-                <span className="ward-map-patients" aria-label={`${room} SAMPLE 환자 ${roomPatients.length}명`}>
+                <b>{displayText(room)}</b>
+                <small>{displayText(roomInfo ? `SAMPLE ${roomInfo.count}/${roomInfo.beds}명` : "SAMPLE 상태 확인")}</small>
+                <span className="ward-map-patients" aria-label={displayText(`${room} SAMPLE 환자 ${roomPatients.length}명`)}>
                   {roomPatients.map((patient) => (
-                    <span className="ward-map-patient" key={patient.id} title={`${patient.display_name} · ${patient.bed}번`}>
+                    <span className="ward-map-patient" key={patient.id} title={displayText(`${patient.display_name} · ${patient.bed}번`)}>
                       <I n="user" />
-                      <span>{patient.bed.replace(/\D/g, "")}번</span>
+                      <span>{displayText(patient.bed.replace(/\D/g, ""))}번</span>
                     </span>
                   ))}
                   {!roomPatients.length && <span className="ward-map-empty">빈 침상</span>}
@@ -3180,11 +3192,11 @@ function Dashboard({
             );
           })}
         </div>
-        <div className="ward-map-service nurse-station">{activeWardMap.nurseStation}</div>
-        <div className="ward-map-service">SAMPLE 공용 휴게실</div>
-        <div className="ward-map-entrance">입구 · SAMPLE 엘리베이터</div>
+        <div className="ward-map-service nurse-station">{displayText(activeWardMap.nurseStation)}</div>
+        <div className="ward-map-service">공용 휴게실</div>
+        <div className="ward-map-entrance">입구 · 엘리베이터</div>
       </div>
-      <p className="map-footnote">실제 도면·위치 기반 인터랙션은 SAMPLE 발표 범위에서 제외됩니다.</p>
+      <p className="map-footnote">실제 도면·위치 기반 인터랙션은 발표 범위에서 제외됩니다.</p>
     </section>
   );
   if (tab === "qr")
@@ -3232,25 +3244,25 @@ function Dashboard({
         <div className="kpi-grid">
           <Metric
             icon="alert"
-            label="SAMPLE 활성 안전 알림"
+            label="활성 안전 알림"
             value={String(activeAlarms.length)}
             tone="red"
           />
           <Metric
             icon="patient"
-            label="SAMPLE 모니터링 환자"
+            label="모니터링 환자"
             value={`SAMPLE ${allStore.patients.length}`}
             tone="blue"
           />
           <Metric
             icon="wifi"
-            label="SAMPLE 연결 데이터"
+            label="연결 데이터"
             value={`SAMPLE ${allStore.patients.length}/SAMPLE`}
             tone="mint"
           />
           <Metric
             icon="check"
-            label="SAMPLE 조치 완료"
+            label="조치 완료"
             value={`SAMPLE ${Math.max(0, 100 - activeAlarms.length * 10)}%`}
             tone="amber"
           />
@@ -3261,7 +3273,7 @@ function Dashboard({
               ey="SAMPLE 실시간 감지"
               title={
                 <>
-                  SAMPLE 알림 센터{" "}
+                  알림 센터{" "}
                   <b className="count-badge">{activeAlarms.length}</b>
                 </>
               }
@@ -3283,47 +3295,47 @@ function Dashboard({
             />
           </section>
           <section className="panel">
-            <Title ey="SAMPLE 현재 근무자" title="SAMPLE 간호 스테이션" />
+            <Title ey="SAMPLE 현재 근무자" title="간호 스테이션" />
             <div className="staff-mini">
               {allStore.staff.map((person) => (
                 <div className="staff-row" key={person.id}>
                   <span className="avatar">
-                    {person.display_name.slice(-1)}
+                    {displayText(person.display_name.slice(-1))}
                   </span>
                   <div>
-                    <b>{person.display_name}</b>
-                    <small>SAMPLE {person.role} · MOCKUP 병동</small>
+                    <b>{displayText(person.display_name)}</b>
+                    <small>{displayText(person.role)} · 병동</small>
                   </div>
                   <span className={`duty ${person.active ? "on" : "break"}`}>
-                    {person.active ? "SAMPLE 근무중" : "SAMPLE 휴게"}
+                    {displayText(person.active ? "SAMPLE 근무중" : "SAMPLE 휴게")}
                   </span>
                 </div>
               ))}
             </div>
             <button className="wide-soft-button" onClick={() => onTab("input")}>
-              SAMPLE 정보 입력 <I n="arrow" />
+              정보 입력 <I n="arrow" />
             </button>
           </section>
         </div>
         <section className="panel">
           <Title
             ey="SAMPLE 병동 현황"
-            title="SAMPLE 구역별 안전 상태"
+            title="구역별 안전 상태"
             action={
               <button
                 className="outline-button"
                 onClick={() => onTab("patients")}
               >
-                SAMPLE 병동 지도
+                병동 지도
               </button>
             }
           />
-          {roomCards}
+          {displayText(roomCards)}
         </section>
         <section className="panel">
           <Title
             ey="SAMPLE 환자 정보"
-            title="SAMPLE 환자별 핵심 정보"
+            title="환자별 핵심 정보"
             action={
               <button
                 className="outline-button"
@@ -3360,78 +3372,78 @@ function Dashboard({
       <>
         <div className="overview-cards">
           <section className="panel summary-card">
-            <span className="section-kicker">SAMPLE 병동 전체 종합 현황</span>
+            <span className="section-kicker">병동 전체 종합 현황</span>
             <b className="summary-number">{allStore.patients.length}명</b>
-            <small>SAMPLE 총 환자 수 / 24병상</small>
+            <small>총 환자 수 / 24병상</small>
             <div className="summary-lines">
               <span>
-                SAMPLE 재원율{" "}
-                <b>{Math.round((allStore.patients.length / 24) * 100)}%</b>
+                재원율{" "}
+                <b>{displayText(Math.round((allStore.patients.length / 24) * 100))}%</b>
               </span>
               <span>
-                SAMPLE 주의 환자 <b>{activeAlarms.length}명</b>
+                주의 환자 <b>{activeAlarms.length}명</b>
               </span>
             </div>
           </section>
           <section className="panel summary-card">
-            <span className="section-kicker">SAMPLE 실시간 안전 상태</span>
+            <span className="section-kicker">실시간 안전 상태</span>
             <b className="summary-number">{activeAlarms.length}건</b>
-            <small>SAMPLE 미조치 알림</small>
+            <small>미조치 알림</small>
             <div className="summary-lines">
               <span>
-                SAMPLE 수액 기록 <b>{allStore.infusions.length}건</b>
+                수액 기록 <b>{allStore.infusions.length}건</b>
               </span>
               <span>
-                SAMPLE 복약 기록 <b>{allStore.medications.length}건</b>
+                복약 기록 <b>{allStore.medications.length}건</b>
               </span>
             </div>
           </section>
           <section className="panel summary-card">
-            <span className="section-kicker">SAMPLE 구역별 가동률</span>
+            <span className="section-kicker">구역별 가동률</span>
             <b className="summary-number">
               {allStore.staff.filter((person) => person.active).length}명
             </b>
-            <small>SAMPLE 현재 근무 인력</small>
+            <small>현재 근무 인력</small>
             <div className="summary-lines">
               {rooms.map((room) => (
                 <span key={room.room}>
-                  {room.label}{" "}
-                  <b>{Math.round((room.count / room.beds) * 100)}%</b>
+                  {displayText(room.label)}{" "}
+                  <b>{displayText(Math.round((room.count / room.beds) * 100))}%</b>
                 </span>
               ))}
             </div>
           </section>
           <section className="panel summary-card">
-            <span className="section-kicker">SAMPLE 긴급 상황 링크</span>
+            <span className="section-kicker">긴급 상황 링크</span>
             <b className="summary-number">{activeAlarms.length}건</b>
-            <small>SAMPLE 확인 필요 알림</small>
+            <small>확인 필요 알림</small>
             <button
               className="wide-soft-button"
               onClick={() => onTab("patients")}
             >
-              SAMPLE 병동 지도 열기 <I n="arrow" />
+              병동 지도 열기 <I n="arrow" />
             </button>
           </section>
         </div>
         <section className="panel">
           <Title
             ey="SAMPLE 구역별 현황 요약"
-            title="SAMPLE 5개 병실 가동 현황"
+            title="5개 병실 가동 현황"
           />
-          {roomCards}
+          {displayText(roomCards)}
         </section>
       </>
     );
   if (tab === "floor-map")
     return (
       <div className="floor-layout">
-        <div>{floorMap}</div>
+        <div>{displayText(floorMap)}</div>
         <section className="panel">
           <Title
             ey="SAMPLE 실시간 알림"
             title={
               <>
-                SAMPLE 미조치 알림{" "}
+                미조치 알림{" "}
                 <b className="count-badge">{activeAlarms.length}</b>
               </>
             }
@@ -3450,7 +3462,7 @@ function Dashboard({
   if (tab === "patients")
     return (
       <div className="patients-with-floor-map">
-        {floorMap}
+        {displayText(floorMap)}
         <PatientWorkspace
           patients={store.patients}
           allStore={allStore}
@@ -3467,18 +3479,18 @@ function Dashboard({
         <section className="panel">
           <Title
             ey="SAMPLE STAFF"
-            title={`가상 근무 인력 ${allStore.staff.length}명 · 간호사 ${allStore.staff.filter(p=>p.role==='간호사').length}명 · 의사 ${allStore.staff.filter(p=>p.role==='의사').length}명`}
+            title={displayText(`가상 근무 인력 ${allStore.staff.length}명 · 간호사 ${allStore.staff.filter(p=>p.role==='간호사').length}명 · 의사 ${allStore.staff.filter(p=>p.role==='의사').length}명`)}
           />
           <div className="staff-list">
             {allStore.staff.map((person) => (
               <div className="staff-row large" key={person.id}>
-                <span className="avatar">{person.display_name.slice(-1)}</span>
+                <span className="avatar">{displayText(person.display_name.slice(-1))}</span>
                 <div>
-                  <b>{person.display_name}</b>
-                  <small>{person.hospital_name} · {person.role} · SAMPLE</small>
+                  <b>{displayText(person.display_name)}</b>
+                  <small>{displayText(person.hospital_name)} · {displayText(person.role)} · </small>
                 </div>
                 <span className={`duty ${person.active ? "on" : "break"}`}>
-                  {person.active ? "SAMPLE 근무중" : "SAMPLE 휴게"}
+                  {displayText(person.active ? "SAMPLE 근무중" : "SAMPLE 휴게")}
                 </span>
               </div>
             ))}
@@ -3486,7 +3498,7 @@ function Dashboard({
         </section>
         <div>
           <section className="panel">
-            <Title ey="SAMPLE INFO DESK" title="SAMPLE 층별 인포데스크" />
+            <Title ey="SAMPLE INFO DESK" title="층별 인포데스크" />
             {[
               ["SAMPLE 1층", "SAMPLE 101·102·103호"],
               ["SAMPLE 2층", "SAMPLE 201·202호"],
@@ -3494,29 +3506,29 @@ function Dashboard({
               <div className="contact info-desk-contact" key={floor}>
                 <div>
                   <b>
-                    <span>{floor}</span>
-                    <span>{ward}</span>
+                    <span>{displayText(floor)}</span>
+                    <span>{displayText(ward)}</span>
                   </b>
-                  <small>SAMPLE 담당 간호사</small>
+                  <small>담당 간호사</small>
                 </div>
-                <strong>SAMPLE 내선</strong>
+                <strong>내선</strong>
               </div>
             ))}
           </section>
           <section className="panel">
-            <Title ey="SAMPLE EMERGENCY" title="SAMPLE 비상 연락망" />
+            <Title ey="SAMPLE EMERGENCY" title="비상 연락망" />
             {sampleContacts.map(([department, name, phone]) => (
               <div className="contact emergency-contact" key={department}>
                 <div className="emergency-contact-details">
                   <b>
-                    <span>{department}</span>
-                    <span>{name}</span>
+                    <span>{displayText(department)}</span>
+                    <span>{displayText(name)}</span>
                   </b>
-                  <small>SAMPLE 발표용 연락 정보</small>
+                  <small>발표용 연락 정보</small>
                 </div>
                 <strong className="emergency-contact-phone">
-                  <span>SAMPLE</span>
-                  <span>{phone.replace(/^SAMPLE\s+/, "")}</span>
+                  <span></span>
+                  <span>{displayText(phone.replace(/^SAMPLE\s+/, ""))}</span>
                 </strong>
               </div>
             ))}
@@ -3547,9 +3559,9 @@ function Dashboard({
   if (tab === "audit")
     return (
       <section className="panel">
-        <Title ey="SAMPLE AUDIT LOG" title="SAMPLE 감사로그" />
+        <Title ey="SAMPLE AUDIT LOG" title="감사로그" />
         <p className="muted">
-          SAMPLE/MOCKUP 작업 이력은 이 화면에서 확인합니다.
+          작업 이력은 이 화면에서 확인합니다.
         </p>
         <div className="table-wrap">
           <table>
@@ -3562,9 +3574,9 @@ function Dashboard({
             </thead>
             <tbody>
               <tr>
-                <td>{when(new Date().toISOString())}</td>
-                <td>SAMPLE Dashboard2 메뉴 라우팅</td>
-                <td>SAMPLE 정상</td>
+                <td>{displayText(when(new Date().toISOString()))}</td>
+                <td>Dashboard2 메뉴 라우팅</td>
+                <td>정상</td>
               </tr>
             </tbody>
           </table>
@@ -3779,7 +3791,7 @@ function ShiftHandoffBoard({ store }: { store: Store }) {
     const url = URL.createObjectURL(blob);
     const anchor = document.createElement("a");
     anchor.href = url;
-    anchor.download = `SAMPLE_CareFlow_${shift}_인수인계장.xlsx`;
+    anchor.download = `CareFlow_${shift}_인수인계장.xlsx`;
     anchor.click();
     URL.revokeObjectURL(url);
     setMessage("SAMPLE 교대 인수인계장 XLSX 다운로드를 시작했습니다.");
@@ -3788,12 +3800,12 @@ function ShiftHandoffBoard({ store }: { store: Store }) {
     <div className="handoff-workspace">
       <section className={`panel shift-banner ${info.className}`}>
         <div>
-          <span className="section-kicker">SAMPLE SHIFT HANDOFF BOARD</span>
+          <span className="section-kicker">SHIFT HANDOFF BOARD</span>
           <h2>
-            {info.icon} {info.label} 인수인계 보드
+            {displayText(info.icon)} {displayText(info.label)} 인수인계 보드
           </h2>
           <p>
-            {info.time} · 현재 시간에 맞춰 자동 선택됨 ·{" "}
+            {displayText(info.time)} · 현재 시간에 맞춰 자동 선택됨 ·{" "}
             {locked[shift] ? "최종 승인 잠금" : "작성 가능"}
           </p>
         </div>
@@ -3819,8 +3831,8 @@ function ShiftHandoffBoard({ store }: { store: Store }) {
               }
               onClick={() => setShift(item)}
             >
-              {shiftInfo[item].icon} {item}
-              <small>{shiftInfo[item].time}</small>
+              {displayText(shiftInfo[item].icon)} {displayText(item)}
+              <small>{displayText(shiftInfo[item].time)}</small>
             </button>
           ))}
         </div>
@@ -3833,7 +3845,7 @@ function ShiftHandoffBoard({ store }: { store: Store }) {
                   className={quickFilter === item ? "active" : ""}
                   onClick={() => setQuickFilter(item)}
                 >
-                  {item}
+                  {displayText(item)}
                 </button>
               ),
             )}
@@ -3843,16 +3855,16 @@ function ShiftHandoffBoard({ store }: { store: Store }) {
             disabled={locked[shift]}
             onClick={() => void signOff()}
           >
-            {locked[shift]
+            {displayText(locked[shift]
               ? "🔒 인수인계 잠금 완료"
-              : `✅ ${shift} 근무 인수인계 완료 승인`}
+              : `✅ ${shift} 근무 인수인계 완료 승인`)}
           </button>
         </div>
         {message && (
           <p
             className={message.includes("실패") ? "form-error" : "form-success"}
           >
-            {message}
+            {displayText(message)}
           </p>
         )}
         <div className="table-wrap handoff-table">
@@ -3885,12 +3897,12 @@ function ShiftHandoffBoard({ store }: { store: Store }) {
                 return (
                   <tr key={patient.id}>
                     <td>
-                      <b>{patient.room}호</b>
-                      <small>{patient.bed}번</small>
+                      <b>{displayText(patient.room)}호</b>
+                      <small>{displayText(patient.bed)}번</small>
                     </td>
                     <td>
-                      <b>{patient.display_name}</b>
-                      <small>{patient.patient_code}</small>
+                      <b>{displayText(patient.display_name)}</b>
+                      <small>{displayText(patient.patient_code)}</small>
                     </td>
                     <td>
                       <span
@@ -3919,12 +3931,12 @@ function ShiftHandoffBoard({ store }: { store: Store }) {
                                   }
                                   onBlur={() => void saveDraft(patient)}
                                   placeholder={
-                                    locked[shift]
+                                    displayText(locked[shift]
                                       ? "잠금된 인계입니다"
-                                      : "SAMPLE 특이사항을 입력하세요"
+                                      : "SAMPLE 특이사항을 입력하세요")
                                   }
                                   disabled={locked[shift]}
-                                  aria-label={`${patient.display_name} ${column} 인계`}
+                                  aria-label={displayText(`${patient.display_name} ${column} 인계`)}
                                 />
                                 <button
                                   className="outline-button mini"
@@ -3936,7 +3948,7 @@ function ShiftHandoffBoard({ store }: { store: Store }) {
                               </>
                             ) : (
                               <span>
-                                {columnNote?.content ?? "SAMPLE 특이사항 없음"}
+                                {displayText(columnNote?.content ?? "SAMPLE 특이사항 없음")}
                               </span>
                             )}
                           </td>
@@ -3954,7 +3966,7 @@ function ShiftHandoffBoard({ store }: { store: Store }) {
             금일 총원: <b>{store.patients.length}명</b>
           </span>
           <span>
-            현재 필터: <b>{quickFilter}</b>
+            현재 필터: <b>{displayText(quickFilter)}</b>
           </span>
           <span>
             미입력 병실:{" "}
@@ -4188,10 +4200,9 @@ function ExcelWorkspace({
   return (
     <div className="excel-workspace">
       <section className="panel">
-        <Title ey="SAMPLE EXCEL WORKSPACE" title="SAMPLE 엑셀 작업공간" />
+        <Title ey="SAMPLE EXCEL WORKSPACE" title="엑셀 작업공간" />
         <p className="muted">
-          실제 환자·수납 정보는 입력하지 않습니다. 생성하는 모든 XLSX에는 SAMPLE
-          / MOCKUP 표시와 생성 일시·마지막 편집 일시가 포함됩니다.
+          실제 환자·수납 정보는 입력하지 않습니다. 생성하는 모든 XLSX에는 표시와 생성 일시·마지막 편집 일시가 포함됩니다.
         </p>
         <div className="export-type-grid">
           {(Object.keys(exportLabels) as SampleWorkbookType[]).map((type) => (
@@ -4200,25 +4211,25 @@ function ExcelWorkspace({
               className={kind === type ? "export-type active" : "export-type"}
               onClick={() => setKind(type)}
             >
-              <b>{exportLabels[type]}</b>
+              <b>{displayText(exportLabels[type])}</b>
               <small>
-                {type === "physical_therapy"
+                {displayText(type === "physical_therapy"
                   ? "SAMPLE 월~금 · 6베드 · 8타임 · 중복 확인"
                   : type === "billing"
                     ? "SAMPLE 환자별 수납 항목·금액 표"
                     : type === "patient_status"
                       ? "SAMPLE 상태·활력징후 요약 표"
-                      : "SAMPLE 복약·수액 일정 표"}
+                      : "SAMPLE 복약·수액 일정 표")}
               </small>
             </button>
           ))}
         </div>
         <div className="excel-create-row">
           <div>
-            <b>{exportLabels[kind]}</b>
+            <b>{displayText(exportLabels[kind])}</b>
             <small>
               생성일시 및 마지막 편집일시는 같은 시각으로 기록되며, 이후 새로
-              만들면 새 SAMPLE 파일 버전으로 보관됩니다.
+              만들면 새 파일 버전으로 보관됩니다.
             </small>
           </div>
           <button
@@ -4226,14 +4237,14 @@ function ExcelWorkspace({
             disabled={saving}
             onClick={() => void createAndStore()}
           >
-            {saving ? "SAMPLE 생성·저장 중…" : "SAMPLE XLSX 생성·저장"}
+            {displayText(saving ? "SAMPLE 생성·저장 중…" : "SAMPLE XLSX 생성·저장")}
           </button>
         </div>
         {message && (
           <p
             className={message.includes("실패") ? "form-error" : "form-success"}
           >
-            {message}
+            {displayText(message)}
           </p>
         )}
       </section>
@@ -4241,7 +4252,7 @@ function ExcelWorkspace({
         <section className="panel">
           <Title
             ey="SAMPLE THERAPY SCHEDULE"
-            title="SAMPLE 물리치료 일정 입력"
+            title="물리치료 일정 입력"
           />
           <p className="muted">
             치료 시간과 치료 베드 번호는 키보드로 직접 입력합니다. 월~금,
@@ -4249,7 +4260,7 @@ function ExcelWorkspace({
           </p>
           <form className="data-form" onSubmit={saveTherapy}>
             <label>
-              SAMPLE 치료 날짜
+              치료 날짜
               <input
                 type="date"
                 value={therapyDate}
@@ -4258,7 +4269,7 @@ function ExcelWorkspace({
               />
             </label>
             <label>
-              SAMPLE 치료 시간
+              치료 시간
               <input
                 type="time"
                 value={therapyTime}
@@ -4267,7 +4278,7 @@ function ExcelWorkspace({
               />
             </label>
             <label>
-              SAMPLE 치료 베드
+              치료 베드
               <input
                 type="number"
                 min="1"
@@ -4280,39 +4291,39 @@ function ExcelWorkspace({
               />
             </label>
             <label>
-              SAMPLE 환자
+              환자
               <select
                 value={therapyPatient}
                 onChange={(event) => setTherapyPatient(event.target.value)}
                 required
               >
-                <option value="">SAMPLE 환자 선택</option>
+                <option value="">환자 선택</option>
                 {store.patients.map((patient) => (
                   <option key={patient.id} value={patient.id}>
-                    {patient.display_name} · {patient.room}호
+                    {displayText(patient.display_name)} · {displayText(patient.room)}호
                   </option>
                 ))}
               </select>
             </label>
             <div className="full form-actions">
               <button className="primary-button" disabled={saving}>
-                {saving ? "SAMPLE 저장 중…" : "SAMPLE 치료 일정 저장"}
+                {displayText(saving ? "SAMPLE 저장 중…" : "SAMPLE 치료 일정 저장")}
               </button>
               <span className="table-note">
-                SAMPLE {therapyDate} 배정 {occupied}/48칸
+                {displayText(therapyDate)} 배정 {displayText(occupied)}/48칸
               </span>
             </div>
           </form>
         </section>
         <section className="panel">
-          <Title ey="SAMPLE BILLING INPUT" title="SAMPLE 수납 기록 입력" />
+          <Title ey="SAMPLE BILLING INPUT" title="수납 기록 입력" />
           <p className="muted">
-            발표용 SAMPLE 수납 항목만 저장하며, 생성한 수납 현황 XLSX에
+            발표용 수납 항목만 저장하며, 생성한 수납 현황 XLSX에
             반영됩니다.
           </p>
           <form className="data-form" onSubmit={saveBilling}>
             <label>
-              SAMPLE 수납 날짜
+              수납 날짜
               <input
                 type="date"
                 value={billingDate}
@@ -4321,30 +4332,30 @@ function ExcelWorkspace({
               />
             </label>
             <label>
-              SAMPLE 환자
+              환자
               <select
                 value={billingPatient}
                 onChange={(event) => setBillingPatient(event.target.value)}
                 required
               >
-                <option value="">SAMPLE 환자 선택</option>
+                <option value="">환자 선택</option>
                 {store.patients.map((patient) => (
                   <option key={patient.id} value={patient.id}>
-                    {patient.display_name} · {patient.room}호
+                    {displayText(patient.display_name)} · {displayText(patient.room)}호
                   </option>
                 ))}
               </select>
             </label>
             <label>
-              SAMPLE 수납 항목
+              수납 항목
               <input
                 required
                 name="item_name"
-                placeholder="예: SAMPLE 물리치료"
+                placeholder="예: 물리치료"
               />
             </label>
             <label>
-              SAMPLE 금액(원)
+              금액(원)
               <input
                 required
                 name="amount_won"
@@ -4356,12 +4367,12 @@ function ExcelWorkspace({
               />
             </label>
             <label className="full">
-              SAMPLE 메모
-              <input name="note" placeholder="예: SAMPLE MOCKUP 수납 완료" />
+              메모
+              <input name="note" placeholder="예: 수납 완료" />
             </label>
             <div className="full form-actions">
               <button className="primary-button" disabled={saving}>
-                {saving ? "SAMPLE 저장 중…" : "SAMPLE 수납 기록 저장"}
+                {displayText(saving ? "SAMPLE 저장 중…" : "SAMPLE 수납 기록 저장")}
               </button>
             </div>
           </form>
@@ -4370,20 +4381,20 @@ function ExcelWorkspace({
       <section className="panel">
         <Title
           ey="SAMPLE EXCEL ARCHIVE"
-          title={`SAMPLE 엑셀 보관함 (${store.exportFiles.length}개)`}
+          title={displayText(`SAMPLE 엑셀 보관함 (${store.exportFiles.length}개)`)}
         />
         <p className="muted">
-          파일은 비공개 `sample-exports` 보관함에 저장되고, 이 화면에서만 SAMPLE
+          파일은 비공개 보관함에 저장되고, 이 화면에서만
           파일 목록과 다운로드를 제공합니다.
         </p>
         <div className="table-wrap">
           <table>
             <thead>
               <tr>
-                <th>SAMPLE 파일명</th>
-                <th>SAMPLE 종류</th>
-                <th>SAMPLE 생성 일시</th>
-                <th>SAMPLE 마지막 편집 일시</th>
+                <th>파일명</th>
+                <th>종류</th>
+                <th>생성 일시</th>
+                <th>마지막 편집 일시</th>
                 <th>크기</th>
                 <th>다운로드</th>
               </tr>
@@ -4393,34 +4404,34 @@ function ExcelWorkspace({
                 store.exportFiles.map((file) => (
                   <tr key={file.id}>
                     <td>
-                      <b>{file.file_name}</b>
-                      <small>{file.note}</small>
+                      <b>{displayText(file.file_name)}</b>
+                      <small>{displayText(file.note)}</small>
                     </td>
-                    <td>{exportLabels[file.export_type]}</td>
+                    <td>{displayText(exportLabels[file.export_type])}</td>
                     <td>
-                      {koreaDate(file.created_at)}
-                      <small>{file.created_by}</small>
-                    </td>
-                    <td>
-                      {koreaDate(file.updated_at)}
-                      <small>{file.last_edited_by}</small>
+                      {displayText(koreaDate(file.created_at))}
+                      <small>{displayText(file.created_by)}</small>
                     </td>
                     <td>
-                      {Math.max(1, Math.ceil(file.file_size_bytes / 1024))} KB
+                      {displayText(koreaDate(file.updated_at))}
+                      <small>{displayText(file.last_edited_by)}</small>
+                    </td>
+                    <td>
+                      {displayText(Math.max(1, Math.ceil(file.file_size_bytes / 1024)))} KB
                     </td>
                     <td>
                       <button
                         className="outline-button"
                         onClick={() => void download(file)}
                       >
-                        SAMPLE 다운로드
+                        다운로드
                       </button>
                     </td>
                   </tr>
                 ))
               ) : (
                 <tr>
-                  <td colSpan={6}>SAMPLE MOCKUP 생성 파일이 없습니다.</td>
+                  <td colSpan={6}>생성 파일이 없습니다.</td>
                 </tr>
               )}
             </tbody>
@@ -4448,10 +4459,10 @@ function InputPanel({
   const [saving, setSaving] = useState(false);
   const patientOptions = (
     <select name="patient_id" required>
-      <option value="">SAMPLE 환자 선택</option>
+      <option value="">환자 선택</option>
       {patients.map((patient) => (
         <option value={patient.id} key={patient.id}>
-          {patient.display_name} · {patient.room}호
+          {displayText(patient.display_name)} · {displayText(patient.room)}호
         </option>
       ))}
     </select>
@@ -4564,15 +4575,15 @@ function InputPanel({
     kind === "patient" ? (
       <>
         <label>
-          SAMPLE 환자 코드
-          <input required name="patient_code" placeholder="예: SAMPLE-P-004" />
+          환자 코드
+          <input required name="patient_code" placeholder="예: -P-004" />
         </label>
         <label>
-          SAMPLE 표시 이름
+          표시 이름
           <input
             required
             name="display_name"
-            placeholder="예: SAMPLE 샘플환자 D"
+            placeholder="예: 샘플환자 D"
           />
         </label>
         <label>
@@ -4580,21 +4591,21 @@ function InputPanel({
           <input name="birth_date" type="date" />
         </label>
         <label>
-          SAMPLE 병동
-          <input required name="ward" defaultValue="SAMPLE 요양병동" />
+          병동
+          <input required name="ward" defaultValue="요양병동" />
         </label>
         <label>
-          SAMPLE 병실
+          병실
           <select required name="room">
             {roomDefinitions.map((room) => (
               <option key={room.room} value={room.room}>
-                {room.label}
+                {displayText(room.label)}
               </option>
             ))}
           </select>
         </label>
         <label>
-          SAMPLE 침상 번호
+          침상 번호
           <input
             required
             name="bed"
@@ -4607,15 +4618,15 @@ function InputPanel({
           />
         </label>
         <label>
-          SAMPLE 특이사항
-          <input name="emergency_note" placeholder="예: SAMPLE 특이사항 없음" />
+          특이사항
+          <input name="emergency_note" placeholder="예: 특이사항 없음" />
         </label>
       </>
     ) : kind === "staff" ? (
       <>
         <label>
-          SAMPLE 의료진 이름
-          <input required name="display_name" placeholder="예: SAMPLE 홍길동" />
+          의료진 이름
+          <input required name="display_name" placeholder="예: 홍길동" />
         </label>
         <label>
           직무
@@ -4632,12 +4643,12 @@ function InputPanel({
           </select>
         </label>
         <p className="muted full sample-form-note">
-          의사와 간호사 모두 SAMPLE/MOCKUP 의료진 목록으로 관리됩니다.
+          의사와 간호사 모두 의료진 목록으로 관리됩니다.
         </p>
       </>
     ) : kind === "vital" ? (
       <>
-        <label>대상 환자{patientOptions}</label>
+        <label>대상 환자{displayText(patientOptions)}</label>
         <label>
           체온(°C)
           <input
@@ -4689,19 +4700,19 @@ function InputPanel({
           />
         </label>
         <label className="full">
-          SAMPLE 메모
-          <input name="note" placeholder="예: SAMPLE 측정 기록" />
+          메모
+          <input name="note" placeholder="예: 측정 기록" />
         </label>
       </>
     ) : kind === "infusion" ? (
       <>
-        <label>대상 환자{patientOptions}</label>
+        <label>대상 환자{displayText(patientOptions)}</label>
         <label>
-          SAMPLE 수액명
+          수액명
           <input
             required
             name="fluid_name"
-            placeholder="예: SAMPLE 생리식염수"
+            placeholder="예: 생리식염수"
           />
         </label>
         <label>
@@ -4738,67 +4749,67 @@ function InputPanel({
           />
         </label>
         <label>
-          SAMPLE 메모
-          <input name="note" placeholder="예: SAMPLE 수액 시작" />
+          메모
+          <input name="note" placeholder="예: 수액 시작" />
         </label>
       </>
     ) : kind === "medication" ? (
       <>
-        <label>대상 환자{patientOptions}</label>
+        <label>대상 환자{displayText(patientOptions)}</label>
         <label>
-          SAMPLE 약품명
+          약품명
           <input
             required
             name="medication_name"
-            placeholder="예: SAMPLE 발표용 약품"
+            placeholder="예: 발표용 약품"
           />
         </label>
         <label>
-          SAMPLE 용량
-          <input required name="dose" placeholder="예: SAMPLE 1정" />
+          용량
+          <input required name="dose" placeholder="예: 1정" />
         </label>
         <label>
           투여 경로
           <input name="route" placeholder="예: 경구" />
         </label>
         <label>
-          SAMPLE 일정
-          <input required name="schedule_text" placeholder="예: SAMPLE 09:00" />
+          일정
+          <input required name="schedule_text" placeholder="예: 09:00" />
         </label>
         <label>
-          SAMPLE 메모
-          <input name="note" placeholder="예: SAMPLE 복약 예정" />
+          메모
+          <input name="note" placeholder="예: 복약 예정" />
         </label>
       </>
     ) : kind === "handoff" ? (
       <>
-        <label>대상 환자{patientOptions}</label>
+        <label>대상 환자{displayText(patientOptions)}</label>
         <label>
-          SAMPLE 근무 교대
+          근무 교대
           <input
             required
             name="shift_name"
-            placeholder="예: SAMPLE 오전 인수인계"
+            placeholder="예: 오전 인수인계"
           />
         </label>
         <label className="full">
-          SAMPLE 인수인계 내용
+          인수인계 내용
           <textarea
             required
             name="content"
-            placeholder="예: SAMPLE 활력징후 확인 필요"
+            placeholder="예: 활력징후 확인 필요"
           />
         </label>
       </>
     ) : (
       <>
-        <label>대상 환자{patientOptions}</label>
+        <label>대상 환자{displayText(patientOptions)}</label>
         <label>
-          SAMPLE 알림 종류
+          알림 종류
           <input
             required
             name="alarm_type"
-            placeholder="예: SAMPLE 체온 주의"
+            placeholder="예: 체온 주의"
           />
         </label>
         <label>
@@ -4810,20 +4821,20 @@ function InputPanel({
           </select>
         </label>
         <label className="full">
-          SAMPLE 알림 내용
+          알림 내용
           <textarea
             required
             name="message"
-            placeholder="예: SAMPLE 체온 상태를 확인하세요."
+            placeholder="예: 체온 상태를 확인하세요."
           />
         </label>
       </>
     );
   return (
     <section className="panel">
-      <Title ey="SAMPLE INPUT" title="SAMPLE 데이터 입력" />
+      <Title ey="SAMPLE INPUT" title="데이터 입력" />
       <p className="muted">
-        환자와 의사·간호사 정보를 포함한 SAMPLE / MOCKUP 전용 데이터가 저장되고,
+        환자와 의사·간호사 정보를 포함한 전용 데이터가 저장되고,
         모든 화면의 표와 카드에 반영됩니다.
       </p>
       <div className="segmented">
@@ -4844,7 +4855,7 @@ function InputPanel({
             onClick={() => setKind(item)}
           >
             {
-              (
+              displayText((
                 {
                   patient: "환자",
                   staff: "의사·간호사",
@@ -4854,16 +4865,16 @@ function InputPanel({
                   handoff: "인수인계",
                   alarm: "알림",
                 } as Record<InputKind, string>
-              )[item]
+              )[item])
             }
           </button>
         ))}
       </div>
       <form className="data-form" onSubmit={submit}>
-        {fields}
+        {displayText(fields)}
         <div className="full form-actions">
           <button className="primary-button" disabled={saving}>
-            {saving ? "SAMPLE 저장 중…" : "SAMPLE DB에 저장"}
+            {displayText(saving ? "SAMPLE 저장 중…" : "SAMPLE DB에 저장")}
           </button>
           {message && (
             <span
@@ -4871,7 +4882,7 @@ function InputPanel({
                 message.startsWith("저장 실패") ? "form-error" : "form-success"
               }
             >
-              {message}
+              {displayText(message)}
             </span>
           )}
         </div>
@@ -4928,26 +4939,26 @@ function StaffManagement({
   };
   return (
     <section className="panel staff-manager">
-      <Title ey="SAMPLE STAFF MANAGER" title="SAMPLE 의사·간호사 관리" />
+      <Title ey="SAMPLE STAFF MANAGER" title="의사·간호사 관리" />
       <p className="muted">
-        SAMPLE 의료진의 이름·직무·근무 상태를 수정할 수 있습니다. 목록은 이름순으로 표시합니다.
+        의료진의 이름·직무·근무 상태를 수정할 수 있습니다. 목록은 이름순으로 표시합니다.
       </p>
       <div className="staff-manager-list">
         {displayedStaff.map((person, index) => (
           <article className="staff-manager-row" key={person.id}>
             <div className="staff-manager-summary">
-              <span className="staff-manager-index">{index + 1}</span>
+              <span className="staff-manager-index">{displayText(index + 1)}</span>
               <div>
-                <b>{person.display_name}</b>
+                <b>{displayText(person.display_name)}</b>
                 <small>
-                  {person.role} · {person.active ? "근무중" : "휴무"}
+                  {displayText(person.role)} · {person.active ? "근무중" : "휴무"}
                 </small>
               </div>
             </div>
             <div className="row-actions staff-manager-actions">
               <button
                 className="outline-button"
-                aria-label={`${person.display_name} 수정`}
+                aria-label={displayText(`${person.display_name} 수정`)}
                 onClick={() => startEditing(person)}
               >
                 수정
@@ -4983,7 +4994,7 @@ function StaffManagement({
       </div>
       <div className="form-actions staff-order-actions">
         {message && (
-          <span className={message.includes("실패") ? "form-error" : "form-success"}>{message}</span>
+          <span className={message.includes("실패") ? "form-error" : "form-success"}>{displayText(message)}</span>
         )}
       </div>
     </section>
@@ -5121,7 +5132,7 @@ function PatientManagement({
     if (
       !supabase ||
       !window.confirm(
-        `${patient.display_name} 환자를 SAMPLE 목록에서 삭제할까요?\n기존 SAMPLE 기록은 보존되고 목록에서만 숨겨집니다.`,
+        `${displayText(patient.display_name)} 환자를 목록에서 삭제할까요?\n기존 기록은 보존되고 목록에서만 숨겨집니다.`,
       )
     )
       return;
@@ -5148,22 +5159,22 @@ function PatientManagement({
   };
   return (
     <section className="panel patient-manager">
-      <Title ey="SAMPLE PATIENT MANAGER" title="SAMPLE 환자·병실 관리" />
+      <Title ey="SAMPLE PATIENT MANAGER" title="환자·병실 관리" />
       <p className="muted">
-        SAMPLE/MOCKUP 환자를 추가·이동할 수 있습니다. 목록은 병동·호실·침상·이름순으로 표시합니다. 삭제는 기록을
-        지우지 않는 SAMPLE 논리 삭제입니다.
+        환자를 추가·이동할 수 있습니다. 목록은 병동·호실·침상·이름순으로 표시합니다. 삭제는 기록을
+        지우지 않는 논리 삭제입니다.
       </p>
       <form className="data-form patient-add-form" onSubmit={addPatient}>
         <label>
-          SAMPLE 환자 코드
-          <input required name="patient_code" placeholder="예: SAMPLE-P-005" />
+          환자 코드
+          <input required name="patient_code" placeholder="예: -P-005" />
         </label>
         <label>
-          SAMPLE 표시 이름
+          표시 이름
           <input
             required
             name="display_name"
-            placeholder="예: SAMPLE 샘플환자 E"
+            placeholder="예: 샘플환자 E"
           />
         </label>
         <label>
@@ -5171,21 +5182,21 @@ function PatientManagement({
           <input name="birth_date" type="date" />
         </label>
         <label>
-          SAMPLE 병동
-          <input name="ward" defaultValue="SAMPLE 요양병동" />
+          병동
+          <input name="ward" defaultValue="요양병동" />
         </label>
         <label>
-          SAMPLE 병실
+          병실
           <select required name="room">
             {roomDefinitions.map((room) => (
               <option key={room.room} value={room.room}>
-                {room.label}
+                {displayText(room.label)}
               </option>
             ))}
           </select>
         </label>
         <label>
-          SAMPLE 침상 번호
+          침상 번호
           <input
             required
             name="bed"
@@ -5198,15 +5209,15 @@ function PatientManagement({
           />
         </label>
         <label>
-          SAMPLE 특이사항
+          특이사항
           <input
             name="emergency_note"
-            placeholder="예: SAMPLE MOCKUP 특이사항 없음"
+            placeholder="예: 특이사항 없음"
           />
         </label>
         <div className="full form-actions">
           <button className="primary-button" disabled={busyId === "add"}>
-            {busyId === "add" ? "SAMPLE 추가 중…" : "+ SAMPLE 환자 추가"}
+            {displayText(busyId === "add" ? "SAMPLE 추가 중…" : "+ SAMPLE 환자 추가")}
           </button>
           {message && (
             <span
@@ -5214,7 +5225,7 @@ function PatientManagement({
                 message.includes("실패") ? "form-error" : "form-success"
               }
             >
-              {message}
+              {displayText(message)}
             </span>
           )}
         </div>
@@ -5224,32 +5235,32 @@ function PatientManagement({
           <thead>
             <tr>
               <th>순서</th>
-              <th>SAMPLE 환자</th>
-              <th>SAMPLE 병실·침상</th>
-              <th>SAMPLE 병실 변경</th>
-              <th>SAMPLE 삭제</th>
+              <th>환자</th>
+              <th>병실·침상</th>
+              <th>병실 변경</th>
+              <th>삭제</th>
             </tr>
           </thead>
           <tbody>
             {ordered.map((patient, index) => (
               <tr key={patient.id}>
-                <td data-label="SAMPLE 순서">
-                  <b>{index + 1}</b>
+                <td data-label="순서">
+                  <b>{displayText(index + 1)}</b>
                 </td>
-                <td data-label="SAMPLE 환자">
-                  <b>{patient.display_name}</b>
+                <td data-label="환자">
+                  <b>{displayText(patient.display_name)}</b>
                   <small>
-                    {patient.patient_code} ·{" "}
-                    {patientAgeLabel({
+                    {displayText(patient.patient_code)} ·{" "}
+                    {displayText(patientAgeLabel({
                       birth_date: patient.birth_date,
                       birth_year: patient.birth_year,
-                    })}
+                    }))}
                   </small>
                 </td>
-                <td data-label="SAMPLE 현재 병실">
-                  {patient.room}호 · {patient.bed}번
+                <td data-label="현재 병실">
+                  {displayText(patient.room)}호 · {displayText(patient.bed)}번
                 </td>
-                <td data-label="SAMPLE 병실 변경">
+                <td data-label="병실 변경">
                   <form
                     className="placement-form"
                     onSubmit={(event) => void savePlacement(event, patient)}
@@ -5257,11 +5268,11 @@ function PatientManagement({
                     <select
                       name="room"
                       defaultValue={patient.room}
-                      aria-label={`${patient.display_name} 병실`}
+                      aria-label={displayText(`${patient.display_name} 병실`)}
                     >
                       {roomDefinitions.map((room) => (
                         <option key={room.room} value={room.room}>
-                          {room.label}
+                          {displayText(room.label)}
                         </option>
                       ))}
                     </select>
@@ -5273,7 +5284,7 @@ function PatientManagement({
                       step="1"
                       inputMode="numeric"
                       defaultValue={Number(patient.bed.replace(/\D/g, "")) || 1}
-                      aria-label={`${patient.display_name} 침상`}
+                      aria-label={displayText(`${patient.display_name} 침상`)}
                     />
                     <button
                       className="outline-button"
@@ -5283,13 +5294,13 @@ function PatientManagement({
                     </button>
                   </form>
                 </td>
-                <td data-label="SAMPLE 삭제">
+                <td data-label="삭제">
                   <button
                     className="danger-button"
                     disabled={busyId === patient.id}
                     onClick={() => void removePatient(patient)}
                   >
-                    SAMPLE 삭제
+                    삭제
                   </button>
                 </td>
               </tr>
@@ -5320,23 +5331,23 @@ function DataPanel({
       <table>
         <thead>
           <tr>
-            <th>SAMPLE 코드</th>
-            <th>SAMPLE 환자</th>
-            <th>SAMPLE 병실</th>
-            <th>SAMPLE 상태</th>
-            <th>SAMPLE 비고</th>
+            <th>코드</th>
+            <th>환자</th>
+            <th>병실</th>
+            <th>상태</th>
+            <th>비고</th>
           </tr>
         </thead>
         <tbody>
           {store.patients.map((row) => (
             <tr key={row.id}>
-              <td>{row.patient_code}</td>
-              <td>{row.display_name}</td>
+              <td>{displayText(row.patient_code)}</td>
+              <td>{displayText(row.display_name)}</td>
               <td>
-                {row.ward} · {row.room}호 · {row.bed}번
+                {displayText(row.ward)} · {displayText(row.room)}호 · {displayText(row.bed)}번
               </td>
-              <td>{row.status}</td>
-              <td>{row.emergency_note ?? "SAMPLE 없음"}</td>
+              <td>{displayText(row.status)}</td>
+              <td>{displayText(row.emergency_note ?? "SAMPLE 없음")}</td>
             </tr>
           ))}
         </tbody>
@@ -5345,25 +5356,25 @@ function DataPanel({
       <table>
         <thead>
           <tr>
-            <th>SAMPLE 환자</th>
+            <th>환자</th>
             <th>체온</th>
             <th>혈압</th>
             <th>맥박</th>
             <th>산소포화도</th>
-            <th>SAMPLE 메모</th>
+            <th>메모</th>
           </tr>
         </thead>
         <tbody>
           {store.vitals.map((row) => (
             <tr key={row.id}>
-              <td>{patient(row.patient_id)}</td>
-              <td>{row.temperature_c ?? "-"}°C</td>
+              <td>{displayText(patient(row.patient_id))}</td>
+              <td>{displayText(row.temperature_c ?? "-")}°C</td>
               <td>
-                {row.systolic_bp ?? "-"}/{row.diastolic_bp ?? "-"}
+                {displayText(row.systolic_bp ?? "-")}/{displayText(row.diastolic_bp ?? "-")}
               </td>
-              <td>{row.pulse ?? "-"}</td>
-              <td>{row.oxygen_saturation ?? "-"}%</td>
-              <td>{row.note ?? "SAMPLE 없음"}</td>
+              <td>{displayText(row.pulse ?? "-")}</td>
+              <td>{displayText(row.oxygen_saturation ?? "-")}%</td>
+              <td>{displayText(row.note ?? "SAMPLE 없음")}</td>
             </tr>
           ))}
         </tbody>
@@ -5372,8 +5383,8 @@ function DataPanel({
       <table>
         <thead>
           <tr>
-            <th>SAMPLE 환자</th>
-            <th>SAMPLE 수액</th>
+            <th>환자</th>
+            <th>수액</th>
             <th>총/남은 용량</th>
             <th>속도</th>
             <th>상태</th>
@@ -5382,13 +5393,13 @@ function DataPanel({
         <tbody>
           {store.infusions.map((row) => (
             <tr key={row.id}>
-              <td>{patient(row.patient_id)}</td>
-              <td>{row.fluid_name}</td>
+              <td>{displayText(patient(row.patient_id))}</td>
+              <td>{displayText(row.fluid_name)}</td>
               <td>
-                {row.total_volume_ml}/{row.remaining_volume_ml ?? "-"}ml
+                {displayText(row.total_volume_ml)}/{displayText(row.remaining_volume_ml ?? "-")}ml
               </td>
-              <td>{row.rate_ml_per_hour ?? "-"}ml/h</td>
-              <td>{row.status}</td>
+              <td>{displayText(row.rate_ml_per_hour ?? "-")}ml/h</td>
+              <td>{displayText(row.status)}</td>
             </tr>
           ))}
         </tbody>
@@ -5397,8 +5408,8 @@ function DataPanel({
       <table>
         <thead>
           <tr>
-            <th>SAMPLE 환자</th>
-            <th>SAMPLE 약품</th>
+            <th>환자</th>
+            <th>약품</th>
             <th>용량</th>
             <th>경로</th>
             <th>일정</th>
@@ -5408,12 +5419,12 @@ function DataPanel({
         <tbody>
           {store.medications.map((row) => (
             <tr key={row.id}>
-              <td>{patient(row.patient_id)}</td>
-              <td>{row.medication_name}</td>
-              <td>{row.dose}</td>
-              <td>{row.route}</td>
-              <td>{row.schedule_text}</td>
-              <td>{row.status}</td>
+              <td>{displayText(patient(row.patient_id))}</td>
+              <td>{displayText(row.medication_name)}</td>
+              <td>{displayText(row.dose)}</td>
+              <td>{displayText(row.route)}</td>
+              <td>{displayText(row.schedule_text)}</td>
+              <td>{displayText(row.status)}</td>
             </tr>
           ))}
         </tbody>
@@ -5422,9 +5433,9 @@ function DataPanel({
       <table>
         <thead>
           <tr>
-            <th>SAMPLE 환자</th>
+            <th>환자</th>
             <th>교대</th>
-            <th>SAMPLE 인수인계</th>
+            <th>인수인계</th>
             <th>우선순위</th>
             <th>기록 시각</th>
           </tr>
@@ -5432,11 +5443,11 @@ function DataPanel({
         <tbody>
           {store.handoffs.map((row) => (
             <tr key={row.id}>
-              <td>{patient(row.patient_id)}</td>
-              <td>{row.shift_name}</td>
-              <td>{row.content}</td>
-              <td>{row.priority}</td>
-              <td>{when(row.created_at)}</td>
+              <td>{displayText(patient(row.patient_id))}</td>
+              <td>{displayText(row.shift_name)}</td>
+              <td>{displayText(row.content)}</td>
+              <td>{displayText(row.priority)}</td>
+              <td>{displayText(when(row.created_at))}</td>
             </tr>
           ))}
         </tbody>
@@ -5445,7 +5456,7 @@ function DataPanel({
       <table>
         <thead>
           <tr>
-            <th>SAMPLE 환자</th>
+            <th>환자</th>
             <th>알림</th>
             <th>내용</th>
             <th>심각도</th>
@@ -5455,11 +5466,11 @@ function DataPanel({
         <tbody>
           {store.alarms.map((row) => (
             <tr key={row.id}>
-              <td>{patient(row.patient_id)}</td>
-              <td>{row.alarm_type}</td>
-              <td>{row.message}</td>
-              <td>{row.severity}</td>
-              <td>{row.acknowledged_at ? "SAMPLE 확인됨" : "SAMPLE 미확인"}</td>
+              <td>{displayText(patient(row.patient_id))}</td>
+              <td>{displayText(row.alarm_type)}</td>
+              <td>{displayText(row.message)}</td>
+              <td>{displayText(row.severity)}</td>
+              <td>{displayText(row.acknowledged_at ? "SAMPLE 확인됨" : "SAMPLE 미확인")}</td>
             </tr>
           ))}
         </tbody>
@@ -5467,9 +5478,9 @@ function DataPanel({
     );
   return (
     <section className="panel">
-      <Title ey="SAMPLE DATA TABLE" title="SAMPLE 환자·낙상 알림 표" />
+      <Title ey="SAMPLE DATA TABLE" title="환자·낙상 알림 표" />
       <p className="muted">
-        환자 정보와 낙상 알림 확인에 필요한 SAMPLE / MOCKUP 데이터만 표시합니다.
+        환자 정보와 낙상 알림 확인에 필요한 데이터만 표시합니다.
       </p>
       <div className="segmented">
         {tabs.map(([value, label]) => (
@@ -5478,13 +5489,13 @@ function DataPanel({
             className={kind === value ? "active" : ""}
             onClick={() => setKind(value)}
           >
-            {label}
+            {displayText(label)}
           </button>
         ))}
       </div>
       <div className="table-wrap">
-        <div className="table-note">SAMPLE / MOCKUP 데이터만 표시</div>
-        {table}
+        <div className="table-note">데이터만 표시</div>
+        {displayText(table)}
       </div>
     </section>
   );
@@ -6094,22 +6105,22 @@ function AuthScreen({
         </div>
         <p className="auth-kicker">CAREFLOW DASHBOARD 2</p>
         <h1 id="auth-title">
-          {recovery
+          {displayText(recovery
             ? "계정 재설정"
             : mode === "reset"
               ? "계정 재설정"
-              : `CareFlow에 ${mode === "login" ? "로그인" : "가입"}`}
+              : `CareFlow에 ${mode === "login" ? "로그인" : "가입"}`)}
         </h1>
               <p className="auth-description">
-          {recovery
+          {displayText(recovery
             ? "이메일 링크로 본인 확인이 완료되었습니다. 변경할 정보를 입력해 주세요."
             : mode === "reset"
               ? "아이디 찾기와 비밀번호 재설정은 가입 이메일로 진행합니다."
-              : "Google Identity Platform으로 안전하게 로그인하는 낙상 감지 대시보드입니다."}
+              : "Google Identity Platform으로 안전하게 로그인하는 낙상 감지 대시보드입니다.")}
         </p>
         {recovery ? (
           <p className="auth-field-help auth-recovery-note">
-            {recoveryUser?.email ?? "등록 이메일"}의 재설정 링크를 통해 안전하게
+            {displayText(recoveryUser?.email ?? "등록 이메일")}의 재설정 링크를 통해 안전하게
             접근했습니다.
           </p>
         ) : mode === "reset" ? (
@@ -6348,7 +6359,7 @@ function AuthScreen({
             </>
           )}
           <button className="auth-submit" disabled={busy}>
-            {busy
+            {displayText(busy
               ? "처리 중…"
               : recovery
                 ? "변경사항 저장"
@@ -6360,7 +6371,7 @@ function AuthScreen({
                       ? "이메일 인증"
                       : mode === "login"
                         ? "로그인"
-                        : "회원가입"}
+                        : "회원가입")}
           </button>
         </form>
         {verificationPending && (
@@ -6413,11 +6424,11 @@ function AuthScreen({
             role="status"
             aria-live="polite"
           >
-            {displayedMessage}
+            {displayText(displayedMessage)}
           </p>
         )}
         <p className="auth-note">
-          SAMPLE / MOCKUP 데이터만 사용하며, 승인된 이메일만 가입 가능합니다.
+          데이터만 사용하며, 승인된 이메일만 가입 가능합니다.
           <br />
           현재 사이트 주소로 인증 메일을 받아야 로그인할 수 있습니다.
         </p>

@@ -165,7 +165,7 @@ test("quick actions stay centered in the requested two-by-two order", async () =
   assert.match(contract, /theme-toggle\s*\{\s*grid-area:theme\s*!important/);
   assert.match(contract, /sidebar-account-button\s*\{[\s\S]*grid-area:account\s*!important/);
   const page = await readFile(pagePath, "utf8");
-  assert.match(page, /aria-label="SAMPLE 알람센터"/);
+  assert.match(page, /aria-label="알람센터"/);
 });
 
 test("bottom navigation stacks each icon above its label", async () => {

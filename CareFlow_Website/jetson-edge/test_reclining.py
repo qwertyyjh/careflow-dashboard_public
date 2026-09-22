@@ -51,8 +51,8 @@ class RecliningTests(unittest.TestCase):
   p=dict(points=x['points'],teamLabel='lying_right_out_of_bed',teamConfidence=.58,teamLyingConfidence=.9999)
   self.assertEqual(floor_reclining(p,x['config']),'lying')
   t=Temporal()
-  self.assertFalse(any(t.update('lying',1,i*.5) for i in range(6)))
-  self.assertTrue(t.update('lying',1,3))
+  self.assertFalse(any(t.update('lying',1,i*.5) for i in range(5)))
+  self.assertTrue(t.update('lying',1,2.5))
   p['teamLyingConfidence']=.8
   self.assertEqual(floor_reclining(p,x['config']),'unknown')
   p.update(teamLabel='sitting_in_bed',teamLyingConfidence=.9999)

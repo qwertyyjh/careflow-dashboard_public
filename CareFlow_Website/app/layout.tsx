@@ -24,7 +24,7 @@ const geistMono = Geist_Mono({
 
 export const metadata: Metadata = {
   title: "CareFlow Dashboard 2 | 요양병원 돌봄 대시보드",
-  description: "SAMPLE 데이터로 확인하는 CareFlow Dashboard 2 적응형 요양병원 보조 대시보드",
+  description: "CareFlow Dashboard 2 적응형 요양병원 보조 대시보드",
   icons: {
     icon: "/favicon.svg",
     shortcut: "/favicon.svg",

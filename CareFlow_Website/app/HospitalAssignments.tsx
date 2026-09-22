@@ -1,4 +1,6 @@
 "use client";
+
+import {displayText} from './display-text.mjs';
 import {useCallback,useEffect,useState} from 'react';
 
 type Account={id:string;email:string;username:string;role:string;hospital_domain_id?:string|null;hospital_name?:string|null;staff_role?:string|null};
@@ -10,14 +12,14 @@ function AccountHospital({account,hospitals,save,busy}: {account:Account;hospita
  const [role,setRole]=useState(account.staff_role||'');
  const [name,setName]=useState('');
  return <tr><td>{account.username||account.email}</td><td>{account.role==='admin'?'전체 병원':<>
-  <select aria-label={`${account.email} 소속 요양병원`} value={hospital} onChange={e=>setHospital(e.target.value)} disabled={busy}>
+  <select aria-label={displayText(`${account.email} 소속 요양병원`)} value={hospital} onChange={e=>setHospital(e.target.value)} disabled={busy}>
    <option value="">미지정 · 가상 병원 접근 차단</option>
    {hospitals.map(h=><option key={h.id} value={h.id}>{h.name||h.id}</option>)}
    <option value="new">새 가상 요양병원 등록</option>
   </select>
   {hospital==='new'&&<input aria-label="새 가상 요양병원 이름" placeholder="가상 요양병원 이름" maxLength={50} value={name} onChange={e=>setName(e.target.value)}/>}
- </>}</td><td>{account.role==='admin'?'전체 관리자':<select aria-label={`${account.email} 직무`} value={role} onChange={e=>setRole(e.target.value)} disabled={busy}>
-  <option value="">직무 선택</option>{['관리자','의사','간호사','간호조무사'].map(r=><option key={r}>{r}</option>)}
+ </>}</td><td>{account.role==='admin'?'전체 관리자':<select aria-label={displayText(`${account.email} 직무`)} value={role} onChange={e=>setRole(e.target.value)} disabled={busy}>
+  <option value="">직무 선택</option>{['관리자','의사','간호사','간호조무사'].map(r=><option key={r}>{displayText(r)}</option>)}
  </select>}</td><td>{account.role!=='admin'&&<button className="primary-button" disabled={busy||!!hospital&&!role||hospital==='new'&&!name.trim()} onClick={()=>void save(account.id,hospital==='new'?{newHospitalName:name.trim(),role}:{hospitalId:hospital||null,role})}>저장</button>}</td></tr>;
 }
 
@@ -42,6 +44,6 @@ export default function HospitalAssignments({accounts,request,reload}:Props) {
    {accounts.map(a=><AccountHospital key={`${a.id}:${a.hospital_domain_id}:${a.staff_role}`} account={a} hospitals={hospitals} save={save} busy={busy}/>)}
    {!accounts.length&&<tr><td colSpan={4}>계정을 불러오면 병원을 지정할 수 있습니다.</td></tr>}
   </tbody></table></div>
-  <p role="status" aria-live="polite">{message}</p>
+  <p role="status" aria-live="polite">{displayText(message)}</p>
  </section>;
 }

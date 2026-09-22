@@ -56,7 +56,7 @@ class RulesTests(unittest.TestCase):
     def test_hold_recovery_and_duplicate_suppression(self):
         rule=Temporal()
         fires=[rule.update('lying',1,n*.5) for n in range(20)]
-        self.assertEqual(sum(fires),1);self.assertTrue(fires[6])
+        self.assertEqual(sum(fires),1);self.assertTrue(fires[5])
         for n in range(20,27): self.assertFalse(rule.update('normal',1,n*.5))
         self.assertEqual(sum(rule.update('lying',1,n*.5) for n in range(27,35)),1)
 
@@ -73,7 +73,7 @@ class RulesTests(unittest.TestCase):
     def test_gap_identity_and_unknown_break_evidence(self):
         for reason in ('gap','identity','unknown'):
             rule=Temporal()
-            for n in range(6): self.assertFalse(rule.update('lying',1,n*.5))
+            for n in range(5): self.assertFalse(rule.update('lying',1,n*.5))
             if reason=='gap': self.assertFalse(rule.update('lying',1,4))
             if reason=='identity': self.assertFalse(rule.update('lying',2,3))
             if reason=='unknown': self.assertFalse(rule.update('unknown',1,3))
@@ -118,11 +118,11 @@ class RulesTests(unittest.TestCase):
         # Bed recovery is followed by a fresh floor timer.  The alert must be
         # emitted on the first sample at the configured three-second boundary.
         rule=Temporal()
-        for n in range(6): self.assertFalse(rule.update('lying', 1, n*.5))
+        for n in range(5): self.assertFalse(rule.update('lying', 1, n*.5))
         for n in range(6, 13): self.assertFalse(rule.update('normal', 1, n*.5))
         floor_start = 6.5
         self.assertFalse(rule.update('lying', 1, floor_start))
-        for n in range(14, 19): self.assertFalse(rule.update('lying', 1, n*.5))
+        for n in range(14, 18): self.assertFalse(rule.update('lying', 1, n*.5))
         self.assertFalse(rule.update('lying', 1, floor_start + FALL_HOLD_SECONDS - .01))
         self.assertTrue(rule.update('lying', 1, floor_start + FALL_HOLD_SECONDS + .01))
 
@@ -177,15 +177,15 @@ class ApiTests(unittest.TestCase):
         self.config.update(configVersion=1,captureId='old')
         self.assertEqual(self.call('PUT','/config',self.config)[0],409)
 
-    def test_disabled_floor_uses_full_frame_fallback_and_can_emit_fall(self):
+    def test_disabled_floor_stops_detection(self):
         self.config.update(floorMode='disabled',floor=[],floorRegions=[])
         code,result=self.call('PUT','/config',self.config)
         self.assertEqual(code,200)
         config=copy.deepcopy(self.state.config)
         start=time.monotonic()
         for i in range(10):self.state.analyze([person()],config,start+i*.5,now=start+i*.5)
-        self.assertEqual(len(self.state.events),1)
-        self.assertEqual(self.state.results,{'1':'lying'})
+        self.assertEqual(len(self.state.events),0)
+        self.assertEqual(self.state.results,{'1':'unknown'})
         self.assertEqual(self.state.applied,1)
         self.assertIsNone(self.state.active_floor())
         self.config.update(configVersion=1,floorMode='manual')

@@ -13,6 +13,7 @@ export function validateEdgeStatus(s){
   const team=new Set(['lying_in_bed','lying_left_in_bed','lying_left_out_of_bed','lying_out_of_bed','lying_right_in_bed','lying_right_out_of_bed','sitting_in_bed','standing_out_of_bed']);
   if(!s||!id(s.bootId)||!id(s.captureId)||!int(s.configVersion)||!int(s.appliedVersion)||!int(s.sequence)||!int(s.width)||!int(s.height)||s.width>8192||s.height>8192||!['active','unknown'].includes(s.state)||typeof s.detail!=='string'||s.detail.length>1000||!s.results||typeof s.results!=='object'||Array.isArray(s.results)||!Array.isArray(s.events)||s.events.length>200)throw Error('젯슨 응답 형식이 다릅니다.');
   if(s.inferenceMs!==undefined&&s.inferenceMs!==null&&(!Number.isSafeInteger(s.inferenceMs)||s.inferenceMs<0||s.inferenceMs>600000)||s.analysisFrameAgeMs!==undefined&&s.analysisFrameAgeMs!==null&&(!Number.isSafeInteger(s.analysisFrameAgeMs)||s.analysisFrameAgeMs<0||s.analysisFrameAgeMs>600000)||s.detectionReason!==undefined&&(s.detectionReason!==null&&(typeof s.detectionReason!=='string'||s.detectionReason.length>200)))throw Error('젯슨 분석 진단 형식이 다릅니다.');
+  if(s.fallHoldSeconds!==undefined&&(!Number.isFinite(s.fallHoldSeconds)||s.fallHoldSeconds<2||s.fallHoldSeconds>3))throw Error('젯슨 낙상 유지 시간 형식이 다릅니다.');
   const polygon=p=>Array.isArray(p)&&p.length===4&&p.every(v=>v&&['x','y'].every(k=>Number.isFinite(v[k])&&v[k]>=0&&v[k]<=1));
   if(Object.entries(s.results).some(([k,v])=>!(/^[1-6]$/.test(k))||!['normal','lying','unknown'].includes(v)))throw Error('젯슨 판정 형식이 다릅니다.');
   if(s.holdSeconds!==undefined&&(!s.holdSeconds||typeof s.holdSeconds!=='object'||Array.isArray(s.holdSeconds)||Object.entries(s.holdSeconds).some(([k,v])=>!(/^[1-6]$/.test(k))||!Number.isFinite(v)||v<0||v>3)))throw Error('젯슨 감지 시간 형식이 다릅니다.');
@@ -28,7 +29,7 @@ export function validateEdgeStatus(s){
   if(s.autoFloor!==undefined&&(!s.autoFloor||typeof s.autoFloor.available!=='boolean'||!['loading','ready','uncertain','camera-moved','error'].includes(s.autoFloor.state)||!Number.isFinite(s.autoFloor.coverage)||s.autoFloor.coverage<0||s.autoFloor.coverage>1))throw Error('젯슨 자동 바닥 응답이 다릅니다.');
   for(const e of s.events){
     if(!e||!id(e.id)||!/^\d{1,4}$/.test(e.roomId)||!(/^[1-6]$/.test(e.regionId))||!Number.isFinite(e.at)||e.at<0||e.at>8640000000000000||typeof e.acknowledged!=='boolean'||!int(e.sequence)||!int(e.configVersion))throw Error('젯슨 사건 형식이 다릅니다.');
-    if(e.detectionPolicy!==undefined&&e.detectionPolicy!=='bed-exterior-posture-immediate')throw Error('젯슨 감지 정책 형식이 다릅니다.');
+    if(e.detectionPolicy!==undefined&&!['bed-exterior-posture-immediate','floor-posture-held'].includes(e.detectionPolicy))throw Error('젯슨 감지 정책 형식이 다릅니다.');
     const v=e.evidence;
     if(v!==undefined&&(!v||Object.keys(v).length!==6||!(colab.has(v.poseClass)&&colab.has(v.detectClass)||v.poseClass==='person'&&v.detectClass===null&&['three-model-zone-duration','person-pose-classifier-zone-duration'].includes(v.decision))||!team.has(v.teamClass)||!score(v.teamConfidence)||typeof v.inSafeZone!=='boolean'||!['three-model-zone-duration','person-pose-classifier-zone-duration'].includes(v.decision)))throw Error('젯슨 사건 근거 형식이 다릅니다.');
   }

@@ -7,8 +7,8 @@ const cssPath = new URL("../app/globals.css", import.meta.url);
 
 test("room status details are rendered as two contained lines", async () => {
   const page = await readFile(pagePath, "utf8");
-  assert.match(page, /className="zone-card-detail"[\s\S]*SAMPLE 환자 \{room\.count\}\/\{room\.beds\}명[\s\S]*MOCKUP 센서/);
-  assert.doesNotMatch(page, /SAMPLE 환자 \{room\.count\}\/\{room\.beds\}명 · MOCKUP 센서/);
+  assert.match(page, /className="zone-card-detail"[\s\S]*환자 \{room\.count\}\/\{room\.beds\}명[\s\S]*센서/);
+  assert.doesNotMatch(page, /환자 \{room\.count\}\/\{room\.beds\}명 · 센서/);
 });
 
 test("room status detail lines can wrap inside narrow cards", async () => {
