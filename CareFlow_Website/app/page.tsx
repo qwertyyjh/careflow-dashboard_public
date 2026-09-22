@@ -2010,7 +2010,9 @@ function DashboardPage({
                 : "메뉴 바 펼치기"
             }
           >
-            ☰
+            <svg className="menu-bars" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+              <path d="M5 6h14M5 12h14M5 18h14" />
+            </svg>
           </button>
           <Logo dark={dark} onHomeClick={() => go("main")} />
         </div>
@@ -2131,7 +2133,9 @@ function DashboardPage({
               aria-label="메뉴 바 닫기"
               title="메뉴 바 닫기"
             >
-              ☰
+              <svg className="menu-bars" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+                <path d="M5 6h14M5 12h14M5 18h14" />
+              </svg>
             </button>
             <Logo dark={dark} onHomeClick={() => go("main")} />
           </div>
