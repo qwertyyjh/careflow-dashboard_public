@@ -2,9 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {POSE_EDGES,poseEdgeVisible,posePointVisible} from '../app/fall-demo/pose-overlay.mjs';
 
-test('uses the standard COCO skeleton without an ear-to-shoulder diagonal',()=>{
-  assert.equal(POSE_EDGES.length,16);
-  assert.equal(POSE_EDGES.some(([a,b])=>a===3&&b===5),false);
+test('uses native YOLO face, arm, torso and leg connections',()=>{
+  assert.equal(POSE_EDGES.length,19);
+  assert.equal(POSE_EDGES.some(([a,b])=>a===3&&b===5),true);
+  assert.equal(POSE_EDGES.some(([a,b])=>a===4&&b===6),true);
 });
 
 test('rejects confident points and edges outside the person box',()=>{

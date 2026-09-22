@@ -1,10 +1,16 @@
-// Standard COCO-17 skeleton. Keep face landmarks connected only to the face:
-// joining an ear directly to a shoulder turns a single bad face point into a
-// full-screen diagonal line.
+// Ultralytics 8.3.59 Annotator COCO-17 topology. Colors below convert the
+// device's OpenCV BGR palette to CSS RGB for legacy SVG video clients.
 export const POSE_EDGES=Object.freeze([
-  [0,1],[0,2],[1,3],[2,4],
-  [5,6],[5,7],[7,9],[6,8],[8,10],
-  [5,11],[6,12],[11,12],[11,13],[13,15],[12,14],[14,16],
+  [15,13],[13,11],[16,14],[14,12],[11,12],[5,11],[6,12],
+  [5,6],[5,7],[6,8],[7,9],[8,10],
+  [1,2],[0,1],[0,2],[1,3],[2,4],[3,5],[4,6],
+]);
+export const POSE_POINT_COLORS=Object.freeze([
+  ...Array(5).fill('#00ff00'),...Array(6).fill('#0080ff'),...Array(6).fill('#ff9933'),
+]);
+export const POSE_LIMB_COLORS=Object.freeze([
+  ...Array(4).fill('#ff9933'),...Array(3).fill('#ff33ff'),
+  ...Array(5).fill('#0080ff'),...Array(7).fill('#00ff00'),
 ]);
 
 function finitePoint(point){

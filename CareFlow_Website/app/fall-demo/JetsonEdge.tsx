@@ -4,7 +4,7 @@ import {useJetsonSession,type Point,type Bed,type SafeZone,type Status} from './
 import JetsonLiveVideo from './JetsonLiveVideo';
 import JetsonCameraGrid from './JetsonCameraGrid';
 import {validateEdgeStatus} from './edge-contract.mjs';
-import {POSE_EDGES,poseEdgeVisible,posePointVisible} from './pose-overlay.mjs';
+import {POSE_EDGES,POSE_POINT_COLORS,POSE_LIMB_COLORS,poseEdgeVisible,posePointVisible} from './pose-overlay.mjs';
 
 type OverlayDetection={box:[number,number,number,number];label:string;confidence:number;keypoints?:[number,number,number][]};
 
@@ -88,8 +88,8 @@ export default function JetsonEdge({roomId,count,visible,onAlert,connectionContr
       }}>
         {all.filter(p=>p.points.length===4).map(p=><polygon key={p.id} points={p.points.map(v=>`${v.x*overlayWidth},${v.y*overlayHeight}`).join(' ')} fill="none" stroke={p.color} strokeWidth="4"/>)}
         {overlays.map((d,i)=>{const points=d.keypoints||[];return <g key={`${d.label}-${i}`} aria-label="사람 관절 표시">
-          {POSE_EDGES.filter(([a])=>a>=5).map(([a,b])=>{const p=points[a],q=points[b];return poseEdgeVisible(points,d.box,a,b,.45)?<line key={`${a}-${b}`} x1={p[0]*overlayWidth} y1={p[1]*overlayHeight} x2={q[0]*overlayWidth} y2={q[1]*overlayHeight} stroke="#46e2ba" strokeWidth="2" vectorEffect="non-scaling-stroke" strokeLinecap="round"/>:null;})}
-          {points.map((p,index)=>index>=5&&posePointVisible(p,d.box,.45)?<circle key={index} cx={p[0]*overlayWidth} cy={p[1]*overlayHeight} r={Math.max(2,overlayWidth/320)} fill="#46e2ba" stroke="#f5f5f5" strokeWidth="1" vectorEffect="non-scaling-stroke"/>:null)}
+          {points.map((p,index)=>index<17&&posePointVisible(p,d.box,.45)?<circle key={index} cx={p[0]*overlayWidth} cy={p[1]*overlayHeight} r="5" fill={POSE_POINT_COLORS[index]}/>:null)}
+          {POSE_EDGES.map(([a,b],index)=>{const p=points[a],q=points[b];return poseEdgeVisible(points,d.box,a,b,.45)?<line key={`${a}-${b}`} x1={p[0]*overlayWidth} y1={p[1]*overlayHeight} x2={q[0]*overlayWidth} y2={q[1]*overlayHeight} stroke={POSE_LIMB_COLORS[index]} strokeWidth="2" strokeLinecap="round"/>:null;})}
         </g>;})}
         {points.map((p,i)=><circle key={i} cx={p.x*overlayWidth} cy={p.y*overlayHeight} r={Math.max(3,overlayWidth/160)} fill="#ffcf4a"/>)}
       </svg></div>}
@@ -102,7 +102,7 @@ export default function JetsonEdge({roomId,count,visible,onAlert,connectionContr
       {status?.config&&status.config.floorMode!=='outside_beds'&&<p role="status">기존 감지 설정이 적용 중입니다. 침대 탭에서 저장하면 바닥 지정 없이 침대 밖 눕기를 확인합니다.</p>}
       {fresh&&status?.fallHoldSeconds!==2.5&&<p role="status">젯슨의 2.5초 연속 감지 업데이트가 아직 확인되지 않았습니다. 현재 기기 설정으로 분석 중입니다.</p>}
       <p className="camera-setup-status" role="status">{message}</p>
-      <p>초록 선은 환자 침대, 파란 선은 의자·보호자 침대 제외 구역입니다. 이 구역들 밖에서 누워 있거나 엎드린 자세가 2.5초 연속 확인되면 낙상 의심 알림을 보냅니다. 바닥 구역은 설정하지 않습니다. 저장 전까지 기존 설정이 유지됩니다.</p>
+      <p>다색 점·선은 사람 관절입니다. 초록 선은 환자 침대, 파란 선은 의자·보호자 침대 제외 구역입니다. 이 구역들 밖에서 누워 있거나 엎드린 자세가 2.5초 연속 확인되면 낙상 의심 알림을 보냅니다. 바닥 구역은 설정하지 않습니다. 저장 전까지 기존 설정이 유지됩니다.</p>
     </div>
     <div className="camera-settings-pane">
       <div className="camera-setup-tabs" role="tablist" aria-label="젯슨 카메라 설정" style={{gridTemplateColumns:'repeat(4,minmax(0,1fr))'}}>
