@@ -2242,15 +2242,15 @@ function DashboardPage({
               실환자 정보는 저장하지 않습니다.
             </span>
           </div>
-          {query.trim()&&<section id="patient-search-results" className="patient-search-results panel" aria-label="병실·환자 검색 결과">
-            <div className="patient-search-heading"><h2>검색 결과</h2><button type="button" onClick={()=>{setQuery("");setSearchPatientId("");setSearchExpanded(true);}}>검색 지우기</button></div>
-            <p role="status">{loading?'환자 목록을 불러오는 중입니다.':`${displayText(query)} · 환자 ${searchMatches.length}명 · 병실 ${searchRooms.length}개`}</p>
-            {!loading&&!searchMatches.length&&<p>일치하는 병실이나 환자가 없습니다. 이름 또는 병실 번호를 확인해 주세요.</p>}
-            {!loading&&searchExpanded&&<><div className="search-room-results">{searchRooms.map(room=><button type="button" key={String(room)} onClick={()=>{setQuery(`${String(room).replace(/호(?:실)?$/, '')}호`);setSearchPatientId("");setSearchExpanded(false);go("patients");}}>{String(room).replace(/호(?:실)?$/, '')}호 · {searchMatches.filter((p:Patient)=>displayText(p.room)===room).length}명 보기</button>)}</div>
-            <ul className="search-patient-results">{searchMatches.map((patient:Patient)=><li key={patient.id}><button type="button" onClick={()=>{setSearchPatientId(patient.id);setSearchExpanded(false);go("patients");}}><strong>{displayText(patient.display_name)}</strong><span>{displayText(patient.room).replace(/호(?:실)?$/, '')}호 · {displayText(patient.bed)} · 상세 보기</span></button></li>)}</ul></>}
-            {!searchExpanded&&searchMatches.length>0&&<button type="button" onClick={()=>{setSearchPatientId("");setSearchExpanded(true);}}>검색 결과 목록 다시 보기</button>}
-          </section>}
           <div className="dashboard">
+            {query.trim()&&<section id="patient-search-results" className="patient-search-results panel" aria-label="병실·환자 검색 결과">
+              <div className="patient-search-heading"><h2>검색 결과</h2><button type="button" onClick={()=>{setQuery("");setSearchPatientId("");setSearchExpanded(true);}}>검색 지우기</button></div>
+              <p role="status">{loading?'환자 목록을 불러오는 중입니다.':`${displayText(query)} · 환자 ${searchMatches.length}명 · 병실 ${searchRooms.length}개`}</p>
+              {!loading&&!searchMatches.length&&<p>일치하는 병실이나 환자가 없습니다. 이름 또는 병실 번호를 확인해 주세요.</p>}
+              {!loading&&searchExpanded&&<><div className="search-room-results">{searchRooms.map(room=><button type="button" key={String(room)} onClick={()=>{setQuery(`${String(room).replace(/호(?:실)?$/, '')}호`);setSearchPatientId("");setSearchExpanded(false);go("patients");}}>{String(room).replace(/호(?:실)?$/, '')}호 · {searchMatches.filter((p:Patient)=>displayText(p.room)===room).length}명 보기</button>)}</div>
+              <ul className="search-patient-results">{searchMatches.map((patient:Patient)=><li key={patient.id}><button type="button" onClick={()=>{setSearchPatientId(patient.id);setSearchExpanded(false);go("patients");}}><strong>{displayText(patient.display_name)}</strong><span>{displayText(patient.room).replace(/호(?:실)?$/, '')}호 · {displayText(patient.bed)} · 상세 보기</span></button></li>)}</ul></>}
+              {!searchExpanded&&searchMatches.length>0&&<button type="button" onClick={()=>{setSearchPatientId("");setSearchExpanded(true);}}>검색 결과 목록 다시 보기</button>}
+            </section>}
             {loading ? (
               <section className="panel empty">
                 데이터를 불러오는 중입니다.
