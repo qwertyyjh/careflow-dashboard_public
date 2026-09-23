@@ -31,9 +31,9 @@ class BedExteriorTests(unittest.TestCase):
 
     def hold(self, people, start=None):
         start=time.monotonic() if start is None else start
-        for i in range(6):self.analyze(people,start+i*.5)
+        for i in range(7):self.analyze(people,start+i*.5)
 
-    def test_supine_and_prone_require_two_and_a_half_seconds(self):
+    def test_supine_and_prone_require_three_seconds(self):
         # Reversing left/right limbs and omitting face points must not require a supine label.
         for prone in (False, True):
             self.setUp()
@@ -42,10 +42,10 @@ class BedExteriorTests(unittest.TestCase):
                 for a,b in ((5,6),(11,12),(13,14),(15,16)):
                     p['points'][a],p['points'][b]=p['points'][b],p['points'][a]
             start=time.monotonic()
-            for i in range(5):
+            for i in range(6):
                 self.analyze([p],start+i*.5)
                 self.assertEqual(len(self.state.events),0)
-            self.analyze([p],start+2.5)
+            self.analyze([p],start+3.0)
             self.assertEqual(len(self.state.events),1)
             self.assertEqual(self.state.events[0]['detectionPolicy'],'floor-posture-held')
             self.assertNotIn('evidence',self.state.events[0])
@@ -68,13 +68,13 @@ class BedExteriorTests(unittest.TestCase):
 
     def test_duplicate_suppression_and_confirmed_recovery_rearm(self):
         start=time.monotonic()
-        for i in range(6):self.analyze([person()],start+i*.5)
+        for i in range(7):self.analyze([person()],start+i*.5)
         self.assertEqual(len(self.state.events),1)
         self.state.events[0]['acknowledged']=True
-        self.analyze([person()],start+2.5)
+        self.analyze([person()],start+3.0)
         self.assertEqual(len(self.state.events),1)
-        for i in range(6,13):self.analyze([person(True)],start+i*.5)
-        self.hold([person()],start+6.5)
+        for i in range(7,14):self.analyze([person(True)],start+i*.5)
+        self.hold([person()],start+7.0)
         self.assertEqual(len(self.state.events),2)
         self.assertNotEqual(self.state.events[0]['id'],self.state.events[1]['id'])
 
@@ -149,7 +149,7 @@ class BedExteriorApiTests(unittest.TestCase):
         self.assertIsNone(self.state.config)
         self.assertEqual(self.call('PUT','/config',body)[0],200)
         now=time.monotonic()
-        for i in range(6):self.state.analyze([person()],self.state.config,now+i*.5,now=now+i*.5)
+        for i in range(7):self.state.analyze([person()],self.state.config,now+i*.5,now=now+i*.5)
         code,status=self.call('GET','/status');self.assertEqual(code,200)
         event=status['events'][0];self.assertEqual(event['detectionPolicy'],'floor-posture-held')
         self.assertEqual(self.call('POST','/ack',dict(id=event['id'],bootId=self.state.boot))[0],200)

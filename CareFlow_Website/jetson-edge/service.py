@@ -182,7 +182,7 @@ class State:
             elif not people:
                 self.detection_reason = '사람 관절·분류 결과 없음 · fallback 모델 또는 카메라 각도 확인 필요'
             elif any(value[0] == 'lying' for value in result.values()):
-                self.detection_reason = '바닥 눕기 후보 · 2.5초 연속 확인 중'
+                self.detection_reason = '침대 밖 눕기 후보 · 3초 연속 확인 중'
             elif all(value[0] == 'normal' for value in result.values()):
                 self.detection_reason = '사람 자세 판단 가능'
             else:

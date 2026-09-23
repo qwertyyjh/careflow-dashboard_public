@@ -50,8 +50,8 @@ test("admin visibility is gated by the exact verified email and server UID", asy
 test("same-origin admin requests use the current server-side backend proxy", async () => {
   const proxy = await readFile(proxyPath, "utf8");
   assert.match(proxy, /process\.env\.CARE_FLOW_API_ORIGIN/);
-  assert.match(proxy, /careflow-backend-test-482750088123\.asia-northeast3\.run\.app/);
-  assert.doesNotMatch(proxy, /careflow-backend-test-f6maldwbfa-du/);
+  assert.match(proxy, /careflow-backend-test-f6maldwbfa-du\.a\.run\.app/);
+  assert.doesNotMatch(proxy, /careflow-backend-test-482750088123/);
 });
 
 test("admin controls are embedded in account management instead of sidebar navigation", async () => {

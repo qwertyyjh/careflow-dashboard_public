@@ -35,8 +35,8 @@ export default function JetsonLiveVideo({visible,captureId,onReady,cameraId}:{vi
     }
     function fallback(){
       if(disposed||mode==='blocked')return;
-      if(mode==='snapshot'){closePeer();probing=false;retryAt=performance.now()+10000;return;}
-      preserveFrame();mode='snapshot';closePeer();probing=false;retryAt=performance.now()+10000;setUseFrame(true);setFps(0);readyCallback.current(false);
+      if(mode==='snapshot'){closePeer();probing=false;retryAt=performance.now()+3000;return;}
+      preserveFrame();mode='snapshot';closePeer();probing=false;retryAt=performance.now()+3000;setUseFrame(true);setFps(0);readyCallback.current(false);
       setMessage('영상 연결 복구 중 · 고화질 최신 화면을 불러옵니다.');
       if(onscreen&&!document.hidden)poller.start();
     }
@@ -81,7 +81,7 @@ export default function JetsonLiveVideo({visible,captureId,onReady,cameraId}:{vi
         }
         if(!live&&videoRecoveryDue({now,lastFrame,startedAt:connectedAt,onscreen,hidden:document.hidden}))fallback();
       }else if(mode==='snapshot'){
-        if(probing&&now-connectedAt>=8000){closePeer();probing=false;retryAt=now+10000;}
+        if(probing&&now-connectedAt>=5000){closePeer();probing=false;retryAt=now+3000;}
         if(!probing&&now>=retryAt&&onscreen&&!document.hidden)void start(true);
         const live=lastSnapshot>0&&now-lastSnapshot<3000;readyCallback.current(live);
         if(!live&&lastSnapshot)setMessage('영상 수신 지연 · 마지막 수신 화면 · 자동 복구 중');

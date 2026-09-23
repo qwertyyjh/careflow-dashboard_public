@@ -11,10 +11,10 @@ import {
   renderQrRgba,
 } from "../app/qr-design.mjs";
 
-const code = "https://careflow-dashboard2.abraham0925.chatgpt.site/?qr=CF2.0123456789abcdef0123";
+const code = `https://careflow-dashboard2-web-f6maldwbfa-du.a.run.app/?qr=CF3.${"A".repeat(43)}`;
 const sampleCodes = [
   code,
-  "https://careflow-dashboard2.abraham0925.chatgpt.site/?qr=CF2.aaaaaaaaaaaaaaaaaaaa",
+  `https://careflow-dashboard2-web-f6maldwbfa-du.a.run.app/?qr=CF3.${"B".repeat(43)}`,
 ];
 const palette = ["#173b34", "#1e3a5f", "#4a235a", "#3b2f2f"];
 
@@ -95,7 +95,11 @@ test("keeps all QR rendering local and encodes only an opaque CareFlow payload",
   const source = await readFile(new URL("../app/qr.tsx", import.meta.url), "utf8");
   assert.doesNotMatch(source, /api\.qrserver\.com/);
   assert.match(source, /createQrPayload/);
-  assert.match(source, /CF2\./);
+  assert.match(source, /CF3\./);
+  assert.match(source, /\{43\}/);
+  assert.match(source, /qrRequest\('lookup'/);
+  assert.doesNotMatch(source, /supabase\.from\(['"]qr_tokens/);
+  assert.doesNotMatch(source, /\?qr=CF2\./);
   assert.match(source, /data-qr-renderer="local"/);
   assert.match(source, /import\("qr"\)/);
   assert.match(source, /data-qr-renderer="local-color"/);

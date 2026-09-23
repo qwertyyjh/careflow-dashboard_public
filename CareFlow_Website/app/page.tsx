@@ -40,7 +40,7 @@ import {
   sampleExportFileName,
   type SampleWorkbookType,
 } from "./sample-xlsx";
-import QrWorkspace, { QrCodePreview, createQrCode, type QrToken } from "./qr";
+import QrWorkspace, { QrCodePreview, type QrToken } from "./qr";
 import PhoneCamera, { SmartphoneCapturePage } from "./fall-demo/PhoneCamera";
 import VirtualCamera from "./fall-demo/VirtualCamera";
 import { FallEventList } from "./fall-demo/BedAnalysis";
@@ -62,7 +62,7 @@ type Tab =
   | "handoff-board"
   | "input"
   | "alarms"
-  | "emr"
+  | "records"
   | "excel"
   | "settings"
   | "audit"
@@ -373,7 +373,7 @@ const labels: Record<Tab, string> = {
   "handoff-board": "회진·인수인계",
   input: "데이터 입력",
   alarms: "알람센터",
-  emr: "모의 EMR",
+  records: "환자 기록",
   excel: "엑셀 작업공간",
   settings: "환경설정",
   audit: "감사로그",
@@ -807,7 +807,7 @@ function PatientCard({
       {qrToken ? (
         <QrCodePreview
           code={qrToken.token_code}
-          tokenHash={qrToken.token_hash}
+          token={qrToken.token_code}
           patientName={displayText(patient.display_name)}
           birthDate={patient.birth_date}
           birthYear={patient.birth_year}
@@ -1584,36 +1584,6 @@ function ManagementWorkspace({
   );
 }
 
-async function ensureQrTokens(patients: Patient[], existing: QrToken[]) {
-  if (!supabase) return existing;
-  const missing = patients.filter(
-    (patient) =>
-      !existing.some(
-        (token) => token.patient_id === patient.id && !token.revoked_at,
-      ),
-  );
-  if (!missing.length) return existing;
-  const rows = await Promise.all(
-    missing.map(async (patient) => {
-      const qr = await createQrCode();
-      return {
-        patient_id: patient.id,
-        token_code: qr.code,
-        token_hash: qr.hash,
-        data_origin: "SAMPLE",
-      };
-    }),
-  );
-  const { error } = await supabase.from("qr_tokens").insert(rows);
-  if (error) return existing;
-  const refreshed = await supabase
-    .from("qr_tokens")
-    .select("id,patient_id,token_code,token_hash,revoked_at,data_origin")
-    .eq("data_origin", "SAMPLE")
-    .is("revoked_at", null);
-  return refreshed.error ? existing : ((refreshed.data ?? []) as QrToken[]);
-}
-
 function DashboardPage({
   userId,
   userEmail,
@@ -1764,6 +1734,10 @@ function DashboardPage({
       const payload=await response.json();if(!current())return;
       if(!response.ok)throw Error(payload.error||'병원 자료를 읽지 못했습니다.');
       const nextStore = postgresStoreFromPayload(payload);
+      try {
+        const qrResponse=await fetch(`${CARE_FLOW_API_URL}/api/qr/tokens${selectedHospital?`?hospitalId=${encodeURIComponent(selectedHospital)}`:''}`,{headers:{Authorization:`Bearer ${token}`},cache:'no-store',signal:AbortSignal.timeout(12000)});
+        if(qrResponse.ok){const qrPayload=await qrResponse.json();nextStore.qrTokens=(qrPayload.tokens||[]).map((row:Record<string,unknown>)=>({id:String(row.id||''),patient_id:String(row.patient_id||''),token_code:String(row.token||''),token_hash:String(row.token_hash||''),revoked_at:typeof row.revoked_at==='string'?row.revoked_at:null,data_origin:'CLOUD_SQL',expires_at:typeof row.expires_at==='string'?row.expires_at:undefined}));}
+      } catch { /* QR is unavailable until the backend migration and key are configured. */ }
       setStore(nextStore.patients.length ? nextStore : localSampleStore);
       setIsAdmin(payload.access?.isAdmin===true);
       const label=payload.access?.isAdmin?CAREFLOW_HOSPITAL.name:payload.access?.hospitalName;
@@ -1845,11 +1819,6 @@ function DashboardPage({
       .on(
         "postgres_changes",
         { event: "*", schema: "public", table: "sample_export_files" },
-        load,
-      )
-      .on(
-        "postgres_changes",
-        { event: "*", schema: "public", table: "qr_tokens" },
         load,
       )
       .subscribe();
@@ -2236,7 +2205,7 @@ function DashboardPage({
                   ? "SAMPLE 엑셀 작업공간"
                   : `SAMPLE ${labels[tab]}`)}
             </h1>
-            <span>{displayText(db)} · EMR 보조 서비스</span>
+            <span>{displayText(db)} · 병원 돌봄 지원</span>
             {effectiveAdmin&&<span>병원 조회 {displayText(CAREFLOW_HOSPITAL.name)}</span>}
             <span className="page-privacy-note">
               실환자 정보는 저장하지 않습니다.
@@ -2401,9 +2370,17 @@ function CareFlowDesignDashboard({
   onTab: (tab: Tab) => void;
   showKoreanAge: boolean;
 }) {
+  const jetson = useJetsonSession();
   const totalBeds = 24;
   const occupancy = Math.min(100, Math.round((store.patients.length / totalBeds) * 100));
-  const wards = ["1병동", "2병동", "3병동", "4병동", "5병동", "6병동"];
+  const wards = Array.from(new Set(store.patients.map((patient) => patient.ward).filter(Boolean)));
+  const today = new Date();
+  const todayAlerts = store.alarms.filter((alarm) => {
+    const date = new Date(alarm.occurred_at);
+    return date.getFullYear() === today.getFullYear() && date.getMonth() === today.getMonth() && date.getDate() === today.getDate();
+  });
+  const pendingToday = todayAlerts.filter((alarm) => !alarm.acknowledged_at);
+  const safetyScore = Math.max(0, 100 - pendingToday.length * 12);
   const colors = ["violet", "cyan", "yellow", "orange", "pink"];
   return (
     <section className="design-dashboard" aria-label="CareFlow 운영 대시보드">
@@ -2413,16 +2390,16 @@ function CareFlowDesignDashboard({
         <button className="design-outline" onClick={() => onTab("input")}>데이터 입력</button>
       </div>
       <div className="design-kpis">
-        <article className="design-kpi featured"><span>전체 환자</span><strong>{store.patients.length}</strong><small>+5 이번 달</small></article>
-        <article className="design-kpi"><span>활성 알림</span><strong>{activeAlarms.length}</strong><small>확인 필요</small></article>
-        <article className="design-kpi"><span>운영 병동</span><strong>{wards.length}</strong><small>모니터링 중</small></article>
+        <article className="design-kpi featured"><span>전체 환자</span><strong>{store.patients.length}</strong><small>현재 등록 환자</small></article>
+        <article className="design-kpi"><span>활성 낙상 알림</span><strong>{activeAlarms.length}</strong><small>확인 필요</small></article>
+        <article className="design-kpi"><span>운영 병동</span><strong>{wards.length}</strong><small>등록 환자 기준</small></article>
         <article className="design-kpi"><span>병상 사용률</span><strong>{displayText(occupancy)}%</strong><small>총 {displayText(totalBeds)}병상</small></article>
       </div>
       <div className="design-columns">
-        <section className="design-card analytics-card"><div className="design-card-head"><h3>병동 운영 현황</h3><button onClick={() => onTab("patients")}>지도 보기 ↗</button></div><div className="design-bars">{wards.map((ward, index) => <div className="design-bar-item" key={ward}><div className={`design-bar bar-${index}`} style={{height: `${42 + (index % 4) * 17}%`}} /><span>{displayText(ward.replace("병동", ""))}</span></div>)}</div><div className="design-legend"><span><i className="legend-green"/> 정상 모니터링</span><span><i className="legend-dark"/> 주의 확인</span></div></section>
-        <section className="design-card reminder-card"><div className="design-card-head"><h3>빠른 작업</h3><button onClick={() => onTab("alarms")}>전체 보기 ↗</button></div><strong>{activeAlarms.length ? "확인이 필요한 알림이 있습니다" : "새로운 알림이 없습니다"}</strong><p>{displayText(activeAlarms.length ? "알림 센터에서 환자 상태를 확인해 주세요." : "현재 모든 SAMPLE 모니터링이 정상입니다.")}</p><button className="design-primary full" onClick={() => onTab(activeAlarms.length ? "alarms" : "patients")}>{activeAlarms.length ? "알림 확인하기" : "환자 목록 보기"}</button></section>
+        <section className="design-card analytics-card"><div className="design-card-head"><h3>병동 운영 현황</h3><button onClick={() => onTab("patients")}>환자 목록 ↗</button></div><div className="design-bars">{wards.map((ward, index) => {const wardPatients=store.patients.filter(patient=>patient.ward===ward);const wardAlerts=activeAlarms.filter(alarm=>wardPatients.some(patient=>patient.id===alarm.patient_id));return <div className="design-bar-item" key={ward}><div className={`design-bar bar-${index}`} style={{height: `${Math.max(12,Math.min(100,Math.round(wardPatients.length/Math.max(1,store.patients.length)*100)))}%`}} title={`환자 ${wardPatients.length}명 · 미확인 낙상 알림 ${wardAlerts.length}건`} /><span>{displayText(ward.replace("병동", ""))}</span>{wardAlerts.length>0&&<small role="alert">낙상 {wardAlerts.length}건</small>}</div>})}{!wards.length&&<p className="design-empty">환자 자료를 불러오면 병동별 운영 상태가 표시됩니다.</p>}</div><div className="design-legend"><span><i className="legend-green"/> 등록 환자 분포</span><span><i className="legend-dark"/> 낙상 알림 확인 필요</span></div></section>
+        <section className="design-card reminder-card"><div className="design-card-head"><h3>젯슨 카메라 상태</h3><button onClick={() => onTab("camera")}>카메라 화면 ↗</button></div>{jetson.cameras.length?jetson.cameras.map(camera=><div className="design-patient" key={camera.cameraId}><i className={`patient-dot ${camera.state==='active'?'cyan':'orange'}`}/><span><b>{displayText(camera.cameraLabel||camera.cameraId)} · {displayText(camera.config?.roomId||'병실 미설정')}호</b><small>{displayText(camera.modelFile||camera.models?.pose||'모델 상태 확인 중')}</small></span><em>{camera.state==='active'?'온라인':'점검 필요'}</em></div>):<><strong>{jetson.fresh?'Jetson 분석 상태 수신 중':'Jetson 연결 대기'}</strong><p>{displayText(jetson.message||'카메라·분석 연결 상태를 확인합니다.')}</p></>}<button className="design-primary full" onClick={() => onTab("camera")}>실시간 영상 확인</button></section>
         <section className="design-card patient-summary"><div className="design-card-head"><h3>최근 환자</h3><button onClick={() => onTab("patients")}>전체 보기 ↗</button></div>{store.patients.slice(0, 5).map((patient, index) => <button className="design-patient" key={patient.id} onClick={() => onTab("patients")}><i className={`patient-dot ${colors[index % colors.length]}`}/><span><b>{displayText(patient.display_name)}</b><small>{displayText(patient.ward)} · {displayText(patient.room)} · {displayText(patient.bed)}</small></span><em>{activeAlarms.some(a => a.patient_id === patient.id) ? "주의" : "정상"}</em></button>)}{!store.patients.length && <p className="design-empty">표시할 환자가 없습니다.</p>}</section>
-        <section className="design-card progress-card"><div className="design-card-head"><h3>오늘의 안전 지표</h3><span className="design-date"></span></div><div className="ring-progress" style={{"--progress": `${Math.max(12, 100 - activeAlarms.length * 12)}%`} as React.CSSProperties}><strong>{displayText(Math.max(12, 100 - activeAlarms.length * 12))}<small>%</small></strong></div><div className="design-legend"><span><i className="legend-green"/> 정상</span><span><i className="legend-light"/> 확인 대기</span></div></section>
+        <section className="design-card progress-card"><div className="design-card-head"><h3>오늘의 안전 지표</h3><span className="design-date">낙상 의심 {todayAlerts.length}건</span></div><div className="ring-progress" style={{"--progress": `${safetyScore}%`} as React.CSSProperties}><strong>{displayText(safetyScore)}<small>%</small></strong></div><div className="design-legend"><span><i className="legend-green"/> 확인 완료 {todayAlerts.length-pendingToday.length}건</span><span><i className="legend-light"/> 확인 대기 {pendingToday.length}건</span></div>{todayAlerts.length>0&&<button className="design-primary full" onClick={()=>onTab("alarms")}>오늘 낙상 알림 확인</button>}</section>
       </div>
     </section>
   );
@@ -3111,7 +3088,7 @@ function Dashboard({
           type="button"
           className="zone-card"
           key={room.room}
-          onClick={() => onTab("emr")}
+          onClick={() => onTab("records")}
         >
           <span className={`zone-icon ${room.risk}`}>
             <I n="home" />
@@ -3178,7 +3155,7 @@ function Dashboard({
                 key={room}
                 type="button"
                 className={`ward-map-room ${roomInfo?.risk === "danger" ? "danger" : ""}`}
-                onClick={() => onTab("emr")}
+                onClick={() => onTab("records")}
                 aria-label={displayText(`${activeWardMap.label} ${room} SAMPLE 병실 보기`)}
               >
                 <b>{displayText(room)}</b>
@@ -3212,6 +3189,7 @@ function Dashboard({
         infusions={allStore.infusions}
         medications={allStore.medications}
         handoffs={allStore.handoffs}
+        alarms={allStore.alarms}
         onSaved={onSaved}
         initialCode={initialQrCode}
         showKoreanAge={showKoreanAge}
@@ -3558,7 +3536,7 @@ function Dashboard({
     return <><JetsonEvents /><FallEventList /><DataPanel store={allStore} kind={dataKind} setKind={setDataKind} /></>;
   if (tab === "settings")
     return <AlertSettingsWorkspace />;
-  if (tab === "emr")
+  if (tab === "records")
     return <DataPanel store={allStore} kind="patients" setKind={setDataKind} />;
   if (tab === "audit")
     return (
@@ -5581,12 +5559,10 @@ async function ensureProfile(
 function AuthScreen({
   recoveryUser,
   recoveryKind,
-  invalidQrAttempt = false,
   redirectError = "",
 }: {
   recoveryUser?: { id: string; email?: string | null };
   recoveryKind?: ResetKind;
-  invalidQrAttempt?: boolean;
   redirectError?: string;
 }) {
   const [mode, setMode] = useState<AuthMode>("login");
@@ -5606,7 +5582,6 @@ function AuthScreen({
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState(
     () => {
-      if (invalidQrAttempt) return "유효하지 않는 QR코드입니다.";
       if (typeof window === "undefined") return "";
       const redirectMessage = sessionStorage.getItem("careflow_google_redirect_error");
       sessionStorage.removeItem("careflow_google_redirect_error");
@@ -6460,12 +6435,6 @@ export default function Home() {
       : "password";
   });
   const [checking, setChecking] = useState(() => Boolean(identityAuth));
-  const [invalidQrAttempt] = useState(() => {
-    if (typeof window === "undefined") return false;
-    return /^CF2\.[a-f0-9]{20}$/i.test(
-      new URLSearchParams(window.location.search).get("qr") ?? "",
-    );
-  });
 
   useEffect(() => {
     if (!identityAuth) return;
@@ -6517,7 +6486,7 @@ export default function Home() {
     return (
       <AuthScreen recoveryUser={recoveryUser} recoveryKind={recoveryKind} />
     );
-  if (!session) return <AuthScreen invalidQrAttempt={invalidQrAttempt} redirectError={redirectError} />;
+  if (!session) return <AuthScreen redirectError={redirectError} />;
   if (typeof window !== "undefined" && new URLSearchParams(window.location.search).get("camera") === "send") return <SmartphoneCapturePage />;
   return (
     <DashboardPage

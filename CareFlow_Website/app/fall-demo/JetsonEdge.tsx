@@ -100,9 +100,9 @@ export default function JetsonEdge({roomId,count,visible,onAlert,connectionContr
       {fresh&&status?.state==='active'&&status.rearm&&<div role="status">{Object.entries(status.rearm).map(([id,r])=><p key={id}><strong>{session.placeLabel(status?.cameraId||'',roomId,id)} · {r.ready?'다음 낙상 감지 대기':'다음 감지 준비 중'}</strong>{!r.ready&&` · 회복 자세 또는 사람 미검출 확인 ${r.recoverySeconds.toFixed(1)} / 3초`}</p>)}</div>}
       <p aria-live="polite"><strong>{fresh&&videoReady?(status?.detections?.length?`사람 ${status.detections.length}명 인식됨 · YOLOv8-Pose 분석 중`:'현재 사람 인식 없음'):'사람 인식 상태 확인 대기'}</strong></p>
       {status?.config&&status.config.floorMode!=='outside_beds'&&<p role="status">기존 감지 설정이 적용 중입니다. 침대 탭에서 저장하면 바닥 지정 없이 침대 밖 눕기를 확인합니다.</p>}
-      {fresh&&status?.fallHoldSeconds!==2.5&&<p role="status">젯슨의 2.5초 연속 감지 업데이트가 아직 확인되지 않았습니다. 현재 기기 설정으로 분석 중입니다.</p>}
+      {fresh&&status?.fallHoldSeconds!==3&&<p role="status">젯슨의 3초 연속 감지 설정이 아직 확인되지 않았습니다. 현재 기기 설정으로 분석 중입니다.</p>}
       <p className="camera-setup-status" role="status">{message}</p>
-      <p>다색 점·선은 사람 관절입니다. 초록 선은 환자 침대, 파란 선은 의자·보호자 침대 제외 구역입니다. 이 구역들 밖에서 누워 있거나 엎드린 자세가 2.5초 연속 확인되면 낙상 의심 알림을 보냅니다. 바닥 구역은 설정하지 않습니다. 저장 전까지 기존 설정이 유지됩니다.</p>
+      <p>젯슨이 영상에서 사람 상자와 관절을 실시간 분석해 전송합니다. 초록 선은 환자 침대, 파란 선은 의자·보호자 침대 제외 구역입니다. 이 구역 밖에서 누워 있거나 엎드린 자세가 3초 연속 확인되면 젯슨이 낙상 의심 알림을 보냅니다. 바닥 구역은 설정하지 않습니다. 저장 전까지 기존 설정이 유지됩니다.</p>
     </div>
     <div className="camera-settings-pane">
       <div className="camera-setup-tabs" role="tablist" aria-label="젯슨 카메라 설정" style={{gridTemplateColumns:'repeat(4,minmax(0,1fr))'}}>
@@ -139,7 +139,7 @@ export default function JetsonEdge({roomId,count,visible,onAlert,connectionContr
       <p>{picking?`${all.find(z=>z.id===target)?.label||`침대 ${target}`} · 같은 방향으로 모서리를 누르세요 · ${points.length}/4`:`침대 ${beds.length}/${count}개 · 바닥 설정 불필요`}</p>
       <button type="button" disabled={saving||!fresh||!videoReady||picking} onClick={()=>void save()}>수정값을 젯슨에 저장</button>
       <button type="button" disabled={!status||saving} onClick={()=>{if(status){resetDraft(status);setTarget('1');}setSavedVersion(null);setEditMessage('젯슨의 침대 구역을 불러왔습니다. 저장하면 침대 밖 눕기 확인로 적용됩니다.');}}>젯슨의 침대 구역 다시 불러오기</button>
-      <p role="status">{savedVersion!==null?(fresh&&status?.configVersion===savedVersion&&status?.appliedVersion===savedVersion&&status?.state==='active'&&status.config?.floorMode==='outside_beds'&&status.fallHoldSeconds===2.5?'침대 밖 눕기 확인 적용 확인됨':`구역 저장 완료 · 분석 적용 대기 (버전 ${savedVersion})`):editMessage}</p>
+      <p role="status">{savedVersion!==null?(fresh&&status?.configVersion===savedVersion&&status?.appliedVersion===savedVersion&&status?.state==='active'&&status.config?.floorMode==='outside_beds'&&status.fallHoldSeconds===3?'침대 밖 눕기 3초 확인 적용됨':`구역 저장 완료 · 분석 적용 대기 (버전 ${savedVersion})`):editMessage}</p>
       {fresh&&status?.state!=='active'&&<p>영상이 보이면 구역을 다시 설정할 수 있습니다. 분석 오류가 해결되기 전에는 낙상 판단이 재개되지 않습니다.</p>}
       <p>저장 버전 {status?.configVersion??0} · 젯슨 적용 버전 {status?.appliedVersion??0}. 두 값이 같고 분석 응답이 있어야 적용된 상태입니다.</p>
       {fresh&&status?.config?.roomId===roomId&&<p>{Object.entries(status.results).map(([id,result])=>`${id}구역: ${{normal:'정상',lying:'침대 밖 눕기',unknown:'판단 불가'}[result]||'판단 불가'}`).join(' / ')}</p>}
@@ -153,7 +153,7 @@ export default function JetsonEdge({roomId,count,visible,onAlert,connectionContr
           <p>흐리거나 가려진 관절과 오래된 관절은 표시하지 않습니다. 화면 보정은 낙상 판정에 사용하지 않습니다.</p>
           <p>{status?.models?.fusion==='required'&&(activeModelSet==='n'||activeModelSet==='m')&&status.models.classifier==='pose_classifier_final2.engine'?`검증된 ${activeModelSet.toUpperCase()} 모델 쌍 적용됨 · Pose 관절 + Detect 교차 검증 + TensorRT 분류기`:'검증된 Pose/Detect 모델 쌍 연결 확인 중'}</p>
           <p><strong>{fresh&&status?.state==='active'?'젯슨 분석 응답 수신':'판단 불가 · 연결/설정 확인 필요'}</strong></p>
-          <p>{status?.config?.floorMode==='outside_beds'?'환자 침대와 제외 구역 밖에서 누운 자세·엎드린 자세가 2.5초 연속 확인되면 낙상 의심 사건을 만듭니다. 같은 사건은 중복 알림하지 않습니다.':'기존 감지 방식이 적용 중입니다. 침대 탭에서 저장해 침대 밖 눕기 확인을 적용하세요.'}</p>
+          <p>{status?.config?.floorMode==='outside_beds'?'환자 침대와 제외 구역 밖에서 누운 자세·엎드린 자세가 3초 연속 확인되면 젯슨이 낙상 의심 사건을 만들고 웹사이트에 전송합니다. 같은 사건은 중복 알림하지 않습니다.':'기존 감지 방식이 적용 중입니다. 침대 탭에서 저장해 침대 밖 눕기 확인을 적용하세요.'}</p>
           <div aria-live="polite">{fresh&&status?.state==='active'&&status.config?.roomId===roomId?Object.entries(status.results).map(([id,result])=><p key={id}><strong>침대 {id}: {({normal:'정상 자세',lying:'침대 밖 눕기 감지',unknown:'판단 불가'} as Record<string,string>)[result]}</strong>{result==='lying'&&status.holdSeconds?.[id]!==undefined?` · ${status.holdSeconds[id].toFixed(1)} / ${status.fallHoldSeconds??3}초`:''}</p>):<p>분석 응답을 기다리고 있습니다.</p>}</div>
           <p>확인 항목: 침대 밖 누운 자세·엎드린 자세, 침대 위 자세, 서 있는 자세를 구분하는지 확인하세요. 몸이 가려지거나 침대 경계와 겹치면 판단 불가일 수 있습니다.</p>
           <button type="button" onClick={session.enableSound}>{sound?'알림음 허용됨':'알림음 켜기'}</button>
@@ -162,7 +162,7 @@ export default function JetsonEdge({roomId,count,visible,onAlert,connectionContr
         </div>
         <div role="tabpanel" id={`${tabId}-records-panel`} aria-labelledby={`${tabId}-records`} hidden={tab!=='records'}>
           <h3>이 젯슨의 사건</h3><p>최근 200건을 젯슨 메모리에 보관하며 재시작하면 사라집니다. 침대 구역은 파일에 저장됩니다.</p>
-      <ul>{status?.events.filter(e=>e.roomId===roomId).slice().reverse().map(e=><li key={e.id}>{session.placeLabel(e.cameraId||status?.cameraId||'',e.roomId,e.regionId)} · 낙상 의심 · {e.detectionPolicy==='floor-posture-held'?'바닥 자세 2.5초 확인 · ':e.detectionPolicy==='bed-exterior-posture-immediate'?'침대 밖 자세 즉시 감지 · ':e.evidence?'모델·구역 확인 · ':''}{new Date(e.at).toLocaleString('ko-KR')} · {e.acknowledged?'확인됨':<button type="button" disabled={!fresh} onClick={()=>void ack(e.id)}>직접 확인한 사건 표시</button>}</li>)}</ul>
+      <ul>{status?.events.filter(e=>e.roomId===roomId).slice().reverse().map(e=><li key={e.id}>{session.placeLabel(e.cameraId||status?.cameraId||'',e.roomId,e.regionId)} · 낙상 의심 · {e.detectionPolicy==='floor-posture-held'?'침대 밖 누움 3초 확인 · ':e.detectionPolicy==='bed-exterior-posture-immediate'?'침대 밖 자세 즉시 감지 · ':e.evidence?'모델·구역 확인 · ':''}{new Date(e.at).toLocaleString('ko-KR')} · {e.acknowledged?'확인됨':<button type="button" disabled={!fresh} onClick={()=>void ack(e.id)}>직접 확인한 사건 표시</button>}</li>)}</ul>
           {!status?.events.length&&<p>수신된 사건이 없습니다.</p>}
         </div>
       </div>

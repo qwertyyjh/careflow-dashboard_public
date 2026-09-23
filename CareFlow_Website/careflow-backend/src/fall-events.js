@@ -89,21 +89,27 @@ export async function unifiedAlarmAck(pool,req,res) {
 export async function recordFallAction(pool,req,res) {
   const note=typeof req.body?.note==='string'?req.body.note.trim():'';
   const outcome=typeof req.body?.outcome==='string'?req.body.outcome:'';
+  const patientId=typeof req.body?.patientId==='string'?req.body.patientId:'';
   const outcomes=new Set(['CONFIRMED','FALSE_ALARM','RESOLVED']);
   if(!/^[a-f0-9-]{36}$/i.test(req.params.id)||!outcomes.has(outcome)||note.length<2||note.length>1000||
-    Object.keys(req.body||{}).some(key=>!['outcome','note'].includes(key)))
+    Object.keys(req.body||{}).some(key=>!['outcome','note','patientId'].includes(key)) || (patientId&&!/^[a-f0-9-]{36}$/i.test(patientId)))
     return res.status(400).json({error:'현장 확인 결과와 2~1000자의 조치 내용을 입력해 주세요.'});
   const db=await (req.db||pool).connect();
   try{
     await db.query('BEGIN');
     const staff=await actor(db,req);
     if(!staff){await db.query('ROLLBACK');return res.status(409).json({error:'활성 상태인 병원 담당자 계정이 필요합니다.'});}
+    if(patientId){
+      const patient=await db.query('SELECT id FROM public.patients WHERE id=$1 AND hospital_domain_id=$2 AND deleted_at IS NULL',[patientId,staff.hospital_domain_id]);
+      if(!patient.rowCount){await db.query('ROLLBACK');return res.status(404).json({error:'이 병원에서 확인할 수 있는 환자가 아닙니다.'});}
+    }
     const result=await db.query(`UPDATE public.fall_events SET
       fall_status=$2,handled_by=$3,processed_at=now(),handling_note=$4,
-      acknowledged_at=COALESCE(acknowledged_at,now())
+      acknowledged_at=COALESCE(acknowledged_at,now()),patient_id=COALESCE(patient_id,$6::uuid)
       WHERE id=$1 AND hospital_domain_id=$5
-      RETURNING id AS event_id,fall_status,processed_at,handling_note`,
-      [req.params.id,outcome,staff.id,note,staff.hospital_domain_id]);
+      AND (patient_id IS NULL OR $6::uuid IS NULL OR patient_id=$6::uuid)
+      RETURNING id AS event_id,patient_id,fall_status,processed_at,handling_note`,
+      [req.params.id,outcome,staff.id,note,staff.hospital_domain_id,patientId||null]);
     if(!result.rowCount){await db.query('ROLLBACK');return res.status(403).json({error:'이 사건에 조치를 기록할 권한이 없습니다.'});}
     await db.query('COMMIT');return res.json({ok:true,event:result.rows[0]});
   }catch{await db.query('ROLLBACK').catch(()=>{});return res.status(503).json({error:'현장 조치 기록을 저장하지 못했습니다.'});}

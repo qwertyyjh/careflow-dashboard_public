@@ -11,6 +11,7 @@ import { createHospitalAdminRouter } from './hospital-admin.js';
 import { hospitalDashboard, hospitalAlarmAck, hospitalFallAction } from './hospital-data.js';
 import { createStaffAccountsRouter } from './staff-accounts.js';
 import { createGlobalAdminCheck } from './global-admin.js';
+import { createQrRouter } from './qr-tokens.js';
 import { databaseConfig } from './db-config.js';
 import { hasFallEvents } from './fall-events.js';
 import { getApps, initializeApp } from 'firebase-admin/app';
@@ -98,6 +99,7 @@ app.use('/api/camera-pair', requireBusinessIdentity, retiredPairing, createCamer
 app.use('/api/jetson-pair', requireBusinessIdentity, retiredPairing, createJetsonPairRouter({ pool, auth }));
 app.use('/api/fall-demo', requireBusinessIdentity, createFallRouter({ pool, requireIdentity, auth }));
 app.use('/api/fall-events', requireBusinessIdentity, createFallRouter({ pool, requireIdentity, auth }));
+app.use('/api/qr', requireBusinessIdentity, createQrRouter());
 
 app.get('/health', (_req, res) => {
   res.json({ ok: true, service: 'careflow-backend' });

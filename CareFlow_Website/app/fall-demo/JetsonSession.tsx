@@ -2,7 +2,7 @@
 import {createContext,useContext,useEffect,useRef,useState,type ReactNode} from 'react';
 import {onAuthStateChanged} from 'firebase/auth';
 import {identityAuth} from '../identity-client';
-import {automaticJetsonAddress} from './jetson-autoconnect.mjs';
+import {automaticJetsonAddress,defaultJetsonOrigin} from './jetson-autoconnect.mjs';
 import {statusPollDelay} from './status-poll-policy.mjs';
 import {announceFall} from './FallWarning';
 import samplePatients from '../existing-sample-patients.json';
@@ -83,7 +83,7 @@ export default function JetsonSessionProvider({children}:{children:ReactNode}){
   function request(path:string,body?:unknown,method='POST'){return cameraRequest(multi.current?selected.current:'',path,body,method);}
   useEffect(()=>{
     if(!connection)return;
-    let canceled=false,timer:ReturnType<typeof setTimeout>;const gen=generation.current;
+    let canceled=false,timer:ReturnType<typeof setTimeout>,networkFailures=0;const gen=generation.current;
     const current=()=>!canceled&&gen===generation.current;
     function saveEvent(e:EdgeEvent){
       if(!current())return;
@@ -106,7 +106,7 @@ export default function JetsonSessionProvider({children}:{children:ReactNode}){
       try{let all:Status[];
         try{all=validateCameraStatuses(await(await rawRequest('/cameras')).json()) as Status[];if(!current())return;multi.current=true;}
         catch(error){if((error as {status?:number}).status!==404)throw error;all=[validateEdgeStatus(await(await rawRequest('/status')).json()) as Status];if(!current())return;multi.current=false;}
-        cameraStates.current=all;setCameras(all);
+        networkFailures=0;cameraStates.current=all;setCameras(all);
         const s=all.find(c=>c.cameraId===selected.current)||all[0];selected.current=s.cameraId||'';setSelectedCamera(selected.current);
 
         capture.current=s.captureId;setStatus(s);setFresh(true);setMessage((s.state==='active'?'젯슨 분석 응답 수신 중':s.detail||'분석 상태 확인 필요')+(performance.now()-started>3000?' · 네트워크 지연 '+Math.round((performance.now()-started)/1000)+'초':''));
@@ -122,7 +122,7 @@ export default function JetsonSessionProvider({children}:{children:ReactNode}){
           }
           saveEvent(e);
         }
-      }catch(e){failed=true;if(current()){setFresh(false);clearImage();setMessage(e instanceof Error&& !['AbortError','TimeoutError'].includes(e.name)?e.message:'젯슨 응답 지연 · 자동으로 다시 연결합니다.');}}
+      }catch(e){failed=true;if(current()){setFresh(false);clearImage();const responseStatus=(e as {status?:number})?.status;if(responseStatus===undefined){networkFailures++;if(networkFailures>=2&&connection.origin!==defaultJetsonOrigin){setMessage('저장된 Tailscale 주소 응답 없음 · 기본 Jetson 주소로 자동 전환합니다.');connect(defaultJetsonOrigin,'');return;}}setMessage(e instanceof Error&& !['AbortError','TimeoutError'].includes(e.name)?e.message:'젯슨 응답 지연 · 자동으로 다시 연결합니다.');}}
       if(current())timer=setTimeout(()=>void poll(),statusPollDelay({viewing:viewing.current,hidden:document.hidden,failed,elapsed:performance.now()-started}));
     }
     void poll();return()=>{canceled=true;clearTimeout(timer);clearImage();};

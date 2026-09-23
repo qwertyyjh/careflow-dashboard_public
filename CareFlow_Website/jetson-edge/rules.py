@@ -1,7 +1,7 @@
 """Side-view demonstration rules. No clinical accuracy claim. No model dependency."""
 import math
 
-FALL_HOLD_SECONDS = 2.5
+FALL_HOLD_SECONDS = 3.0
 RECOVERY_HOLD_SECONDS = 3.0
 
 
