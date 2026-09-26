@@ -1,0 +1,47 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1080" viewBox="0 0 1600 1080"><title>QR 보안 갱신 — 서버 시각으로 수명 관리</title><desc>요구사항·개선 예정 / 10분은 설명 예시이며 실제 기본값은 아직 정하지 않았습니다.</desc><defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#576B80"/></marker></defs><rect width="1600" height="1080" fill="#F4F7FB"/>
+<text x="60" y="54" fill="#576B80" font-family="Apple SD Gothic Neo,AppleGothic,sans-serif" font-size="20" font-weight="400" text-anchor="start">CareFlow  /  기술 구조 설명  /  2026.09.26</text>
+<text x="60" y="110" fill="#12263A" font-family="Apple SD Gothic Neo,AppleGothic,sans-serif" font-size="40" font-weight="700" text-anchor="start">QR 보안 갱신 — 서버 시각으로 수명 관리</text>
+<text x="60" y="151" fill="#576B80" font-family="Apple SD Gothic Neo,AppleGothic,sans-serif" font-size="23" font-weight="400" text-anchor="start">요구사항·개선 예정 / 10분은 설명 예시이며 실제 기본값은 아직 정하지 않았습니다.</text>
+<rect x="60" y="245" width="430" height="245" rx="20" fill="white" stroke="#C7D4E2" stroke-width="2"/>
+<rect x="62" y="267" width="5" height="201" rx="2" fill="#2764C4"/>
+<text x="86" y="288" fill="#2764C4" font-family="Apple SD Gothic Neo,AppleGothic,sans-serif" font-size="27" font-weight="700" text-anchor="start">첫 번째 주기 · 00~10분</text>
+<text x="86" y="329" fill="#12263A" font-family="Apple SD Gothic Neo,AppleGothic,sans-serif" font-size="23" font-weight="400" text-anchor="start">QR A : 임의 토큰 A</text>
+<text x="86" y="363" fill="#12263A" font-family="Apple SD Gothic Neo,AppleGothic,sans-serif" font-size="23" font-weight="400" text-anchor="start">서버 만료 시각: 10분</text>
+<text x="86" y="397" fill="#12263A" font-family="Apple SD Gothic Neo,AppleGothic,sans-serif" font-size="23" font-weight="400" text-anchor="start">로그인 + 같은 병원 권한 확인</text>
+<text x="86" y="431" fill="#12263A" font-family="Apple SD Gothic Neo,AppleGothic,sans-serif" font-size="23" font-weight="400" text-anchor="start">표시 화면: 남은 시간 안내</text>
+<rect x="585" y="245" width="430" height="245" rx="20" fill="white" stroke="#C7D4E2" stroke-width="2"/>
+<rect x="587" y="267" width="5" height="201" rx="2" fill="#087F77"/>
+<text x="611" y="288" fill="#087F77" font-family="Apple SD Gothic Neo,AppleGothic,sans-serif" font-size="27" font-weight="700" text-anchor="start">두 번째 주기 · 10~20분</text>
+<text x="611" y="329" fill="#12263A" font-family="Apple SD Gothic Neo,AppleGothic,sans-serif" font-size="23" font-weight="400" text-anchor="start">QR B : 새로운 임의 토큰 B</text>
+<text x="611" y="363" fill="#12263A" font-family="Apple SD Gothic Neo,AppleGothic,sans-serif" font-size="23" font-weight="400" text-anchor="start">QR A는 서버에서 조회 거절</text>
+<text x="611" y="397" fill="#12263A" font-family="Apple SD Gothic Neo,AppleGothic,sans-serif" font-size="23" font-weight="400" text-anchor="start">새 유효기간으로 QR 교체</text>
+<text x="611" y="431" fill="#12263A" font-family="Apple SD Gothic Neo,AppleGothic,sans-serif" font-size="23" font-weight="400" text-anchor="start">동시 요청에도 발급 일관성 유지</text>
+<rect x="1110" y="245" width="430" height="245" rx="20" fill="white" stroke="#C7D4E2" stroke-width="2"/>
+<rect x="1112" y="267" width="5" height="201" rx="2" fill="#7151B9"/>
+<text x="1136" y="288" fill="#7151B9" font-family="Apple SD Gothic Neo,AppleGothic,sans-serif" font-size="27" font-weight="700" text-anchor="start">세 번째 주기 · 20~30분</text>
+<text x="1136" y="329" fill="#12263A" font-family="Apple SD Gothic Neo,AppleGothic,sans-serif" font-size="23" font-weight="400" text-anchor="start">QR C : 새로운 임의 토큰 C</text>
+<text x="1136" y="363" fill="#12263A" font-family="Apple SD Gothic Neo,AppleGothic,sans-serif" font-size="23" font-weight="400" text-anchor="start">QR B는 서버에서 조회 거절</text>
+<text x="1136" y="397" fill="#12263A" font-family="Apple SD Gothic Neo,AppleGothic,sans-serif" font-size="23" font-weight="400" text-anchor="start">브라우저 시간이 달라도</text>
+<text x="1136" y="431" fill="#12263A" font-family="Apple SD Gothic Neo,AppleGothic,sans-serif" font-size="23" font-weight="400" text-anchor="start">서버 만료 기준은 유지</text>
+<polyline points="490,365 585,365" fill="none" stroke="#576B80" stroke-width="3" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<text x="538" y="335" fill="#12263A" font-family="Apple SD Gothic Neo,AppleGothic,sans-serif" font-size="20" font-weight="400" text-anchor="middle">갱신</text>
+<polyline points="1015,365 1110,365" fill="none" stroke="#576B80" stroke-width="3" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<text x="1062" y="335" fill="#12263A" font-family="Apple SD Gothic Neo,AppleGothic,sans-serif" font-size="20" font-weight="400" text-anchor="middle">갱신</text>
+<rect x="60" y="590" width="710" height="190" rx="20" fill="white" stroke="#C7D4E2" stroke-width="2"/>
+<rect x="62" y="612" width="5" height="146" rx="2" fill="#2764C4"/>
+<text x="86" y="633" fill="#2764C4" font-family="Apple SD Gothic Neo,AppleGothic,sans-serif" font-size="27" font-weight="700" text-anchor="start">웹 표시와 서버 검증의 분리</text>
+<text x="86" y="674" fill="#12263A" font-family="Apple SD Gothic Neo,AppleGothic,sans-serif" font-size="23" font-weight="400" text-anchor="start">화면: 만료에 맞춰 새 토큰 조회 → QR 이미지 교체</text>
+<text x="86" y="708" fill="#12263A" font-family="Apple SD Gothic Neo,AppleGothic,sans-serif" font-size="23" font-weight="400" text-anchor="start">서버: 만료·폐기 여부 검사 → 이전 QR 사용 거절</text>
+<text x="86" y="742" fill="#12263A" font-family="Apple SD Gothic Neo,AppleGothic,sans-serif" font-size="23" font-weight="400" text-anchor="start">연결 끊김: 만료된 QR은 사용 불가로 표시</text>
+<rect x="810" y="590" width="730" height="190" rx="20" fill="white" stroke="#C7D4E2" stroke-width="2"/>
+<rect x="812" y="612" width="5" height="146" rx="2" fill="#AD6810"/>
+<text x="836" y="633" fill="#AD6810" font-family="Apple SD Gothic Neo,AppleGothic,sans-serif" font-size="27" font-weight="700" text-anchor="start">현재 코드와의 차이</text>
+<text x="836" y="674" fill="#12263A" font-family="Apple SD Gothic Neo,AppleGothic,sans-serif" font-size="23" font-weight="400" text-anchor="start">현재: 1~8760시간 설정, 기본 720시간</text>
+<text x="836" y="708" fill="#12263A" font-family="Apple SD Gothic Neo,AppleGothic,sans-serif" font-size="23" font-weight="400" text-anchor="start">현재: 토큰 조회 시 만료 확인 후 새 토큰 생성</text>
+<text x="836" y="742" fill="#12263A" font-family="Apple SD Gothic Neo,AppleGothic,sans-serif" font-size="23" font-weight="400" text-anchor="start">개선: 분 단위 설정·갱신 화면·만료 경계 검증</text>
+<rect x="60" y="840" width="1480" height="136" rx="20" fill="#FFFFFF" stroke="#C7D4E2" stroke-width="2"/>
+<text x="85" y="876" fill="#AD6810" font-family="Apple SD Gothic Neo,AppleGothic,sans-serif" font-size="24" font-weight="700" text-anchor="start">표시 매체도 함께 정해야 합니다.</text>
+<text x="85" y="913" fill="#12263A" font-family="Apple SD Gothic Neo,AppleGothic,sans-serif" font-size="22" font-weight="400" text-anchor="start">종이 QR은 자동으로 바뀌지 않습니다. 주기 갱신 QR은 화면에 표시하거나 새 QR을 다시 인쇄해야 합니다.</text>
+<text x="85" y="944" fill="#12263A" font-family="Apple SD Gothic Neo,AppleGothic,sans-serif" font-size="22" font-weight="400" text-anchor="start">QR 만료는 기존 로그인 세션이나 이미 열어 본 환자 화면을 자동 종료하는 동작과 다릅니다.</text>
+<text x="60" y="1052" fill="#576B80" font-family="Apple SD Gothic Neo,AppleGothic,sans-serif" font-size="18" font-weight="400" text-anchor="start">도식은 코드와 기록의 구조 설명입니다. 현재 운영 성공이나 성능 측정 결과를 뜻하지 않습니다.</text>
+</svg>

@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1120" viewBox="0 0 1600 1120"><title>DB 관계도 — 핵심 업무 테이블 3개</title><desc>2026-09-15 스키마 자료 + 2026-09-26 로컬 API 코드 기준의 핵심 관계 요약입니다.</desc><defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#576B80"/></marker></defs><rect width="1600" height="1120" fill="#F4F7FB"/>
+<text x="60" y="54" fill="#576B80" font-family="Apple SD Gothic Neo,AppleGothic,sans-serif" font-size="20" font-weight="400" text-anchor="start">CareFlow  /  기술 구조 설명  /  2026.09.26</text>
+<text x="60" y="110" fill="#12263A" font-family="Apple SD Gothic Neo,AppleGothic,sans-serif" font-size="40" font-weight="700" text-anchor="start">DB 관계도 — 핵심 업무 테이블 3개</text>
+<text x="60" y="151" fill="#576B80" font-family="Apple SD Gothic Neo,AppleGothic,sans-serif" font-size="23" font-weight="400" text-anchor="start">2026-09-15 스키마 자료 + 2026-09-26 로컬 API 코드 기준의 핵심 관계 요약입니다.</text>
+<rect x="60" y="275" width="420" height="340" rx="20" fill="white" stroke="#C7D4E2" stroke-width="2"/>
+<rect x="62" y="297" width="5" height="296" rx="2" fill="#7151B9"/>
+<text x="86" y="318" fill="#7151B9" font-family="Apple SD Gothic Neo,AppleGothic,sans-serif" font-size="27" font-weight="700" text-anchor="start">staff · 담당자</text>
+<text x="86" y="359" fill="#12263A" font-family="Apple SD Gothic Neo,AppleGothic,sans-serif" font-size="23" font-weight="400" text-anchor="start">id : 담당자 식별자</text>
+<text x="86" y="393" fill="#12263A" font-family="Apple SD Gothic Neo,AppleGothic,sans-serif" font-size="23" font-weight="400" text-anchor="start">auth_subject : 로그인 UID</text>
+<text x="86" y="427" fill="#12263A" font-family="Apple SD Gothic Neo,AppleGothic,sans-serif" font-size="23" font-weight="400" text-anchor="start">role / active : 역할·활성</text>
+<text x="86" y="461" fill="#12263A" font-family="Apple SD Gothic Neo,AppleGothic,sans-serif" font-size="23" font-weight="400" text-anchor="start">hospital_domain_id : 병원</text>
+<text x="86" y="495" fill="#12263A" font-family="Apple SD Gothic Neo,AppleGothic,sans-serif" font-size="23" font-weight="400" text-anchor="start">email / signup_allowed</text>
+<text x="86" y="529" fill="#12263A" font-family="Apple SD Gothic Neo,AppleGothic,sans-serif" font-size="23" font-weight="400" text-anchor="start">account_profile : JSONB</text>
+<rect x="590" y="275" width="420" height="340" rx="20" fill="white" stroke="#C7D4E2" stroke-width="2"/>
+<rect x="592" y="297" width="5" height="296" rx="2" fill="#7151B9"/>
+<text x="616" y="318" fill="#7151B9" font-family="Apple SD Gothic Neo,AppleGothic,sans-serif" font-size="27" font-weight="700" text-anchor="start">patients · 환자</text>
+<text x="616" y="359" fill="#12263A" font-family="Apple SD Gothic Neo,AppleGothic,sans-serif" font-size="23" font-weight="400" text-anchor="start">id / patient_code : 환자 ID</text>
+<text x="616" y="393" fill="#12263A" font-family="Apple SD Gothic Neo,AppleGothic,sans-serif" font-size="23" font-weight="400" text-anchor="start">name / birth_date : 기본 정보</text>
+<text x="616" y="427" fill="#12263A" font-family="Apple SD Gothic Neo,AppleGothic,sans-serif" font-size="23" font-weight="400" text-anchor="start">ward / room / bed : 위치</text>
+<text x="616" y="461" fill="#12263A" font-family="Apple SD Gothic Neo,AppleGothic,sans-serif" font-size="23" font-weight="400" text-anchor="start">staff_id : 담당자 참조</text>
+<text x="616" y="495" fill="#12263A" font-family="Apple SD Gothic Neo,AppleGothic,sans-serif" font-size="23" font-weight="400" text-anchor="start">hospital_domain_id : 병원</text>
+<text x="616" y="529" fill="#12263A" font-family="Apple SD Gothic Neo,AppleGothic,sans-serif" font-size="23" font-weight="400" text-anchor="start">deleted_at : 삭제 표시</text>
+<rect x="1120" y="275" width="420" height="340" rx="20" fill="white" stroke="#C7D4E2" stroke-width="2"/>
+<rect x="1122" y="297" width="5" height="296" rx="2" fill="#7151B9"/>
+<text x="1146" y="318" fill="#7151B9" font-family="Apple SD Gothic Neo,AppleGothic,sans-serif" font-size="27" font-weight="700" text-anchor="start">fall_events · 사건</text>
+<text x="1146" y="359" fill="#12263A" font-family="Apple SD Gothic Neo,AppleGothic,sans-serif" font-size="23" font-weight="400" text-anchor="start">id : 중복 확인용 사건 UUID</text>
+<text x="1146" y="393" fill="#12263A" font-family="Apple SD Gothic Neo,AppleGothic,sans-serif" font-size="23" font-weight="400" text-anchor="start">patient_id : 환자 연결 (선택)</text>
+<text x="1146" y="427" fill="#12263A" font-family="Apple SD Gothic Neo,AppleGothic,sans-serif" font-size="23" font-weight="400" text-anchor="start">staff_id / handled_by</text>
+<text x="1146" y="461" fill="#12263A" font-family="Apple SD Gothic Neo,AppleGothic,sans-serif" font-size="23" font-weight="400" text-anchor="start">source_id : 발생 출처</text>
+<text x="1146" y="495" fill="#12263A" font-family="Apple SD Gothic Neo,AppleGothic,sans-serif" font-size="23" font-weight="400" text-anchor="start">detected_at / fall_status</text>
+<text x="1146" y="529" fill="#12263A" font-family="Apple SD Gothic Neo,AppleGothic,sans-serif" font-size="23" font-weight="400" text-anchor="start">handling_note / processed_at</text>
+<polyline points="480,410 590,410" fill="none" stroke="#576B80" stroke-width="3" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<text x="535" y="380" fill="#12263A" font-family="Apple SD Gothic Neo,AppleGothic,sans-serif" font-size="19" font-weight="400" text-anchor="middle">담당 1:N</text>
+<polyline points="1010,410 1120,410" fill="none" stroke="#576B80" stroke-width="3" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<text x="1065" y="380" fill="#12263A" font-family="Apple SD Gothic Neo,AppleGothic,sans-serif" font-size="19" font-weight="400" text-anchor="middle">환자 1:N</text>
+<polyline points="270,275 270,222 1330,222 1330,275" fill="none" stroke="#576B80" stroke-width="3" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<text x="800" y="207" fill="#12263A" font-family="Apple SD Gothic Neo,AppleGothic,sans-serif" font-size="21" font-weight="400" text-anchor="middle">담당자 1:N 사건  /  staff_id와 handled_by의 역할은 구분</text>
+<rect x="60" y="665" width="1480" height="90" rx="20" fill="#ECE8F7" stroke="#C7D4E2" stroke-width="2"/>
+<text x="85" y="704" fill="#7151B9" font-family="Apple SD Gothic Neo,AppleGothic,sans-serif" font-size="27" font-weight="700" text-anchor="start">병원별 구분: hospital_domain_id</text>
+<text x="85" y="738" fill="#12263A" font-family="Apple SD Gothic Neo,AppleGothic,sans-serif" font-size="22" font-weight="400" text-anchor="start">API의 병원 권한 검사 + 병원 조건 SQL / 사건 관계에는 병원 ID를 함께 참조하는 외래 키 설계</text>
+<rect x="60" y="795" width="710" height="175" rx="20" fill="white" stroke="#C7D4E2" stroke-width="2"/>
+<rect x="62" y="817" width="5" height="131" rx="2" fill="#AD6810"/>
+<text x="86" y="838" fill="#AD6810" font-family="Apple SD Gothic Neo,AppleGothic,sans-serif" font-size="27" font-weight="700" text-anchor="start">QR 확장 SQL · 적용 여부 별도 확인</text>
+<text x="86" y="879" fill="#12263A" font-family="Apple SD Gothic Neo,AppleGothic,sans-serif" font-size="23" font-weight="400" text-anchor="start">qr_patient_tokens : 해시·암호문·만료·폐기</text>
+<text x="86" y="913" fill="#12263A" font-family="Apple SD Gothic Neo,AppleGothic,sans-serif" font-size="23" font-weight="400" text-anchor="start">qr_rotation_settings : 병원별 QR 교체 주기</text>
+<rect x="810" y="795" width="730" height="175" rx="20" fill="white" stroke="#C7D4E2" stroke-width="2"/>
+<rect x="812" y="817" width="5" height="131" rx="2" fill="#7151B9"/>
+<text x="836" y="838" fill="#7151B9" font-family="Apple SD Gothic Neo,AppleGothic,sans-serif" font-size="27" font-weight="700" text-anchor="start">관계를 읽는 방법</text>
+<text x="836" y="879" fill="#12263A" font-family="Apple SD Gothic Neo,AppleGothic,sans-serif" font-size="23" font-weight="400" text-anchor="start">한 담당자·환자에 여러 사건이 연결될 수 있습니다.</text>
+<text x="836" y="913" fill="#12263A" font-family="Apple SD Gothic Neo,AppleGothic,sans-serif" font-size="23" font-weight="400" text-anchor="start">감지만으로 환자 신원을 확정하지 않아 patient_id는 비어 있을 수 있습니다.</text>
+<text x="60" y="1030" fill="#AD6810" font-family="Apple SD Gothic Neo,AppleGothic,sans-serif" font-size="23" font-weight="400" text-anchor="start">핵심 3개 = 전체 테이블 수 확정이 아님. QR 추가 테이블과 실제 현재 제약조건은 실DB 재조회 필요.</text>
+<text x="60" y="1092" fill="#576B80" font-family="Apple SD Gothic Neo,AppleGothic,sans-serif" font-size="18" font-weight="400" text-anchor="start">도식은 코드와 기록의 구조 설명입니다. 현재 운영 성공이나 성능 측정 결과를 뜻하지 않습니다.</text>
+</svg>

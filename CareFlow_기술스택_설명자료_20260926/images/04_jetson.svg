@@ -1,0 +1,52 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1120" viewBox="0 0 1600 1120"><title>Jetson — 영상에서 낙상 의심 사건까지</title><desc>AI 모델 하나의 출력에 바로 알림을 붙이지 않고, 관절·구역·시간 조건을 순서대로 확인합니다.</desc><defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#576B80"/></marker></defs><rect width="1600" height="1120" fill="#F4F7FB"/>
+<text x="60" y="54" fill="#576B80" font-family="Apple SD Gothic Neo,AppleGothic,sans-serif" font-size="20" font-weight="400" text-anchor="start">CareFlow  /  기술 구조 설명  /  2026.09.26</text>
+<text x="60" y="110" fill="#12263A" font-family="Apple SD Gothic Neo,AppleGothic,sans-serif" font-size="40" font-weight="700" text-anchor="start">Jetson — 영상에서 낙상 의심 사건까지</text>
+<text x="60" y="151" fill="#576B80" font-family="Apple SD Gothic Neo,AppleGothic,sans-serif" font-size="23" font-weight="400" text-anchor="start">AI 모델 하나의 출력에 바로 알림을 붙이지 않고, 관절·구역·시간 조건을 순서대로 확인합니다.</text>
+<rect x="60" y="225" width="430" height="215" rx="20" fill="white" stroke="#C7D4E2" stroke-width="2"/>
+<rect x="62" y="247" width="5" height="171" rx="2" fill="#087F77"/>
+<text x="86" y="268" fill="#087F77" font-family="Apple SD Gothic Neo,AppleGothic,sans-serif" font-size="27" font-weight="700" text-anchor="start">① 영상 입력</text>
+<text x="86" y="309" fill="#12263A" font-family="Apple SD Gothic Neo,AppleGothic,sans-serif" font-size="23" font-weight="400" text-anchor="start">USB 카메라 → OpenCV</text>
+<text x="86" y="343" fill="#12263A" font-family="Apple SD Gothic Neo,AppleGothic,sans-serif" font-size="23" font-weight="400" text-anchor="start">최신 프레임과 촬영 시각 관리</text>
+<text x="86" y="377" fill="#12263A" font-family="Apple SD Gothic Neo,AppleGothic,sans-serif" font-size="23" font-weight="400" text-anchor="start">카메라별 상태·구역 분리</text>
+<rect x="585" y="225" width="430" height="215" rx="20" fill="white" stroke="#C7D4E2" stroke-width="2"/>
+<rect x="587" y="247" width="5" height="171" rx="2" fill="#087F77"/>
+<text x="611" y="268" fill="#087F77" font-family="Apple SD Gothic Neo,AppleGothic,sans-serif" font-size="27" font-weight="700" text-anchor="start">② 사람·관절 탐지</text>
+<text x="611" y="309" fill="#12263A" font-family="Apple SD Gothic Neo,AppleGothic,sans-serif" font-size="23" font-weight="400" text-anchor="start">Ultralytics YOLOv8-Pose</text>
+<text x="611" y="343" fill="#12263A" font-family="Apple SD Gothic Neo,AppleGothic,sans-serif" font-size="23" font-weight="400" text-anchor="start">사람 상자 + 관절 17개</text>
+<text x="611" y="377" fill="#12263A" font-family="Apple SD Gothic Neo,AppleGothic,sans-serif" font-size="23" font-weight="400" text-anchor="start">Detect 결과와 IoU로 대응</text>
+<rect x="1110" y="225" width="430" height="215" rx="20" fill="white" stroke="#C7D4E2" stroke-width="2"/>
+<rect x="1112" y="247" width="5" height="171" rx="2" fill="#087F77"/>
+<text x="1136" y="268" fill="#087F77" font-family="Apple SD Gothic Neo,AppleGothic,sans-serif" font-size="27" font-weight="700" text-anchor="start">③ 추적·자세 분류</text>
+<text x="1136" y="309" fill="#12263A" font-family="Apple SD Gothic Neo,AppleGothic,sans-serif" font-size="23" font-weight="400" text-anchor="start">BoxTracker로 같은 사람 연결</text>
+<text x="1136" y="343" fill="#12263A" font-family="Apple SD Gothic Neo,AppleGothic,sans-serif" font-size="23" font-weight="400" text-anchor="start">관절 34값 + 침대 여부 1값</text>
+<text x="1136" y="377" fill="#12263A" font-family="Apple SD Gothic Neo,AppleGothic,sans-serif" font-size="23" font-weight="400" text-anchor="start">TensorRT 팀 분류기 → 8클래스</text>
+<polyline points="490,332 585,332" fill="none" stroke="#576B80" stroke-width="3" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<polyline points="1015,332 1110,332" fill="none" stroke="#576B80" stroke-width="3" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<rect x="1110" y="550" width="430" height="215" rx="20" fill="white" stroke="#C7D4E2" stroke-width="2"/>
+<rect x="1112" y="572" width="5" height="171" rx="2" fill="#087F77"/>
+<text x="1136" y="593" fill="#087F77" font-family="Apple SD Gothic Neo,AppleGothic,sans-serif" font-size="27" font-weight="700" text-anchor="start">④ 구역·모델 판정</text>
+<text x="1136" y="634" fill="#12263A" font-family="Apple SD Gothic Neo,AppleGothic,sans-serif" font-size="23" font-weight="400" text-anchor="start">rules.py · normal / lying / unknown</text>
+<text x="1136" y="668" fill="#12263A" font-family="Apple SD Gothic Neo,AppleGothic,sans-serif" font-size="23" font-weight="400" text-anchor="start">침대·제외 구역·바닥 확인</text>
+<text x="1136" y="702" fill="#12263A" font-family="Apple SD Gothic Neo,AppleGothic,sans-serif" font-size="23" font-weight="400" text-anchor="start">모드와 보조 경로에 따라 결합</text>
+<rect x="585" y="550" width="430" height="215" rx="20" fill="white" stroke="#C7D4E2" stroke-width="2"/>
+<rect x="587" y="572" width="5" height="171" rx="2" fill="#087F77"/>
+<text x="611" y="593" fill="#087F77" font-family="Apple SD Gothic Neo,AppleGothic,sans-serif" font-size="27" font-weight="700" text-anchor="start">⑤ 시간 누적</text>
+<text x="611" y="634" fill="#12263A" font-family="Apple SD Gothic Neo,AppleGothic,sans-serif" font-size="23" font-weight="400" text-anchor="start">동일 추적 대상 · 연속 3초</text>
+<text x="611" y="668" fill="#12263A" font-family="Apple SD Gothic Neo,AppleGothic,sans-serif" font-size="23" font-weight="400" text-anchor="start">불확실하면 누적 초기화</text>
+<text x="611" y="702" fill="#12263A" font-family="Apple SD Gothic Neo,AppleGothic,sans-serif" font-size="23" font-weight="400" text-anchor="start">중복 억제 · 회복 후 재허용</text>
+<rect x="60" y="550" width="430" height="215" rx="20" fill="white" stroke="#C7D4E2" stroke-width="2"/>
+<rect x="62" y="572" width="5" height="171" rx="2" fill="#087F77"/>
+<text x="86" y="593" fill="#087F77" font-family="Apple SD Gothic Neo,AppleGothic,sans-serif" font-size="27" font-weight="700" text-anchor="start">⑥ 사건 생성·제공</text>
+<text x="86" y="634" fill="#12263A" font-family="Apple SD Gothic Neo,AppleGothic,sans-serif" font-size="23" font-weight="400" text-anchor="start">UUID + 시각 + 방·구역</text>
+<text x="86" y="668" fill="#12263A" font-family="Apple SD Gothic Neo,AppleGothic,sans-serif" font-size="23" font-weight="400" text-anchor="start">HMAC-SHA256 사건 서명</text>
+<text x="86" y="702" fill="#12263A" font-family="Apple SD Gothic Neo,AppleGothic,sans-serif" font-size="23" font-weight="400" text-anchor="start">/status → 웹 경고·저장 요청</text>
+<polyline points="1325,440 1325,550" fill="none" stroke="#576B80" stroke-width="3" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<polyline points="1110,657 1015,657" fill="none" stroke="#576B80" stroke-width="3" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<polyline points="585,657 490,657" fill="none" stroke="#576B80" stroke-width="3" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<rect x="60" y="825" width="1480" height="136" rx="20" fill="#FFFFFF" stroke="#C7D4E2" stroke-width="2"/>
+<text x="85" y="861" fill="#AD6810" font-family="Apple SD Gothic Neo,AppleGothic,sans-serif" font-size="24" font-weight="700" text-anchor="start">영상 표시 경로와 판정 경로는 별개입니다.</text>
+<text x="85" y="898" fill="#12263A" font-family="Apple SD Gothic Neo,AppleGothic,sans-serif" font-size="22" font-weight="400" text-anchor="start">같은 프레임에 관절을 그린 영상은 aiortc / WebRTC 또는 JPEG로 전송합니다. 관절 표시만으로 낙상 알림 성공은 아닙니다.</text>
+<text x="85" y="929" fill="#12263A" font-family="Apple SD Gothic Neo,AppleGothic,sans-serif" font-size="22" font-weight="400" text-anchor="start">자동 바닥 모델·일반 사람 Pose 보조 경로도 코드에 있습니다. 현재 사용 모델·FP16 적용 여부는 장비에서 따로 확인합니다.</text>
+<text x="60" y="1030" fill="#576B80" font-family="Apple SD Gothic Neo,AppleGothic,sans-serif" font-size="22" font-weight="400" text-anchor="start">설치 기록: Jetson Orin Nano  /  현재 로컬 추적: 자체 BoxTracker  /  모델 파일 형식: .pt, .onnx, .engine</text>
+<text x="60" y="1092" fill="#576B80" font-family="Apple SD Gothic Neo,AppleGothic,sans-serif" font-size="18" font-weight="400" text-anchor="start">도식은 코드와 기록의 구조 설명입니다. 현재 운영 성공이나 성능 측정 결과를 뜻하지 않습니다.</text>
+</svg>
