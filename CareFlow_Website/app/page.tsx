@@ -420,8 +420,6 @@ const icons: Record<string, string> = {
 };
 
 function I({ n }: { n: string }) {
-  // The patient symbol is a visual-only SVG.  Keeping it out of the text
-  // fallback prevents the internal icon name from leaking into the UI.
   if (n === "patient") {
     return (
       <span className="icon icon-patient" aria-hidden="true">
@@ -429,6 +427,27 @@ function I({ n }: { n: string }) {
           <path d="M9 3h6v4l2 2v7a4 4 0 0 1-4 4h-2a4 4 0 0 1-4-4V9l2-2V3Z" />
           <path d="M10 3v2h4V3M9 11h6M12 11v4m0 5v2" />
         </svg>
+      </span>
+    );
+  }
+  if (n === "database") {
+    return (
+      <span className="icon icon-database" aria-hidden="true">
+        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" focusable="false"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/></svg>
+      </span>
+    );
+  }
+  if (n === "moon") {
+    return (
+      <span className="icon icon-moon" aria-hidden="true">
+        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" focusable="false"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+      </span>
+    );
+  }
+  if (n === "sun") {
+    return (
+      <span className="icon icon-sun" aria-hidden="true">
+        <svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" focusable="false"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
       </span>
     );
   }
@@ -2065,7 +2084,7 @@ function DashboardPage({
             title="알림·데이터 표 보기"
             data-tooltip="알림·데이터 표 보기"
           >
-            <I n="table" />
+            <I n="database" />
             {activeAlarms.length > 0 && <i className="bell-dot" />}
           </button>
           <button
@@ -2160,7 +2179,7 @@ function DashboardPage({
                 title="알람센터"
                 data-tooltip="알람센터"
               >
-                <I n="table" />
+                <I n="database" />
                 {activeAlarms.length > 0 && <i className="bell-dot" />}
               </button>
               <button
