@@ -1,0 +1,51 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1120" viewBox="0 0 1600 1120"><title>사건과 QR — 감지 후 사람이 환자·조치를 확인</title><desc>방·침대 위치만으로 환자 신원을 확정하지 않으며, 서버가 소속 병원과 저장 권한을 확인합니다.</desc><defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#576B80"/></marker></defs><rect width="1600" height="1120" fill="#F4F7FB"/>
+<text x="60" y="54" fill="#576B80" font-family="Apple SD Gothic Neo,AppleGothic,sans-serif" font-size="20" font-weight="400" text-anchor="start">CareFlow  /  기술 구조 설명  /  2026.09.26</text>
+<text x="60" y="110" fill="#12263A" font-family="Apple SD Gothic Neo,AppleGothic,sans-serif" font-size="40" font-weight="700" text-anchor="start">사건과 QR — 감지 후 사람이 환자·조치를 확인</text>
+<text x="60" y="151" fill="#576B80" font-family="Apple SD Gothic Neo,AppleGothic,sans-serif" font-size="23" font-weight="400" text-anchor="start">방·침대 위치만으로 환자 신원을 확정하지 않으며, 서버가 소속 병원과 저장 권한을 확인합니다.</text>
+<rect x="60" y="230" width="430" height="210" rx="20" fill="white" stroke="#C7D4E2" stroke-width="2"/>
+<rect x="62" y="252" width="5" height="166" rx="2" fill="#087F77"/>
+<text x="86" y="273" fill="#087F77" font-family="Apple SD Gothic Neo,AppleGothic,sans-serif" font-size="27" font-weight="700" text-anchor="start">① Jetson 사건</text>
+<text x="86" y="314" fill="#12263A" font-family="Apple SD Gothic Neo,AppleGothic,sans-serif" font-size="23" font-weight="400" text-anchor="start">사건 UUID · 카메라 · 방·구역</text>
+<text x="86" y="348" fill="#12263A" font-family="Apple SD Gothic Neo,AppleGothic,sans-serif" font-size="23" font-weight="400" text-anchor="start">낙상 의심 · 시각 · HMAC 서명</text>
+<text x="86" y="382" fill="#12263A" font-family="Apple SD Gothic Neo,AppleGothic,sans-serif" font-size="23" font-weight="400" text-anchor="start">장비 메모리 최근 최대 200건</text>
+<rect x="585" y="230" width="430" height="210" rx="20" fill="white" stroke="#C7D4E2" stroke-width="2"/>
+<rect x="587" y="252" width="5" height="166" rx="2" fill="#2764C4"/>
+<text x="611" y="273" fill="#2764C4" font-family="Apple SD Gothic Neo,AppleGothic,sans-serif" font-size="27" font-weight="700" text-anchor="start">② 웹 경고·서버 검증</text>
+<text x="611" y="314" fill="#12263A" font-family="Apple SD Gothic Neo,AppleGothic,sans-serif" font-size="23" font-weight="400" text-anchor="start">브라우저 경고와 저장 요청</text>
+<text x="611" y="348" fill="#12263A" font-family="Apple SD Gothic Neo,AppleGothic,sans-serif" font-size="23" font-weight="400" text-anchor="start">로그인·병원·서명·중복 확인</text>
+<text x="611" y="382" fill="#12263A" font-family="Apple SD Gothic Neo,AppleGothic,sans-serif" font-size="23" font-weight="400" text-anchor="start">신규 201 / 동일 재요청 200</text>
+<rect x="1110" y="230" width="430" height="210" rx="20" fill="white" stroke="#C7D4E2" stroke-width="2"/>
+<rect x="1112" y="252" width="5" height="166" rx="2" fill="#7151B9"/>
+<text x="1136" y="273" fill="#7151B9" font-family="Apple SD Gothic Neo,AppleGothic,sans-serif" font-size="27" font-weight="700" text-anchor="start">③ fall_events 저장</text>
+<text x="1136" y="314" fill="#12263A" font-family="Apple SD Gothic Neo,AppleGothic,sans-serif" font-size="23" font-weight="400" text-anchor="start">감지 출처와 시각 저장</text>
+<text x="1136" y="348" fill="#12263A" font-family="Apple SD Gothic Neo,AppleGothic,sans-serif" font-size="23" font-weight="400" text-anchor="start">patient_id는 미지정 가능</text>
+<text x="1136" y="382" fill="#12263A" font-family="Apple SD Gothic Neo,AppleGothic,sans-serif" font-size="23" font-weight="400" text-anchor="start">DB 저장 결과 별도 확인</text>
+<polyline points="490,335 585,335" fill="none" stroke="#576B80" stroke-width="3" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<polyline points="1015,335 1110,335" fill="none" stroke="#576B80" stroke-width="3" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<rect x="1110" y="560" width="430" height="220" rx="20" fill="white" stroke="#C7D4E2" stroke-width="2"/>
+<rect x="1112" y="582" width="5" height="176" rx="2" fill="#2764C4"/>
+<text x="1136" y="603" fill="#2764C4" font-family="Apple SD Gothic Neo,AppleGothic,sans-serif" font-size="27" font-weight="700" text-anchor="start">④ 환자 QR 스캔</text>
+<text x="1136" y="644" fill="#12263A" font-family="Apple SD Gothic Neo,AppleGothic,sans-serif" font-size="23" font-weight="400" text-anchor="start">브라우저 카메라 + jsQR</text>
+<text x="1136" y="678" fill="#12263A" font-family="Apple SD Gothic Neo,AppleGothic,sans-serif" font-size="23" font-weight="400" text-anchor="start">임의 토큰 → 서버 환자 조회</text>
+<text x="1136" y="712" fill="#12263A" font-family="Apple SD Gothic Neo,AppleGothic,sans-serif" font-size="23" font-weight="400" text-anchor="start">병원·만료·폐기 여부 확인</text>
+<rect x="585" y="560" width="430" height="220" rx="20" fill="white" stroke="#C7D4E2" stroke-width="2"/>
+<rect x="587" y="582" width="5" height="176" rx="2" fill="#2764C4"/>
+<text x="611" y="603" fill="#2764C4" font-family="Apple SD Gothic Neo,AppleGothic,sans-serif" font-size="27" font-weight="700" text-anchor="start">⑤ 담당자의 현장 확인</text>
+<text x="611" y="644" fill="#12263A" font-family="Apple SD Gothic Neo,AppleGothic,sans-serif" font-size="23" font-weight="400" text-anchor="start">해당 환자와 사건 선택</text>
+<text x="611" y="678" fill="#12263A" font-family="Apple SD Gothic Neo,AppleGothic,sans-serif" font-size="23" font-weight="400" text-anchor="start">CONFIRMED / FALSE_ALARM</text>
+<text x="611" y="712" fill="#12263A" font-family="Apple SD Gothic Neo,AppleGothic,sans-serif" font-size="23" font-weight="400" text-anchor="start">RESOLVED + 조치 메모</text>
+<rect x="60" y="560" width="430" height="220" rx="20" fill="white" stroke="#C7D4E2" stroke-width="2"/>
+<rect x="62" y="582" width="5" height="176" rx="2" fill="#7151B9"/>
+<text x="86" y="603" fill="#7151B9" font-family="Apple SD Gothic Neo,AppleGothic,sans-serif" font-size="27" font-weight="700" text-anchor="start">⑥ 같은 사건에 조치 기록</text>
+<text x="86" y="644" fill="#12263A" font-family="Apple SD Gothic Neo,AppleGothic,sans-serif" font-size="23" font-weight="400" text-anchor="start">patient_id / handled_by</text>
+<text x="86" y="678" fill="#12263A" font-family="Apple SD Gothic Neo,AppleGothic,sans-serif" font-size="23" font-weight="400" text-anchor="start">processed_at / handling_note</text>
+<text x="86" y="712" fill="#12263A" font-family="Apple SD Gothic Neo,AppleGothic,sans-serif" font-size="23" font-weight="400" text-anchor="start">저장 후 재조회로 확인</text>
+<polyline points="1325,440 1325,560" fill="none" stroke="#576B80" stroke-width="3" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<polyline points="1110,670 1015,670" fill="none" stroke="#576B80" stroke-width="3" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<polyline points="585,670 490,670" fill="none" stroke="#576B80" stroke-width="3" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<rect x="60" y="850" width="1480" height="136" rx="20" fill="#FFFFFF" stroke="#C7D4E2" stroke-width="2"/>
+<text x="85" y="886" fill="#AD6810" font-family="Apple SD Gothic Neo,AppleGothic,sans-serif" font-size="24" font-weight="700" text-anchor="start">QR 보안과 검증 범위</text>
+<text x="85" y="923" fill="#12263A" font-family="Apple SD Gothic Neo,AppleGothic,sans-serif" font-size="22" font-weight="400" text-anchor="start">QR에는 임의 토큰을 넣습니다. DB에는 조회용 SHA-256 해시와 재표시용 AES-256-GCM 암호문을 보관하는 코드입니다.</text>
+<text x="85" y="954" fill="#12263A" font-family="Apple SD Gothic Neo,AppleGothic,sans-serif" font-size="22" font-weight="400" text-anchor="start">QR 확장 테이블·키 설정·실제 스캔 → 사건 선택 → 조치 저장의 운영 완료 여부는 별도 확인이 필요합니다.</text>
+<text x="60" y="1092" fill="#576B80" font-family="Apple SD Gothic Neo,AppleGothic,sans-serif" font-size="18" font-weight="400" text-anchor="start">도식은 코드와 기록의 구조 설명입니다. 현재 운영 성공이나 성능 측정 결과를 뜻하지 않습니다.</text>
+</svg>

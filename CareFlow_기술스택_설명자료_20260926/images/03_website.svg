@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1080" viewBox="0 0 1600 1080"><title>웹사이트 — 로그인부터 업무 저장까지</title><desc>프론트엔드는 화면을, 웹 경로는 요청 전달을, 백엔드는 권한과 업무 처리를 맡습니다.</desc><defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#576B80"/></marker></defs><rect width="1600" height="1080" fill="#F4F7FB"/>
+<text x="60" y="54" fill="#576B80" font-family="Apple SD Gothic Neo,AppleGothic,sans-serif" font-size="20" font-weight="400" text-anchor="start">CareFlow  /  기술 구조 설명  /  2026.09.26</text>
+<text x="60" y="110" fill="#12263A" font-family="Apple SD Gothic Neo,AppleGothic,sans-serif" font-size="40" font-weight="700" text-anchor="start">웹사이트 — 로그인부터 업무 저장까지</text>
+<text x="60" y="151" fill="#576B80" font-family="Apple SD Gothic Neo,AppleGothic,sans-serif" font-size="23" font-weight="400" text-anchor="start">프론트엔드는 화면을, 웹 경로는 요청 전달을, 백엔드는 권한과 업무 처리를 맡습니다.</text>
+<rect x="60" y="220" width="420" height="180" rx="20" fill="white" stroke="#C7D4E2" stroke-width="2"/>
+<rect x="62" y="242" width="5" height="136" rx="2" fill="#2764C4"/>
+<text x="86" y="263" fill="#2764C4" font-family="Apple SD Gothic Neo,AppleGothic,sans-serif" font-size="27" font-weight="700" text-anchor="start">① 사용자 화면</text>
+<text x="86" y="304" fill="#12263A" font-family="Apple SD Gothic Neo,AppleGothic,sans-serif" font-size="23" font-weight="400" text-anchor="start">React 19 · TypeScript · CSS</text>
+<text x="86" y="338" fill="#12263A" font-family="Apple SD Gothic Neo,AppleGothic,sans-serif" font-size="23" font-weight="400" text-anchor="start">환자 / 경고 / QR / 조치 입력</text>
+<rect x="590" y="220" width="420" height="180" rx="20" fill="white" stroke="#C7D4E2" stroke-width="2"/>
+<rect x="592" y="242" width="5" height="136" rx="2" fill="#2764C4"/>
+<text x="616" y="263" fill="#2764C4" font-family="Apple SD Gothic Neo,AppleGothic,sans-serif" font-size="27" font-weight="700" text-anchor="start">② Firebase Authentication</text>
+<text x="616" y="304" fill="#12263A" font-family="Apple SD Gothic Neo,AppleGothic,sans-serif" font-size="23" font-weight="400" text-anchor="start">사용자 로그인</text>
+<text x="616" y="338" fill="#12263A" font-family="Apple SD Gothic Neo,AppleGothic,sans-serif" font-size="23" font-weight="400" text-anchor="start">브라우저에 ID 토큰 발급</text>
+<rect x="1120" y="220" width="420" height="180" rx="20" fill="white" stroke="#C7D4E2" stroke-width="2"/>
+<rect x="1122" y="242" width="5" height="136" rx="2" fill="#2764C4"/>
+<text x="1146" y="263" fill="#2764C4" font-family="Apple SD Gothic Neo,AppleGothic,sans-serif" font-size="27" font-weight="700" text-anchor="start">③ 웹 서버 · Cloud Run</text>
+<text x="1146" y="304" fill="#12263A" font-family="Apple SD Gothic Neo,AppleGothic,sans-serif" font-size="23" font-weight="400" text-anchor="start">vinext + Vite + Node.js</text>
+<text x="1146" y="338" fill="#12263A" font-family="Apple SD Gothic Neo,AppleGothic,sans-serif" font-size="23" font-weight="400" text-anchor="start">/api 경로에서 업무 API로 전달</text>
+<polyline points="480,305 590,305" fill="none" stroke="#576B80" stroke-width="3" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<polyline points="800,400 800,450 270,450 270,400" fill="none" stroke="#576B80" stroke-width="3" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<text x="525" y="480" fill="#12263A" font-family="Apple SD Gothic Neo,AppleGothic,sans-serif" font-size="22" font-weight="400" text-anchor="middle">로그인 토큰을 받은 브라우저가 업무 요청에 첨부</text>
+<polyline points="270,220 270,186 1330,186 1330,220" fill="none" stroke="#576B80" stroke-width="3" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<rect x="1120" y="565" width="420" height="230" rx="20" fill="white" stroke="#C7D4E2" stroke-width="2"/>
+<rect x="1122" y="587" width="5" height="186" rx="2" fill="#2764C4"/>
+<text x="1146" y="608" fill="#2764C4" font-family="Apple SD Gothic Neo,AppleGothic,sans-serif" font-size="27" font-weight="700" text-anchor="start">④ Express 업무 API</text>
+<text x="1146" y="649" fill="#12263A" font-family="Apple SD Gothic Neo,AppleGothic,sans-serif" font-size="23" font-weight="400" text-anchor="start">Firebase Admin 토큰 검증</text>
+<text x="1146" y="683" fill="#12263A" font-family="Apple SD Gothic Neo,AppleGothic,sans-serif" font-size="23" font-weight="400" text-anchor="start">병원 소속·역할·입력 확인</text>
+<text x="1146" y="717" fill="#12263A" font-family="Apple SD Gothic Neo,AppleGothic,sans-serif" font-size="23" font-weight="400" text-anchor="start">서명 사건 확인 / QR 조회</text>
+<text x="1146" y="751" fill="#12263A" font-family="Apple SD Gothic Neo,AppleGothic,sans-serif" font-size="23" font-weight="400" text-anchor="start">조치 저장 / 중복 방지</text>
+<rect x="590" y="565" width="420" height="230" rx="20" fill="white" stroke="#C7D4E2" stroke-width="2"/>
+<rect x="592" y="587" width="5" height="186" rx="2" fill="#7151B9"/>
+<text x="616" y="608" fill="#7151B9" font-family="Apple SD Gothic Neo,AppleGothic,sans-serif" font-size="27" font-weight="700" text-anchor="start">⑤ pg → PostgreSQL</text>
+<text x="616" y="649" fill="#12263A" font-family="Apple SD Gothic Neo,AppleGothic,sans-serif" font-size="23" font-weight="400" text-anchor="start">매개변수 SQL ($1, $2…)</text>
+<text x="616" y="683" fill="#12263A" font-family="Apple SD Gothic Neo,AppleGothic,sans-serif" font-size="23" font-weight="400" text-anchor="start">트랜잭션 COMMIT / ROLLBACK</text>
+<text x="616" y="717" fill="#12263A" font-family="Apple SD Gothic Neo,AppleGothic,sans-serif" font-size="23" font-weight="400" text-anchor="start">환자·담당자·사건 저장</text>
+<text x="616" y="751" fill="#12263A" font-family="Apple SD Gothic Neo,AppleGothic,sans-serif" font-size="23" font-weight="400" text-anchor="start">Cloud SQL 연결 경로</text>
+<rect x="60" y="565" width="420" height="230" rx="20" fill="white" stroke="#C7D4E2" stroke-width="2"/>
+<rect x="62" y="587" width="5" height="186" rx="2" fill="#2764C4"/>
+<text x="86" y="608" fill="#2764C4" font-family="Apple SD Gothic Neo,AppleGothic,sans-serif" font-size="27" font-weight="700" text-anchor="start">⑥ 화면 갱신</text>
+<text x="86" y="649" fill="#12263A" font-family="Apple SD Gothic Neo,AppleGothic,sans-serif" font-size="23" font-weight="400" text-anchor="start">JSON 응답으로 상태 갱신</text>
+<text x="86" y="683" fill="#12263A" font-family="Apple SD Gothic Neo,AppleGothic,sans-serif" font-size="23" font-weight="400" text-anchor="start">대시보드: 15초 주기 조회</text>
+<text x="86" y="717" fill="#12263A" font-family="Apple SD Gothic Neo,AppleGothic,sans-serif" font-size="23" font-weight="400" text-anchor="start">Jetson 상태: 별도 짧은 조회</text>
+<text x="86" y="751" fill="#12263A" font-family="Apple SD Gothic Neo,AppleGothic,sans-serif" font-size="23" font-weight="400" text-anchor="start">영상: 별도 WebRTC 경로</text>
+<polyline points="1330,400 1330,565" fill="none" stroke="#576B80" stroke-width="3" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<text x="1350" y="494" fill="#12263A" font-family="Apple SD Gothic Neo,AppleGothic,sans-serif" font-size="20" font-weight="400" text-anchor="start">HTTPS</text>
+<polyline points="1120,680 1010,680" fill="none" stroke="#576B80" stroke-width="3" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<polyline points="590,680 480,680" fill="none" stroke="#576B80" stroke-width="3" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<rect x="60" y="850" width="1480" height="136" rx="20" fill="#FFFFFF" stroke="#C7D4E2" stroke-width="2"/>
+<text x="85" y="886" fill="#AD6810" font-family="Apple SD Gothic Neo,AppleGothic,sans-serif" font-size="24" font-weight="700" text-anchor="start">기술을 구분해서 설명하기</text>
+<text x="85" y="923" fill="#12263A" font-family="Apple SD Gothic Neo,AppleGothic,sans-serif" font-size="22" font-weight="400" text-anchor="start">Firebase는 로그인, Cloud SQL은 업무 데이터 저장입니다. Supabase 파일은 현재 로컬 코드에서 비활성화되어 있습니다.</text>
+<text x="85" y="954" fill="#12263A" font-family="Apple SD Gothic Neo,AppleGothic,sans-serif" font-size="22" font-weight="400" text-anchor="start">DB 자료 조회가 실패하거나 환자가 없으면 SAMPLE 자료가 보일 수 있어, 화면에 환자가 있다고 실DB 연결 성공은 아닙니다.</text>
+<text x="60" y="1052" fill="#576B80" font-family="Apple SD Gothic Neo,AppleGothic,sans-serif" font-size="18" font-weight="400" text-anchor="start">도식은 코드와 기록의 구조 설명입니다. 현재 운영 성공이나 성능 측정 결과를 뜻하지 않습니다.</text>
+</svg>

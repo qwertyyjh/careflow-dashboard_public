@@ -1227,7 +1227,7 @@ button, input { font:inherit; } button { cursor:pointer; }
 .app.dark .html-nav button.active { color:var(--muted); }
 .font-size-tools { grid-area:font; width:max-content; margin:0; }
 .font-size-tools button { border-radius:6px; background:var(--panel); }
-.app-body { display:grid; grid-template-columns:256px minmax(0,1fr); min-height:calc(100vh - 120px); }
+.app-body { display:grid; grid-template-columns:256px minmax(0,1fr); grid-template-rows:0px minmax(0,1fr); min-height:calc(100vh - 120px); }
 .html-sidebar {
   width:auto;
   min-height:calc(100vh - 120px);
@@ -1259,25 +1259,11 @@ button, input { font:inherit; } button { cursor:pointer; }
 .sidebar-menu button:hover { background:rgba(255,255,255,.10); color:#fff; }
 .sidebar-menu button.active {
   z-index:2;
-  margin-right:-22px;
   border-color:transparent;
-  border-radius:999px 0 0 999px;
+  border-radius:10px;
   background:var(--page);
   color:#060e1f;
 }
-.sidebar-menu button.active::before,
-.sidebar-menu button.active::after {
-  content:"";
-  position:absolute;
-  right:-1px;
-  width:18px;
-  height:18px;
-  pointer-events:none;
-}
-.sidebar-menu button.active::before { top:-18px; background:radial-gradient(circle 18px at left top,transparent 0 17.5px,var(--page) 18px); }
-.sidebar-menu button.active::after { bottom:-18px; background:radial-gradient(circle 18px at left bottom,transparent 0 17.5px,var(--page) 18px); }
-.sidebar-menu button.active:first-child::before { display:none; }
-.sidebar-menu button.active:last-child::after { display:none; }
 .sidebar-footer { margin-top:24px; }
 .sample-mode { color:rgba(255,255,255,.82); font-size:12px; font-weight:600; }
 .sample-mode span { display:inline-block; width:7px; height:7px; margin-right:6px; border-radius:50%; background:#f0c85e; vertical-align:1px; }
@@ -1322,7 +1308,6 @@ button, input { font:inherit; } button { cursor:pointer; }
   .app-body { display:block; }
   .html-sidebar { position:fixed; z-index:80; inset:0 auto 0 0; display:flex; width:min(292px,86vw); min-height:100vh; padding:78px 18px 24px; transform:translateX(-105%); transition:transform .22s ease; box-shadow:18px 0 42px rgba(12,32,28,.18); }
   .html-sidebar.mobile-open { transform:translateX(0); }
-  .sidebar-menu button.active { margin-right:-18px; }
   .page-context { padding:28px 20px 22px; }
   .dashboard { padding:0 16px 40px; }
   .kpi-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
@@ -2086,8 +2071,6 @@ button, input { font:inherit; } button { cursor:pointer; }
 
 /* 다크 모드 대비: 활성 메뉴·헤더 제어·본문의 전경색을 배경과 분리한다. */
 .app.dark .sidebar-menu button.active { background:#dcefe8; color:#12382d; }
-.app.dark .sidebar-menu button.active::before { background:radial-gradient(circle 18px at left top,transparent 0 17.5px,#dcefe8 18px); }
-.app.dark .sidebar-menu button.active::after { background:radial-gradient(circle 18px at left bottom,transparent 0 17.5px,#dcefe8 18px); }
 .app.dark .html-nav button { color:#d0e3dc; }
 .app.dark .html-nav button.active { background:#dcefe8; border-color:#dcefe8; color:#12382d; }
 .app.dark .html-actions .circle-btn { background:#19342e; border-color:#52736a; color:#d4e9e2; }
@@ -2157,8 +2140,8 @@ button, input { font:inherit; } button { cursor:pointer; }
     font-weight:800;
     text-align:center;
   }
-  .sidebar-control-actions .auth-logout-button { grid-column:2; grid-row:2; }
-  .sidebar-control-actions .theme-toggle { grid-column:3; grid-row:2; }
+  .sidebar-control-actions .auth-logout-button { grid-column:1; grid-row:2; }
+  .sidebar-control-actions .theme-toggle { grid-column:2; grid-row:2; }
 }
 
 @media (max-width:760px) {
@@ -2322,11 +2305,6 @@ button, input { font:inherit; } button { cursor:pointer; }
     padding:10px 9px;
     font-size:13px;
   }
-  .app .sidebar-menu button.active { margin-right:-15px; }
-  .app .sidebar-menu button.active::before,
-  .app .sidebar-menu button.active::after { height:15px; }
-  .app .sidebar-menu button.active::before { top:-15px; background:radial-gradient(circle 15px at left top,transparent 0 14.5px,var(--page) 15px); }
-  .app .sidebar-menu button.active::after { bottom:-15px; background:radial-gradient(circle 15px at left bottom,transparent 0 14.5px,var(--page) 15px); }
   .app .sidebar-footer { font-size:10px; }
   .app.sidebar-collapsed .app-body { grid-template-columns:0 minmax(0,1fr) !important; }
   .app.sidebar-collapsed .html-sidebar {
@@ -2510,9 +2488,9 @@ button, input { font:inherit; } button { cursor:pointer; }
   }
   .app:has(.html-sidebar.mobile-open) .sidebar-control-actions .ai-header-button { grid-column:1 !important; grid-row:1 !important; }
   .app:has(.html-sidebar.mobile-open) .sidebar-control-actions > .circle-btn:not(.ai-header-button):not(.bell-button):not(.auth-logout-button):not(.theme-toggle) { grid-column:1 !important; grid-row:1 !important; }
-  .app:has(.html-sidebar.mobile-open) .sidebar-control-actions .bell-button { grid-column:3 !important; grid-row:1 !important; }
-  .app:has(.html-sidebar.mobile-open) .sidebar-control-actions .auth-logout-button { grid-column:2 !important; grid-row:2 !important; color:#ffb7b0 !important; }
-  .app:has(.html-sidebar.mobile-open) .sidebar-control-actions .theme-toggle { grid-column:3 !important; grid-row:2 !important; }
+  .app:has(.html-sidebar.mobile-open) .sidebar-control-actions .bell-button { grid-column:2 !important; grid-row:1 !important; }
+  .app:has(.html-sidebar.mobile-open) .sidebar-control-actions .auth-logout-button { grid-column:1 !important; grid-row:2 !important; color:#ffb7b0 !important; }
+  .app:has(.html-sidebar.mobile-open) .sidebar-control-actions .theme-toggle { grid-column:2 !important; grid-row:2 !important; }
   .app:has(.html-sidebar.mobile-open) .sidebar-control-actions .sidebar-account-button {
     display:flex !important; grid-column:1 / -1 !important; grid-row:3 !important; align-items:center !important; justify-content:center !important;
     width:100% !important; max-width:none !important; min-height:34px !important; padding:0 !important; overflow:visible !important;
@@ -2525,7 +2503,7 @@ button, input { font:inherit; } button { cursor:pointer; }
     min-height:54px !important; padding:8px 20px !important; border:0 !important; border-radius:0 !important;
     background:transparent !important; color:rgba(255,255,255,.86) !important; font-size:18px !important; text-align:left !important; white-space:nowrap !important;
   }
-  .app:has(.html-sidebar.mobile-open) .sidebar-menu button.active { margin-right:0 !important; border-radius:32px 0 0 32px !important; background:#e7f2ed !important; color:#12382d !important; }
+  .app:has(.html-sidebar.mobile-open) .sidebar-menu button.active { border-radius:10px !important; background:#e7f2ed !important; color:#12382d !important; }
   .app:has(.html-sidebar.mobile-open) .html-sidebar > .sidebar-footer { order:4 !important; margin-top:auto !important; padding:28px 0 0 !important; color:#e7f2ed !important; font-size:12px !important; }
 }
 
@@ -2730,9 +2708,9 @@ button, input { font:inherit; } button { cursor:pointer; }
   }
   .app:has(.html-sidebar.mobile-open) .sidebar-control-actions .ai-header-button { grid-column:1 !important; grid-row:1 !important; font-size:20px !important; }
   .app:has(.html-sidebar.mobile-open) .sidebar-control-actions > .circle-btn:not(.ai-header-button):not(.bell-button):not(.auth-logout-button):not(.theme-toggle) { grid-column:1 !important; grid-row:1 !important; }
-  .app:has(.html-sidebar.mobile-open) .sidebar-control-actions .bell-button { grid-column:3 !important; grid-row:1 !important; }
-  .app:has(.html-sidebar.mobile-open) .sidebar-control-actions .auth-logout-button { grid-column:2 !important; grid-row:2 !important; color:#f3aaa2 !important; }
-  .app:has(.html-sidebar.mobile-open) .sidebar-control-actions .theme-toggle { grid-column:3 !important; grid-row:2 !important; }
+  .app:has(.html-sidebar.mobile-open) .sidebar-control-actions .bell-button { grid-column:2 !important; grid-row:1 !important; }
+  .app:has(.html-sidebar.mobile-open) .sidebar-control-actions .auth-logout-button { grid-column:1 !important; grid-row:2 !important; color:#f3aaa2 !important; }
+  .app:has(.html-sidebar.mobile-open) .sidebar-control-actions .theme-toggle { grid-column:2 !important; grid-row:2 !important; }
   .app:has(.html-sidebar.mobile-open) .sidebar-control-actions .sidebar-account-button {
     display:flex !important;
     grid-column:1 / -1 !important;
@@ -2772,13 +2750,10 @@ button, input { font:inherit; } button { cursor:pointer; }
     white-space:nowrap !important;
   }
   .app:has(.html-sidebar.mobile-open) .sidebar-menu button.active {
-    margin-right:0 !important;
-    border-radius:38px 0 0 38px !important;
+    border-radius:10px !important;
     background:#e7f2ed !important;
     color:#12382d !important;
   }
-  .app:has(.html-sidebar.mobile-open) .sidebar-menu button.active::before,
-  .app:has(.html-sidebar.mobile-open) .sidebar-menu button.active::after { display:none !important; }
   .app:has(.html-sidebar.mobile-open) .html-sidebar > .sidebar-footer {
     order:5 !important;
     margin-top:auto !important;
@@ -3892,7 +3867,7 @@ button, input { font:inherit; } button { cursor:pointer; }
   body .app.app.menu-open .html-sidebar.mobile-open .sidebar-control-actions > :nth-child(6) { grid-column:2 !important; grid-row:2 !important; }
   body .app.app.menu-open .html-sidebar.mobile-open > .sidebar-menu { order:3 !important; display:flex !important; flex-direction:column !important; gap:2px !important; width:100% !important; margin:4px 0 0 !important; }
   body .app.app.menu-open .html-sidebar.mobile-open .sidebar-menu button { min-height:42px !important; padding:7px 12px !important; border:0 !important; border-radius:0 !important; color:rgba(255,255,255,.9) !important; background:transparent !important; font-size:15px !important; text-align:left !important; white-space:nowrap !important; }
-  body .app.app.menu-open .html-sidebar.mobile-open .sidebar-menu button.active { border-radius:28px 0 0 28px !important; background:#e7f2ed !important; color:#12382d !important; }
+  body .app.app.menu-open .html-sidebar.mobile-open .sidebar-menu button.active { border-radius:10px !important; background:#e7f2ed !important; color:#12382d !important; }
   body .app.app.menu-open .html-sidebar.mobile-open > .sidebar-footer { order:4 !important; width:202px !important; margin:auto 0 0 !important; padding:12px 0 0 !important; }
   body .app.app.menu-open .html-sidebar.mobile-open .sidebar-footer .sample-mode,
   body .app.app.menu-open .html-sidebar.mobile-open .sidebar-footer p { white-space:nowrap !important; overflow:visible !important; }
@@ -5030,7 +5005,7 @@ body .app.app.menu-open .html-sidebar.mobile-open .sidebar-control-actions .auth
   -webkit-appearance:none;
   appearance:none;
   -webkit-tap-highlight-color:transparent;
-  border-radius:999px 0 0 999px !important;
+  border-radius:10px !important;
   overflow:hidden;
   transition-property:background-color,color,box-shadow;
 }
@@ -5040,3 +5015,151 @@ body .app.app.menu-open .html-sidebar.mobile-open .sidebar-control-actions .auth
 #sample-mobile-sidebar .sidebar-menu > button:focus-visible {
   box-shadow:inset 0 0 0 2px currentColor;
 }
+
+/* ── Responsive sidebar: prevent overlap at narrow widths ── */
+@media (max-width:1100px) and (min-width:761px) {
+  body body .app.app .app-body {
+    display:grid !important;
+    grid-template-columns:200px minmax(0,1fr) !important;
+    grid-template-rows:0px minmax(0,1fr) !important;
+    margin-top:67px !important;
+  }
+  body body .app.app.menu-open .html-sidebar.mobile-open {
+    position:fixed !important;
+    top:67px !important;
+    left:0 !important;
+    z-index:110 !important;
+    display:flex !important;
+    flex-direction:column !important;
+    width:200px !important;
+    min-width:200px !important;
+    max-width:200px !important;
+    height:calc(100dvh - 67px) !important;
+    min-height:calc(100dvh - 67px) !important;
+    padding:12px 10px 14px !important;
+    overflow-y:auto !important;
+  }
+  body body .app.app.menu-open .html-sidebar.mobile-open .sidebar-quick-actions-grid {
+    display:grid !important;
+    grid-template-columns:repeat(2,42px) !important;
+    grid-template-rows:repeat(2,42px) !important;
+    gap:8px !important;
+    justify-content:center !important;
+  }
+  body body .app.app.menu-open .html-sidebar.mobile-open .sidebar-quick-actions-grid > .circle-btn {
+    width:42px !important;
+    height:42px !important;
+    min-width:42px !important;
+    min-height:42px !important;
+  }
+  body body .app.app.menu-open .html-sidebar.mobile-open .sidebar-control-actions {
+    display:flex !important;
+    flex-direction:column !important;
+    align-items:center !important;
+    gap:8px !important;
+    width:100% !important;
+    margin-bottom:8px !important;
+    padding-bottom:8px !important;
+  }
+  body body .app.app.menu-open .html-sidebar.mobile-open .sidebar-control-actions > .sidebar-account-button {
+    width:100% !important;
+    font-size:11px !important;
+    text-align:center !important;
+  }
+  body body .app.app.menu-open .html-sidebar.mobile-open .sidebar-menu button {
+    min-height:36px !important;
+    padding:8px 10px !important;
+    font-size:13px !important;
+  }
+}
+@media (max-width:760px) {
+  body body .app.app .app-body {
+    display:grid !important;
+    grid-template-columns:180px minmax(0,1fr) !important;
+    grid-template-rows:minmax(0,1fr) !important;
+    min-height:calc(100dvh - 106px) !important;
+    margin:0 !important;
+  }
+  body body .app.app.menu-open .html-sidebar.mobile-open {
+    position:fixed !important;
+    top:var(--careflow-header-height, 106px) !important;
+    left:0 !important;
+    z-index:110 !important;
+    display:flex !important;
+    flex-direction:column !important;
+    width:180px !important;
+    min-width:180px !important;
+    max-width:180px !important;
+    height:calc(100dvh - var(--careflow-header-height, 106px)) !important;
+    min-height:0 !important;
+    padding:10px 8px 10px !important;
+    overflow-y:auto !important;
+    box-shadow:none !important;
+  }
+  body body .app.app.menu-open .html-sidebar.mobile-open .sidebar-quick-actions-grid {
+    display:grid !important;
+    grid-template-columns:repeat(2,38px) !important;
+    grid-template-rows:repeat(2,38px) !important;
+    gap:6px !important;
+    justify-content:center !important;
+  }
+  body body .app.app.menu-open .html-sidebar.mobile-open .sidebar-quick-actions-grid > .circle-btn {
+    width:38px !important;
+    height:38px !important;
+    min-width:38px !important;
+    min-height:38px !important;
+  }
+  body body .app.app.menu-open .html-sidebar.mobile-open .sidebar-control-actions {
+    display:flex !important;
+    flex-direction:column !important;
+    align-items:center !important;
+    gap:6px !important;
+    width:100% !important;
+    height:auto !important;
+    margin-bottom:6px !important;
+    padding:0 !important;
+  }
+  body body .app.app.menu-open .html-sidebar.mobile-open .sidebar-control-actions > .sidebar-account-button {
+    width:100% !important;
+    font-size:10px !important;
+    text-align:center !important;
+  }
+  body body .app.app.menu-open .html-sidebar.mobile-open .sidebar-menu button {
+    min-height:34px !important;
+    padding:6px 8px !important;
+    font-size:12px !important;
+  }
+  body body .app.app.menu-open .html-sidebar.mobile-open > .sidebar-brand-row { display:none !important; }
+  body body .app.app.menu-open .html-sidebar.mobile-open > .sidebar-top-nav { display:none !important; }
+  body body .app.app.menu-open .html-sidebar.mobile-open > .sidebar-footer { font-size:8px !important; }
+}
+@media (max-width:520px) {
+  body body .app.app .app-body {
+    grid-template-columns:150px minmax(0,1fr) !important;
+  }
+  body body .app.app.menu-open .html-sidebar.mobile-open {
+    width:150px !important;
+    min-width:150px !important;
+    max-width:150px !important;
+    padding:8px 6px !important;
+  }
+  body body .app.app.menu-open .html-sidebar.mobile-open .sidebar-quick-actions-grid {
+    grid-template-columns:repeat(2,34px) !important;
+    grid-template-rows:repeat(2,34px) !important;
+    gap:5px !important;
+  }
+  body body .app.app.menu-open .html-sidebar.mobile-open .sidebar-quick-actions-grid > .circle-btn {
+    width:34px !important; height:34px !important;
+    min-width:34px !important; min-height:34px !important;
+    font-size:14px !important;
+  }
+  body body .app.app.menu-open .html-sidebar.mobile-open .sidebar-menu button {
+    min-height:30px !important;
+    padding:5px 6px !important;
+    font-size:11px !important;
+  }
+}
+
+/* SVG icons inside circle buttons */
+.icon-database, .icon-moon, .icon-sun { display:inline-flex; align-items:center; justify-content:center; }
+.icon-database svg, .icon-moon svg, .icon-sun svg { width:20px; height:20px; display:block; }

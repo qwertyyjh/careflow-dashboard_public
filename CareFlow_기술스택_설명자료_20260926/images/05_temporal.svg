@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="1120" viewBox="0 0 1600 1120"><title>3초 규칙 — 누적, 초기화, 중복 방지</title><desc>실측 그래프가 아닌 규칙 설명용 시간 예시입니다. 중간 프레임은 정상적으로 계속 들어온다고 가정합니다.</desc><defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#576B80"/></marker></defs><rect width="1600" height="1120" fill="#F4F7FB"/>
+<text x="60" y="54" fill="#576B80" font-family="Apple SD Gothic Neo,AppleGothic,sans-serif" font-size="20" font-weight="400" text-anchor="start">CareFlow  /  기술 구조 설명  /  2026.09.26</text>
+<text x="60" y="110" fill="#12263A" font-family="Apple SD Gothic Neo,AppleGothic,sans-serif" font-size="40" font-weight="700" text-anchor="start">3초 규칙 — 누적, 초기화, 중복 방지</text>
+<text x="60" y="151" fill="#576B80" font-family="Apple SD Gothic Neo,AppleGothic,sans-serif" font-size="23" font-weight="400" text-anchor="start">실측 그래프가 아닌 규칙 설명용 시간 예시입니다. 중간 프레임은 정상적으로 계속 들어온다고 가정합니다.</text>
+<polyline points="340,240 340,820" fill="none" stroke="#DDE5EE" stroke-width="3" stroke-linejoin="round"/>
+<text x="340" y="213" fill="#12263A" font-family="Apple SD Gothic Neo,AppleGothic,sans-serif" font-size="22" font-weight="400" text-anchor="middle">0초</text>
+<polyline points="465,240 465,820" fill="none" stroke="#DDE5EE" stroke-width="3" stroke-linejoin="round"/>
+<text x="465" y="213" fill="#12263A" font-family="Apple SD Gothic Neo,AppleGothic,sans-serif" font-size="22" font-weight="400" text-anchor="middle">1초</text>
+<polyline points="590,240 590,820" fill="none" stroke="#DDE5EE" stroke-width="3" stroke-linejoin="round"/>
+<text x="590" y="213" fill="#12263A" font-family="Apple SD Gothic Neo,AppleGothic,sans-serif" font-size="22" font-weight="400" text-anchor="middle">2초</text>
+<polyline points="715,240 715,820" fill="none" stroke="#DDE5EE" stroke-width="3" stroke-linejoin="round"/>
+<text x="715" y="213" fill="#12263A" font-family="Apple SD Gothic Neo,AppleGothic,sans-serif" font-size="22" font-weight="400" text-anchor="middle">3초</text>
+<polyline points="840,240 840,820" fill="none" stroke="#DDE5EE" stroke-width="3" stroke-linejoin="round"/>
+<text x="840" y="213" fill="#12263A" font-family="Apple SD Gothic Neo,AppleGothic,sans-serif" font-size="22" font-weight="400" text-anchor="middle">4초</text>
+<polyline points="965,240 965,820" fill="none" stroke="#DDE5EE" stroke-width="3" stroke-linejoin="round"/>
+<text x="965" y="213" fill="#12263A" font-family="Apple SD Gothic Neo,AppleGothic,sans-serif" font-size="22" font-weight="400" text-anchor="middle">5초</text>
+<polyline points="1090,240 1090,820" fill="none" stroke="#DDE5EE" stroke-width="3" stroke-linejoin="round"/>
+<text x="1090" y="213" fill="#12263A" font-family="Apple SD Gothic Neo,AppleGothic,sans-serif" font-size="22" font-weight="400" text-anchor="middle">6초</text>
+<polyline points="1215,240 1215,820" fill="none" stroke="#DDE5EE" stroke-width="3" stroke-linejoin="round"/>
+<text x="1215" y="213" fill="#12263A" font-family="Apple SD Gothic Neo,AppleGothic,sans-serif" font-size="22" font-weight="400" text-anchor="middle">7초</text>
+<polyline points="1340,240 1340,820" fill="none" stroke="#DDE5EE" stroke-width="3" stroke-linejoin="round"/>
+<text x="1340" y="213" fill="#12263A" font-family="Apple SD Gothic Neo,AppleGothic,sans-serif" font-size="22" font-weight="400" text-anchor="middle">8초</text>
+<text x="60" y="286" fill="#12263A" font-family="Apple SD Gothic Neo,AppleGothic,sans-serif" font-size="26" font-weight="700" text-anchor="start">A. 계속 누움</text>
+<rect x="340" y="250" width="375" height="68" rx="10" fill="#087F77" stroke="#087F77" stroke-width="2"/>
+<text x="527.5" y="294" fill="white" font-family="Apple SD Gothic Neo,AppleGothic,sans-serif" font-size="21" font-weight="600" text-anchor="middle">lying · 3초 누적</text>
+<rect x="715" y="250" width="625" height="68" rx="10" fill="#2764C4" stroke="#2764C4" stroke-width="2"/>
+<text x="1027.5" y="294" fill="white" font-family="Apple SD Gothic Neo,AppleGothic,sans-serif" font-size="21" font-weight="600" text-anchor="middle">계속 누워도 같은 사건 추가 생성 없음</text>
+<polyline points="715,330 715,368" fill="none" stroke="#576B80" stroke-width="3" stroke-linejoin="round" marker-end="url(#arrow)"/>
+<text x="715" y="399" fill="#BE4255" font-family="Apple SD Gothic Neo,AppleGothic,sans-serif" font-size="23" font-weight="700" text-anchor="middle">3초: 사건 1건</text>
+<text x="60" y="486" fill="#12263A" font-family="Apple SD Gothic Neo,AppleGothic,sans-serif" font-size="26" font-weight="700" text-anchor="start">B. 중간에 불확실</text>
+<rect x="340" y="450" width="250" height="68" rx="10" fill="#087F77" stroke="#087F77" stroke-width="2"/>
+<text x="465.0" y="494" fill="white" font-family="Apple SD Gothic Neo,AppleGothic,sans-serif" font-size="21" font-weight="600" text-anchor="middle">누움 2초</text>
+<rect x="590" y="450" width="125" height="68" rx="10" fill="#AD6810" stroke="#AD6810" stroke-width="2"/>
+<text x="652.5" y="494" fill="white" font-family="Apple SD Gothic Neo,AppleGothic,sans-serif" font-size="21" font-weight="600" text-anchor="middle">불확실</text>
+<rect x="715" y="450" width="375" height="68" rx="10" fill="#087F77" stroke="#087F77" stroke-width="2"/>
+<text x="902.5" y="494" fill="white" font-family="Apple SD Gothic Neo,AppleGothic,sans-serif" font-size="21" font-weight="600" text-anchor="middle">0부터 다시 3초</text>
+<rect x="1090" y="450" width="250" height="68" rx="10" fill="#2764C4" stroke="#2764C4" stroke-width="2"/>
+<text x="1215.0" y="494" fill="white" font-family="Apple SD Gothic Neo,AppleGothic,sans-serif" font-size="21" font-weight="600" text-anchor="middle">중복 억제</text>
+<text x="652.5" y="559" fill="#AD6810" font-family="Apple SD Gothic Neo,AppleGothic,sans-serif" font-size="22" font-weight="600" text-anchor="middle">unknown → 누적 초기화</text>
+<text x="1090" y="600" fill="#BE4255" font-family="Apple SD Gothic Neo,AppleGothic,sans-serif" font-size="23" font-weight="700" text-anchor="middle">6초: 사건 1건</text>
+<text x="60" y="696" fill="#12263A" font-family="Apple SD Gothic Neo,AppleGothic,sans-serif" font-size="26" font-weight="700" text-anchor="start">C. 회복 후 재감지</text>
+<rect x="340" y="660" width="375" height="68" rx="10" fill="#2764C4" stroke="#2764C4" stroke-width="2"/>
+<text x="527.5" y="704" fill="white" font-family="Apple SD Gothic Neo,AppleGothic,sans-serif" font-size="21" font-weight="600" text-anchor="middle">정상 / clear 3초</text>
+<rect x="715" y="660" width="375" height="68" rx="10" fill="#087F77" stroke="#087F77" stroke-width="2"/>
+<text x="902.5" y="704" fill="white" font-family="Apple SD Gothic Neo,AppleGothic,sans-serif" font-size="21" font-weight="600" text-anchor="middle">다시 누움 3초</text>
+<rect x="1090" y="660" width="250" height="68" rx="10" fill="#2764C4" stroke="#2764C4" stroke-width="2"/>
+<text x="1215.0" y="704" fill="white" font-family="Apple SD Gothic Neo,AppleGothic,sans-serif" font-size="21" font-weight="600" text-anchor="middle">중복 억제</text>
+<text x="60" y="731" fill="#576B80" font-family="Apple SD Gothic Neo,AppleGothic,sans-serif" font-size="20" font-weight="400" text-anchor="start">시작 전 사건 발생 상태</text>
+<text x="715" y="780" fill="#2764C4" font-family="Apple SD Gothic Neo,AppleGothic,sans-serif" font-size="22" font-weight="600" text-anchor="middle">3초: 재알림 허용</text>
+<text x="1090" y="819" fill="#BE4255" font-family="Apple SD Gothic Neo,AppleGothic,sans-serif" font-size="23" font-weight="700" text-anchor="middle">6초: 새 사건</text>
+<rect x="60" y="880" width="1480" height="136" rx="20" fill="#FFFFFF" stroke="#C7D4E2" stroke-width="2"/>
+<text x="85" y="916" fill="#AD6810" font-family="Apple SD Gothic Neo,AppleGothic,sans-serif" font-size="24" font-weight="700" text-anchor="start">시간 규칙을 해석할 때</text>
+<text x="85" y="953" fill="#12263A" font-family="Apple SD Gothic Neo,AppleGothic,sans-serif" font-size="22" font-weight="400" text-anchor="start">unknown은 정상 상태가 아닙니다. 새 사건의 누적과 회복 누적을 끊으며, 기존 알림 잠금을 바로 풀지 않습니다.</text>
+<text x="85" y="984" fill="#12263A" font-family="Apple SD Gothic Neo,AppleGothic,sans-serif" font-size="22" font-weight="400" text-anchor="start">추적 ID 변경·긴 입력 공백·오래된 프레임도 따로 처리합니다. 3초 판정 시간과 화면·DB 전달 지연은 다릅니다.</text>
+<text x="60" y="1092" fill="#576B80" font-family="Apple SD Gothic Neo,AppleGothic,sans-serif" font-size="18" font-weight="400" text-anchor="start">도식은 코드와 기록의 구조 설명입니다. 현재 운영 성공이나 성능 측정 결과를 뜻하지 않습니다.</text>
+</svg>
