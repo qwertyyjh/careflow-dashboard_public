@@ -2211,12 +2211,7 @@ function DashboardPage({
               href="/walkthrough/index.html"
               target="_blank"
               rel="noopener noreferrer"
-              title="더블클릭하여 웹사이트 시연 열기 (키보드: Enter)"
-              onClick={(event) => { if (event.detail > 0) event.preventDefault(); }}
-              onDoubleClick={(event) => {
-                event.preventDefault();
-                window.open(event.currentTarget.href, "_blank", "noopener,noreferrer");
-              }}
+              title="웹사이트 시연 열기 (새 탭)"
             >
               <span aria-hidden="true" /> 돌봄 모니터링
             </a>

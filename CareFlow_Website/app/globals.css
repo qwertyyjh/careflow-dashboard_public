@@ -1265,7 +1265,7 @@ button, input { font:inherit; } button { cursor:pointer; }
   color:#060e1f;
 }
 .sidebar-footer { margin-top:24px; }
-.walkthrough-link { display:inline-block; text-decoration:none; cursor:pointer; }
+.walkthrough-link { display:flex; align-items:center; justify-content:center; min-height:44px; padding:8px 12px; text-decoration:none; cursor:pointer; }
 .walkthrough-link:focus-visible { outline:2px solid #f0c85e; outline-offset:6px; border-radius:3px; }
 .sample-mode { color:rgba(255,255,255,.82); font-size:12px; font-weight:600; }
 .sample-mode span { display:inline-block; width:7px; height:7px; margin-right:6px; border-radius:50%; background:#f0c85e; vertical-align:1px; }
