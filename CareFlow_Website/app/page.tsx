@@ -2206,15 +2206,14 @@ function DashboardPage({
             ))}
           </nav>
           <div className="sidebar-footer">
-            <a
+            <button
+              type="button"
               className="sample-mode walkthrough-link"
-              href="/walkthrough/index.html"
-              target="_blank"
-              rel="noopener noreferrer"
-              title="웹사이트 시연 열기 (새 탭)"
+              title="90초 웹사이트 시연 열기"
+              onClick={() => { window.location.assign("/walkthrough/index.html?v=90"); }}
             >
               <span aria-hidden="true" /> 돌봄 모니터링
-            </a>
+            </button>
             <p>요양병원 안전·돌봄 모니터링</p>
           </div>
         </aside>
