@@ -20,10 +20,18 @@ test('walkthrough uses native click, touch and keyboard navigation with packaged
   assert.equal(attrs.onClick, undefined, 'Native click must not be prevented');
   assert.equal(attrs.onDoubleClick, undefined, 'No scripted popup or double-click requirement');
   const root = new URL('../public/walkthrough/', import.meta.url);
-  const html = readFileSync(new URL('index.html', root), 'utf8');
-  assert.doesNotMatch(html, /file:\/\/|\/Users\//);
-  for (const [, value] of html.matchAll(/(?:href|src)="([^"]+)"/g)) {
-    if (/^(https:|data:|#)/.test(value)) continue;
-    assert.ok(existsSync(new URL(value, root)), `Missing asset: ${value}`);
+  for (const [file, count, duration] of [['index.html', 8, 90], ['full.html', 93, 1079.083]]) {
+    const html = readFileSync(new URL(file, root), 'utf8');
+    assert.doesNotMatch(html, /file:\/\/|\/Users\//);
+    const chapters = JSON.parse(html.match(/const chapters=(.*?);const v=/)[1]);
+    assert.equal(chapters.length, count);
+    const last = chapters.at(-1);
+    assert.ok(Math.abs(last.start + last.duration - duration) < 0.01);
+    assert.match(html, /href="index.html"/);
+    assert.match(html, /href="full.html"/);
+    for (const [, value] of html.matchAll(/(?:href|src)="([^"]+)"/g)) {
+      if (/^(https:|data:|#)/.test(value)) continue;
+      assert.ok(existsSync(new URL(value, root)), `Missing asset: ${value}`);
+    }
   }
 });
