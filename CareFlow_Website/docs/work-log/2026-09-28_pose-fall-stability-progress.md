@@ -20,18 +20,18 @@
 - Jetson Python 소스 `py_compile` 성공, `git diff --check` 통과.
 - Cloud SQL Studio의 승인 계정으로 `careflow` DB를 확인했다. `public.fall_events`에는 `evidence_gif`와 `evidence_mp4` 열, 각각 3 MiB·5 MiB 제한 제약, 열 설명이 있다. 테이블 소유자는 `postgres`다.
 - Cloud SQL 미디어 열 마이그레이션은 Google Cloud Cloud SQL Studio에서 적용·확인했다. `careflow` DB 연결은 백엔드 후보 `/health/db`에서 정상 응답했다.
-- 백엔드 후보 revision `careflow-backend-test-00042-viy`와 웹 후보 revision `careflow-dashboard2-web-00079-tot`이 준비됐고, 두 후보 URL은 HTTP 200을 반환했다. 웹 기본 공개 트래픽은 기존 `careflow-dashboard2-web-00051-zgc`에 100% 유지 중이다.
+- 백엔드 revision `careflow-backend-test-00042-viy`와 웹 revision `careflow-dashboard2-web-00079-tot`이 Ready다. 웹 기본 트래픽을 `00079-tot`에 100% 전환했고, 요청한 공개 URL은 HTTP 200을 반환한다. 연결된 백엔드 `/health/db`도 `required_tables: true`를 반환한다. 로그인 없이 호출한 인증 API가 HTTP 401인 것은 확인했으며, 로그인한 실제 화면과 이벤트 요청은 확인하지 못했다.
 
 ## 적용 한계와 대기 작업
 
 - 부분 가림 바닥 판정은 화면상 인물 상자 종횡비·위치와 보호 구역으로 추정하는 보조 휴리스틱이다. 웅크림·앉기·가림이 심한 장면의 오탐/미탐을 실제 Jetson에서 검증하지 않았다. 숨겨진 신체를 모델이 항상 복원한다고 보장할 수 없다.
 - Jetson 장치에는 소스를 설치하거나 서비스를 재시작하지 않았다. 실제 낙상 동작 대신 안전한 눕기 시연으로 3초 유지, 이벤트 생성, 서버 저장, 화면 알림을 각각 확인해야 한다.
-- 저장소의 현장 확인 기준은 Jetson 서비스/모델, 안전 구역, 3초 낙상·복귀, 이벤트 전달, Safari·Chrome 영상 연속성을 점검한 뒤 공개 트래픽을 전환하도록 요구한다. Jetson 터미널 자동 조작이 안전 정책으로 차단되어 이 현장 검증은 아직 못 했고, 기본 공개 트래픽은 전환하지 않았다.
+- 저장소의 현장 확인 기준은 Jetson 서비스/모델, 안전 구역, 3초 낙상·복귀, 이벤트 전달, Safari·Chrome 영상 연속성을 점검하도록 요구한다. 사용자 요청으로 웹 트래픽을 공개 revision으로 전환했지만, Jetson 터미널 자동 조작이 안전 정책으로 차단되어 이 현장 검증은 아직 못 했다.
 - GCP CLI로 확인한 결제 계정은 열려 있고 프로젝트 결제 연결도 켜져 있다. 이는 무료 크레딧 잔액 또는 청구액 0원을 증명하지 않는다. Chrome에서 Billing을 열었으나 현재 연결된 `yangjeehoo0925@gmail.com` 계정은 프로젝트 조회 권한이 없어, 승인 계정의 평가판 잔액을 확인하지 못했다.
-- 소스 커밋 `9badf23`을 GitHub `main`에 push했다. 일반 사이트 트래픽은 기존 revision에 유지 중이며, 평가판 잔액과 Jetson 현장 검증을 마친 뒤 후보를 전환해야 한다.
+- 소스 커밋 `9badf23`과 배포 기록 커밋 `f5f1cbc`를 GitHub `main`에 push했다. 공개 트래픽은 `careflow-dashboard2-web-00079-tot`으로 전환했다. 기존 revision `00051-zgc`는 0%로 남겨 롤백할 수 있다.
 
 ## 재개 조건
 
 1. Chrome에서 `smarthrd12345@gmail.com` 계정으로 Billing 무료 평가판 잔액·종료일을 확인한다.
 2. Jetson 현장 확인 절차에 따라 안전한 눕기 시연으로 3초 판정부터 저장·알림까지 확인하고, Safari·Chrome에서 영상과 overlay 회복을 확인한다.
-3. 현장 검증 후에만 후보를 기본 공개 트래픽으로 전환한다. Cloud Run 후보는 준비됐으나 현재 기본 공개 주소에는 반영되지 않았다.
+3. 안전한 Jetson 눕기 시연, 알림·DB 저장, Safari·Chrome 영상 확인을 진행한다. 문제가 있으면 기존 웹 revision `00051-zgc`로 트래픽을 되돌린다.
