@@ -74,7 +74,7 @@ export default function JetsonEdge({roomId,count,visible,onAlert,connectionContr
   // New devices compose pose into the video itself; never paint it twice.
   const overlays=(fresh&&videoReady&&status?.poseOverlayMode!=='frame-aligned-v1'?status?.detections||[]:[]) as OverlayDetection[];
   const overlayWidth=status?.width||640,overlayHeight=status?.height||360;
-  const activeModelSet=(status?.models as ({modelSet?:'n'|'m'|'legacy'}|undefined))?.modelSet;
+  const activeModelSet=status?.models?.modelSet;
   return <section className="phone-camera bed-analysis camera-workbench jetson-workbench" aria-label="젯슨에서 분석하는 웹캠 연결">
     <div className="camera-preview-pane">
       <JetsonCameraGrid visible={visible}/>
@@ -98,7 +98,7 @@ export default function JetsonEdge({roomId,count,visible,onAlert,connectionContr
       {!visible&&<p>화면만 숨김 · 젯슨 분석과 알림 수신은 계속됩니다.</p>}
       <div className="camera-region-toolbar"><button type="button" disabled={!fresh||!videoReady||!visible||saving} onClick={()=>{setTarget('1');startDrawing();}}>침대 구역 다시 설정</button><button type="button" onClick={()=>setTab('beds')}>침대 구역 보정</button><span> 침대 {beds.length}/{count}개 · 제외 구역 {safeZones.length}개</span></div>
       {fresh&&status?.state==='active'&&status.rearm&&<div role="status">{Object.entries(status.rearm).map(([id,r])=><p key={id}><strong>{session.placeLabel(status?.cameraId||'',roomId,id)} · {r.ready?'다음 낙상 감지 대기':'다음 감지 준비 중'}</strong>{!r.ready&&` · 회복 자세 또는 사람 미검출 확인 ${r.recoverySeconds.toFixed(1)} / 3초`}</p>)}</div>}
-      <p aria-live="polite"><strong>{fresh&&videoReady?(status?.detections?.length?`사람 ${status.detections.length}명 인식됨 · YOLOv8-Pose 분석 중`:'현재 사람 인식 없음'):'사람 인식 상태 확인 대기'}</strong></p>
+      <p aria-live="polite"><strong>{fresh&&videoReady?(status?.detections?.length?`사람 ${status.detections.length}명 인식됨 · ${activeModelSet==='s'?'YOLO11s-Pose':'포즈 모델'} 분석 중`:'현재 사람 인식 없음'):'사람 인식 상태 확인 대기'}</strong></p>
       {status?.config&&status.config.floorMode!=='outside_beds'&&<p role="status">기존 감지 설정이 적용 중입니다. 침대 탭에서 저장하면 바닥 지정 없이 침대 밖 눕기를 확인합니다.</p>}
       {fresh&&status?.fallHoldSeconds!==3&&<p role="status">젯슨의 3초 연속 감지 설정이 아직 확인되지 않았습니다. 현재 기기 설정으로 분석 중입니다.</p>}
       <p className="camera-setup-status" role="status">{message}</p>
@@ -151,7 +151,7 @@ export default function JetsonEdge({roomId,count,visible,onAlert,connectionContr
           {status?.poseOverlayStatus==='unavailable'&&<p role="status">관절 표시를 복구하는 중입니다. 원본 영상과 낙상 분석은 계속됩니다.</p>}
           <p>웹캠 {status?.captureFps==null?'측정 중':`${status.captureFps} fps`} · 포즈·추적 {status?.posePipelineMs==null?'측정 중':`${status.posePipelineMs} ms`} · 관절 표시 {status?.overlayRenderMs==null?'측정 중':`${status.overlayRenderMs} ms`} · 낙상 모델 포함 {status?.inferenceMs==null?'측정 중':`${status.inferenceMs} ms`} · 관절 관측 경과 {status?.poseAgeMs==null?'확인 중':`${status.poseAgeMs} ms`}</p>
           <p>흐리거나 가려진 관절과 오래된 관절은 표시하지 않습니다. 화면 보정은 낙상 판정에 사용하지 않습니다.</p>
-          <p>{status?.models?.fusion==='required'&&(activeModelSet==='n'||activeModelSet==='m')&&status.models.classifier==='pose_classifier_final2.engine'?`검증된 ${activeModelSet.toUpperCase()} 모델 쌍 적용됨 · Pose 관절 + Detect 교차 검증 + TensorRT 분류기`:'검증된 Pose/Detect 모델 쌍 연결 확인 중'}</p>
+          <p>{fresh&&activeModelSet==='s'&&status?.models?.pose==='careflow_yolo11s_pose_best.engine'?'YOLO11s-Pose 엔진 단독 적용됨 · 낙상 감지와 관절 표시':status?.models?.fusion==='required'&&(activeModelSet==='n'||activeModelSet==='m')&&status.models.classifier==='pose_classifier_final2.engine'?`검증된 ${activeModelSet.toUpperCase()} 모델 쌍 적용됨 · Pose 관절 + Detect 교차 검증 + TensorRT 분류기`:'모델 연결 확인 중'}</p>
           <p><strong>{fresh&&status?.state==='active'?'젯슨 분석 응답 수신':'판단 불가 · 연결/설정 확인 필요'}</strong></p>
           <p>{status?.config?.floorMode==='outside_beds'?'환자 침대와 제외 구역 밖에서 누운 자세·엎드린 자세가 3초 연속 확인되면 젯슨이 낙상 의심 사건을 만들고 웹사이트에 전송합니다. 같은 사건은 중복 알림하지 않습니다.':'기존 감지 방식이 적용 중입니다. 침대 탭에서 저장해 침대 밖 눕기 확인을 적용하세요.'}</p>
           <div aria-live="polite">{fresh&&status?.state==='active'&&status.config?.roomId===roomId?Object.entries(status.results).map(([id,result])=><p key={id}><strong>침대 {id}: {({normal:'정상 자세',lying:'침대 밖 눕기 감지',unknown:'판단 불가'} as Record<string,string>)[result]}</strong>{result==='lying'&&status.holdSeconds?.[id]!==undefined?` · ${status.holdSeconds[id].toFixed(1)} / ${status.fallHoldSeconds??3}초`:''}</p>):<p>분석 응답을 기다리고 있습니다.</p>}</div>

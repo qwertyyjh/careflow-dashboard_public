@@ -39,6 +39,13 @@ test('person detections and hold progress are bounded before display',()=>{
  for(const patch of [{holdSeconds:{1:4}},{holdSeconds:{1:NaN}},{models:{...good.models,fusion:'optional'}},{detections:[{...good.detections[0],box:[0,0,2,2]}]},{detections:[{...good.detections[0],teamLabel:'fall'}]},{detections:[{...good.detections[0],confidence:2}]},{detections:Array(31).fill(good.detections[0])}])assert.throws(()=>validateEdgeStatus({...good,...patch}));
 });
 
+test('YOLO11s pose-only status carries skeleton and fall alerts without YOLOv8 models',()=>{
+ const points=Array.from({length:17},()=>[.5,.5,.9]);
+ const good={...status(),models:{pose:'careflow_yolo11s_pose_best.engine',modelSet:'s'},detections:[{box:[.1,.1,.5,.8],confidence:.9,label:'lying_in_bed',track:1,keypoints:points}],events:[{id:'fall',roomId:'101',regionId:'1',at:Date.now(),acknowledged:false,configVersion:1,sequence:1,detectionPolicy:'floor-posture-held'}]};
+ assert.equal(validateEdgeStatus(good),good);
+ for(const models of [{...good.models,detect:'careflow_yolov8n_best.engine'},{...good.models,pose:'careflow_yolov8m-pose_5class_best.engine'}])assert.throws(()=>validateEdgeStatus({...good,models}));
+});
+
 test('three-model event evidence is bounded before browser alert',()=>{
  const good=status();good.events=[{id:'event',roomId:'101',regionId:'1',at:Date.now(),acknowledged:false,configVersion:1,sequence:1,evidence:{poseClass:'supine_in_bed',detectClass:'left_side_in_bed',teamClass:'lying_out_of_bed',teamConfidence:.91,inSafeZone:false,decision:'three-model-zone-duration'}}];
  assert.equal(validateEdgeStatus(good),good);
