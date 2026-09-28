@@ -8,7 +8,7 @@ import {roomLayout,validRoom,observeRoom,advanceRoom,globalBed,ROOM_RULE_VERSION
 import {wardRegions} from './ward-scene.mjs';
 import PinchPreview from './PinchPreview';
 import {announceFall} from './FallWarning';
-import {fallRequest} from './api';
+import {fallMediaRequest,fallRequest} from './api';
 import {LocalClipBuffer} from './clips';
 import ClipList from './ClipList';
 import {FallEventList} from './BedAnalysis';
@@ -26,7 +26,7 @@ export default function RoomAnalysis({videoRef,sourceKey,count,roomId,simulation
   const ruleSimulation=simulation&&count>1&&simulationMode==='rules';
   const [active,setActive]=useState(false),[loading,setLoading]=useState(false),[message,setMessage]=useState('구역마다 침대와 주변 바닥을 확인하고 저장하세요.');
   const [results,setResults]=useState<Array<{id:string;observation:string;elapsed:number}>>([]),[pending,setPending]=useState<Pending[]>([]),[clipStatus,setClipStatus]=useState(''),[refresh,setRefresh]=useState(0);
-  const canvas=useRef<HTMLCanvasElement>(null),detector=useRef<PoseDetector|null>(null),config=useRef(regions),generation=useRef(0),unlock=useRef<(()=>void)|null>(null),states=useRef({}),points=useRef<Keypoint[]>([]),buffer=useRef<LocalClipBuffer|null>(null),live=useRef(true);
+  const canvas=useRef<HTMLCanvasElement>(null),detector=useRef<PoseDetector|null>(null),config=useRef(regions),generation=useRef(0),unlock=useRef<(()=>void)|null>(null),states=useRef({}),points=useRef<Keypoint[]>([]),buffer=useRef<LocalClipBuffer|null>(null),live=useRef(true),eventWrites=useRef(new Map<string,Promise<boolean>>());
   const selectedRegion=regions[Math.min(selected,regions.length-1)];
   const editingPoints=useRef<{x:number;y:number}[]>([]);useEffect(()=>{editingPoints.current=picking?picked.map(p=>({x:selectedRegion.zone.x+p.x*selectedRegion.zone.w,y:selectedRegion.zone.y+p.y*selectedRegion.zone.h})):[];},[picked,picking,selectedRegion]);
   useEffect(()=>{const report=()=>window.dispatchEvent(new CustomEvent('careflow-analysis',{detail:{roomId,active,status:message}}));report();const timer=setInterval(report,2000);return()=>{clearInterval(timer);window.dispatchEvent(new CustomEvent('careflow-analysis',{detail:{roomId,active:false,status:'분석 화면 종료'}}));};},[roomId,active,message]);
@@ -56,7 +56,7 @@ export default function RoomAnalysis({videoRef,sourceKey,count,roomId,simulation
   function edit(region:Region){stop('구역 변경: 저장 후 다시 시작하세요.');setSaved(false);setRegions(rs=>rs.map((r,i)=>i===selected?region:r));}
   const storageKey=`careflow-room-v1:${identityAuth?.currentUser?.uid||'local'}:${roomId}:${sourceKey.split(':').slice(0,2).join(':')}:${view}:${count}`;
   function save(){if(!validRoom(regions)){setMessage('바닥 구역이 겹치거나 침대 네 점이 올바르지 않습니다.');return;}const v=videoRef.current;if(!v?.videoWidth){setMessage('영상을 먼저 연결하세요.');return;}try{localStorage.setItem(storageKey,JSON.stringify({regions,width:v.videoWidth,height:v.videoHeight}));setSaved(true);setMessage('이 촬영 기기에 구역 저장 완료');}catch{setMessage('구역 저장 실패');}}
-  async function send(payload:Payload,uid:string){try{if(identityAuth?.currentUser?.uid!==uid)throw Error('계정이 달라 전송 중지');await fallRequest('/events',payload);if(live.current){setPending(ps=>ps.map(p=>p.payload.eventId===payload.eventId?{...p,saved:true,error:''}:p));setRefresh(n=>n+1);}}catch(e){if(live.current)setPending(ps=>ps.map(p=>p.payload.eventId===payload.eventId?{...p,error:e instanceof Error?e.message:'저장 실패'}:p));}}
+  async function send(payload:Payload,uid:string):Promise<boolean>{try{if(identityAuth?.currentUser?.uid!==uid)throw Error('계정이 달라 전송 중지');await fallRequest('/events',payload);if(live.current){setPending(ps=>ps.map(p=>p.payload.eventId===payload.eventId?{...p,saved:true,error:''}:p));setRefresh(n=>n+1);}return true;}catch(e){if(live.current)setPending(ps=>ps.map(p=>p.payload.eventId===payload.eventId?{...p,error:e instanceof Error?e.message:'저장 실패'}:p));return false;}}
   async function start(local:boolean){
     const v=videoRef.current;if(!v||v.readyState<2||v.paused){setMessage('재생 중인 카메라가 필요합니다.');return;}if(!saved||!accepted||!validRoom(regions))return;
     const gen=++generation.current,uid=identityAuth?.currentUser?.uid||'',width=v.videoWidth,height=v.videoHeight,snapshot=config.current,session=crypto.randomUUID();
@@ -90,8 +90,8 @@ export default function RoomAnalysis({videoRef,sourceKey,count,roomId,simulation
             fires.forEach((r,i)=>{const payload={eventId:crypto.randomUUID(),sourceId:`${simulation?'virtualroom':jetson?'jetson':'room'}:${roomId}:${r.id}:${session}`,startedAt:new Date(eventTime-3000).toISOString(),detectedAt:new Date(eventTime).toISOString(),eventType:'fall_suspected',ruleVersion:ROOM_RULE_VERSION};
               announceFall({id:payload.eventId,area:`${roomId}호 ${r.id}구역`,simulation,at:payload.detectedAt});onAlert?.();
               setPending(ps=>[{payload,owner:uid,saved:false,error:local?'로컬 시험 · 서버 저장 안 함':''},...ps].slice(0,200));
-              if(i===0)buffer.current?.capture(payload.eventId,uid,payload.detectedAt,performance.now(),text=>{if(live.current){setClipStatus(text);setRefresh(n=>n+1);}},`${roomId}호 · ${fires.map(f=>f.id).join(', ')}구역 (한 카메라 공동 영상)`);
-              if(!local)void send(payload,uid);
+              if(i===0)buffer.current?.capture(payload.eventId,uid,payload.detectedAt,performance.now(),(text,clip)=>{if(live.current){setClipStatus(text);setRefresh(n=>n+1);}if(clip&&!local)void (async()=>{if(!await eventWrites.current.get(payload.eventId))throw new Error('낙상 알림 DB 저장이 완료되지 않아 미디어를 연결하지 못했습니다.');await Promise.all([fallMediaRequest(clip.id,'gif',clip.gif!),fallMediaRequest(clip.id,'mp4',clip.blob)]);if(live.current)setClipStatus('Cloud SQL 저장 완료 · 다른 PC·Mac에서 GIF·MP4 확인 가능');})().catch(e=>{if(live.current)setClipStatus(e instanceof Error?e.message:'미디어 DB 저장 실패');});},`${roomId}호 · ${fires.map(f=>f.id).join(', ')}구역 (한 카메라 공동 영상)`);
+              if(!local)eventWrites.current.set(payload.eventId,send(payload,uid));
             });
           }
         }catch(e){stop(e instanceof Error?e.message:'다인 분석 실패');return;}

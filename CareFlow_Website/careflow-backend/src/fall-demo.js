@@ -4,6 +4,7 @@ import {hasFallEvents,unifiedFallHandlers} from './fall-events.js';
 import {createJetsonEventHandler} from './jetson-events.js';
 export const EVENT_KEYS=['eventId','sourceId','startedAt','detectedAt','eventType','ruleVersion'];
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const MEDIA={gif:{column:'evidence_gif',type:'image/gif',limit:3*1024*1024},mp4:{column:'evidence_mp4',type:'video/mp4',limit:5*1024*1024}};
 export function validEvent(b, now=Date.now()) {
   if(!b||Array.isArray(b)||Object.keys(b).length!==EVENT_KEYS.length||Object.keys(b).some(k=>!EVENT_KEYS.includes(k)))return false;
   const start=Date.parse(b.startedAt),end=Date.parse(b.detectedAt);
@@ -31,11 +32,15 @@ export function createFallRouter({pool,requireIdentity,auth,env=process.env}) {
     }catch{return res.status(503).json({error:'계정 또는 careflow DB 확인에 실패했습니다.'});}
   });
   router.get('/status',async(_req,res)=>{
-    try{await pool.query(_req.threeTableSchema?'SELECT id FROM public.fall_events LIMIT 0':'SELECT event_id FROM public.browser_fall_alerts LIMIT 0');return res.json({enabled:true,storage:'postgresql-careflow',videoUpload:false});}
+    try{
+      await pool.query(_req.threeTableSchema?'SELECT id FROM public.fall_events LIMIT 0':'SELECT event_id FROM public.browser_fall_alerts LIMIT 0');
+      const media=_req.threeTableSchema&&(await pool.query("SELECT count(*)=2 AS ready FROM information_schema.columns WHERE table_schema='public' AND table_name='fall_events' AND column_name IN ('evidence_gif','evidence_mp4')")).rows[0]?.ready;
+      return res.json({enabled:true,storage:'postgresql-careflow',videoUpload:Boolean(media)});
+    }
     catch{return res.status(503).json({error:'발표용 알림 테이블 준비가 필요합니다.'});}
   });
   router.post('/events',async(req,res)=>{
-    if(req.threeTableSchema)return jetsonCreate(req,res);
+    if(req.threeTableSchema)return req.body?.jetson?jetsonCreate(req,res):validEvent(req.body)?unified.create(req,res):res.status(400).json({error:'올바른 낙상 의심 사건 정보가 필요합니다.'});
     if(!validEvent(req.body))return res.status(400).json({error:'올바른 낙상 의심 사건 정보가 필요합니다. 영상은 전송할 수 없습니다.'});
     let client;
     try{
@@ -56,6 +61,35 @@ export function createFallRouter({pool,requireIdentity,auth,env=process.env}) {
     if(req.threeTableSchema)return unified.list(req,res);
     try{const rows=await pool.query('SELECT event_id,source_id,started_at,detected_at,acknowledged_at FROM public.browser_fall_alerts WHERE owner_uid=$1 AND ($2::boolean OR hospital_domain_id=$3) ORDER BY detected_at DESC LIMIT 50',[req.identity.uid,...scopeValues(req)]);res.json({events:rows.rows});}
     catch{res.status(503).json({error:'알림 기록을 읽지 못했습니다.'});}
+  });
+  router.put('/events/:id/media/:format',express.raw({type:'application/octet-stream',limit:'5mb'}),async(req,res)=>{
+    const media=MEDIA[req.params.format];
+    if(!req.threeTableSchema||!media)return res.status(404).json({error:'지원하지 않는 낙상 미디어입니다.'});
+    const signature=Buffer.isBuffer(req.body)?req.body.subarray(0,12):Buffer.alloc(0);
+    const validBytes=req.params.format==='gif'?/^GIF8[79]a$/.test(signature.toString('ascii',0,6)):signature.toString('ascii',4,8)==='ftyp';
+    if(!uuid.test(req.params.id)||req.headers['x-media-type']!==media.type||!Buffer.isBuffer(req.body)||!req.body.length||req.body.length>media.limit||!validBytes)
+      return res.status(400).json({error:'미디어 형식 또는 크기가 올바르지 않습니다.'});
+    try{
+      const schema=await pool.query("SELECT count(*)=2 AS ready FROM information_schema.columns WHERE table_schema='public' AND table_name='fall_events' AND column_name IN ('evidence_gif','evidence_mp4')");
+      if(!schema.rows[0]?.ready)return res.status(503).json({error:'Cloud SQL 미디어 열 마이그레이션이 필요합니다.'});
+      const [admin,hospital]=scopeValues(req);
+      const saved=await pool.query(`UPDATE public.fall_events SET ${media.column}=$1
+        WHERE id=$2 AND ($3::boolean OR hospital_domain_id=$4) RETURNING id`,[req.body,req.params.id,admin,hospital]);
+      return saved.rowCount?res.json({ok:true}):res.status(404).json({error:'접근 가능한 낙상 사건을 찾을 수 없습니다.'});
+    }catch{return res.status(503).json({error:'미디어 저장에 실패했습니다.'});}
+  });
+  router.get('/events/:id/media/:format',async(req,res)=>{
+    const media=MEDIA[req.params.format];
+    if(!req.threeTableSchema||!media||!uuid.test(req.params.id))return res.status(404).end();
+    try{
+      const schema=await pool.query("SELECT count(*)=2 AS ready FROM information_schema.columns WHERE table_schema='public' AND table_name='fall_events' AND column_name IN ('evidence_gif','evidence_mp4')");
+      if(!schema.rows[0]?.ready)return res.status(503).json({error:'Cloud SQL 미디어 열 마이그레이션이 필요합니다.'});
+      const [admin,hospital]=scopeValues(req);
+      const result=await pool.query(`SELECT ${media.column} AS media FROM public.fall_events
+        WHERE id=$1 AND ($2::boolean OR hospital_domain_id=$3)`,[req.params.id,admin,hospital]);
+      if(!result.rowCount||!result.rows[0].media)return res.status(404).end();
+      res.type(media.type).set('Content-Length',String(result.rows[0].media.length)).send(result.rows[0].media);
+    }catch{return res.status(503).json({error:'미디어를 읽지 못했습니다.'});}
   });
   router.post('/events/:id/acknowledge',async(req,res)=>{
     if(Object.keys(req.body||{}).length||!uuid.test(req.params.id))return res.status(400).json({error:'잘못된 사건 번호입니다.'});

@@ -7,7 +7,7 @@ const backendOrigin = () =>
 async function forward(request: NextRequest, path: string[]) {
   const target = `${backendOrigin()}/api/${path.join("/")}${request.nextUrl.search}`;
   const headers = new Headers();
-  for (const name of ["authorization", "content-type", "accept"]) {
+  for (const name of ["authorization", "content-type", "accept", "x-media-type"]) {
     const value = request.headers.get(name);
     if (value) headers.set(name, value);
   }
@@ -31,6 +31,10 @@ export async function GET(request: NextRequest, context: { params: Promise<{ pat
 }
 
 export async function POST(request: NextRequest, context: { params: Promise<{ path: string[] }> }) {
+  return forward(request, (await context.params).path);
+}
+
+export async function PUT(request: NextRequest, context: { params: Promise<{ path: string[] }> }) {
   return forward(request, (await context.params).path);
 }
 

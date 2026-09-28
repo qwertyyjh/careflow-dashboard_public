@@ -124,7 +124,7 @@ def match_detection(pose_box, detections, minimum_iou=.25):
     return item if item is not None and score >= minimum_iou else None
 
 
-def plausible_person_pose(points, box, confidence_threshold=.35):
+def plausible_person_pose(points, box, confidence_threshold=.35, allow_partial=False):
     """Reject object-shaped pose hallucinations before they reach UI or rules.
 
     A valid CareFlow person needs a visible head, torso and limb, not merely a
@@ -143,6 +143,18 @@ def plausible_person_pose(points, box, confidence_threshold=.35):
         if confidence >= confidence_threshold and box[0] <= x <= box[2] and box[1] <= y <= box[3]:
             usable.append((index, x, y))
     indexes = {item[0] for item in usable}
+    if allow_partial:
+        # Partial framing/occlusion should keep visible joints available to the
+        # overlay and geometry rules; posture classification still applies its
+        # own stricter evidence requirements.
+        if (len(usable) < 3 or not indexes.intersection((5, 6, 11, 12)) or
+                not indexes.intersection((7, 8, 9, 10, 13, 14, 15, 16))):
+            return False
+        width, height = max(0.0, box[2]-box[0]), max(0.0, box[3]-box[1])
+        if width <= 0 or height <= 0:
+            return False
+        xs, ys = [item[1] for item in usable], [item[2] for item in usable]
+        return max(xs)-min(xs) >= width*.06 or max(ys)-min(ys) >= height*.06
     if (len(usable) < 6 or not indexes.intersection(range(0, 5)) or
             len(indexes.intersection((5, 6, 11, 12))) < 2 or
             not indexes.intersection((7, 8, 9, 10, 13, 14, 15, 16))):
@@ -167,7 +179,7 @@ def confirmed_person_detection(pose_label, pose_confidence, points, box, matched
             return False
     elif pose_label not in COLAB_LABELS:
         return False
-    return plausible_person_pose(points, box)
+    return plausible_person_pose(points, box, confidence_threshold=.25, allow_partial=True)
 
 
 class BoxTracker:

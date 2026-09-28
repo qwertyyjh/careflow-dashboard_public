@@ -3,8 +3,8 @@ import {useEffect,useRef,useState,type RefObject,type ReactNode} from 'react';
 import {identityAuth} from '../identity-client';
 import {advance,classifyPose,initialState,validRegion,RULE_VERSION} from './rules.mjs';
 import ClipList from './ClipList';
-import {LocalClipBuffer} from './clips';
-import {fallRequest} from './api';
+import {LocalClipBuffer,type Clip} from './clips';
+import {fallMediaRequest,fallRequest,getFallMedia} from './api';
 import {estimateFullFrame} from './inference';
 import {useViewGesture} from './useViewGesture';
 import {announceFall} from './FallWarning';
@@ -17,13 +17,16 @@ type Pending={payload:EventPayload;saved:boolean;error:string};
 const labels:Record<string,string>={normal:'정상 자세',lying:'침대 밖 눕기',unknown:'판단 불가'};
 
 export function FallEventList({refreshKey=0}:{refreshKey?:number}) {
-  const [events,setEvents]=useState<Array<{event_id:string;source_id:string;detected_at:string;acknowledged_at:string|null}>>([]);
+  const [events,setEvents]=useState<Array<{event_id:string;source_id:string;detected_at:string;acknowledged_at:string|null;has_gif?:boolean;has_mp4?:boolean}>>([]);
   const [error,setError]=useState('');
   const [busy,setBusy]=useState(false);
+  const [media,setMedia]=useState<{kind:'gif'|'mp4';url:string}|null>(null);
+  useEffect(()=>()=>{if(media)URL.revokeObjectURL(media.url);},[media]);
+  async function openMedia(id:string,kind:'gif'|'mp4'){setBusy(true);try{const blob=await getFallMedia(id,kind);setMedia(old=>{if(old)URL.revokeObjectURL(old.url);return{kind,url:URL.createObjectURL(blob)};});setError('');}catch(e){setError(e instanceof Error?e.message:'미디어 조회 실패');}finally{setBusy(false);}}
   async function load(){setBusy(true);try{const data=await fallRequest('/events');setEvents(data.events);setError('');}catch(e){setError(e instanceof Error?e.message:'조회 실패');}finally{setBusy(false);}}
   useEffect(()=>{let canceled=false;queueMicrotask(()=>{if(!canceled)void load();});return()=>{canceled=true;};},[refreshKey]); // No polling, SSE, or background requests.
   async function ack(id:string){setBusy(true);try{await fallRequest(`/events/${id}/acknowledge`,{});await load();}catch(e){setError(e instanceof Error?e.message:'확인 실패');}finally{setBusy(false);}}
-  return <section className="panel bed-events" aria-label="PC 분석 알림 기록"><div className="panel-head"><h3>PC 분석 알림 기록</h3><button type="button" disabled={busy} onClick={()=>void load()}>새로고침</button></div><p>Google Cloud에 저장된 낙상 의심 알림입니다. 다른 기기의 새 알림은 새로고침으로 확인합니다.</p>{error&&<p role="status">{error}</p>}{!error&&!events.length&&<p>저장된 알림이 없습니다.</p>}<ul>{events.map(e=><li key={e.event_id}><strong>{areaFromSource(e.source_id)} 낙상 의심 · 확인 필요</strong><span>{e.source_id.startsWith("virtual:")?"가상 AI 시연 · ":""}{new Date(e.detected_at).toLocaleString('ko-KR')}</span><button type="button" disabled={busy||!!e.acknowledged_at} onClick={()=>void ack(e.event_id)}>{e.acknowledged_at?'확인 완료':'확인'}</button></li>)}</ul></section>;
+  return <section className="panel bed-events" aria-label="PC 분석 알림 기록"><div className="panel-head"><h3>PC 분석 알림 기록</h3><button type="button" disabled={busy} onClick={()=>void load()}>새로고침</button></div><p>Google Cloud에 저장된 낙상 의심 알림입니다. 다른 PC·Mac에서도 새로고침 후 GIF·MP4를 확인할 수 있습니다.</p>{error&&<p role="status">{error}</p>}{!error&&!events.length&&<p>저장된 알림이 없습니다.</p>}<ul>{events.map(e=><li key={e.event_id}><strong>{areaFromSource(e.source_id)} 낙상 의심 · 확인 필요</strong><span>{e.source_id.startsWith("virtual:")?"가상 AI 시연 · ":""}{new Date(e.detected_at).toLocaleString('ko-KR')}</span>{e.has_gif&&<button type="button" disabled={busy} onClick={()=>void openMedia(e.event_id,'gif')}>GIF 보기</button>}{e.has_mp4&&<button type="button" disabled={busy} onClick={()=>void openMedia(e.event_id,'mp4')}>MP4 보기</button>}<button type="button" disabled={busy||!!e.acknowledged_at} onClick={()=>void ack(e.event_id)}>{e.acknowledged_at?'확인 완료':'확인'}</button></li>)}</ul>{media&&(media.kind==='gif'?<img src={media.url} alt="낙상 전후 10초 무음 GIF"/>:<video src={media.url} controls playsInline aria-label="낙상 전후 10초 MP4"/>)}</section>;
 }
 
 export default function BedAnalysis({videoRef,sourceKey,visible=true,onAlert,simulation=false,simulationView="ceiling",onViewDrag,children}:{videoRef:RefObject<HTMLVideoElement|null>;sourceKey:string;visible?:boolean;onAlert?:()=>void;simulation?:boolean;simulationView?:"ceiling"|"side"|"side-reverse";onViewDrag?:(dx:number,dy:number)=>void;children?:ReactNode}) {
@@ -40,6 +43,7 @@ export default function BedAnalysis({videoRef,sourceKey,visible=true,onAlert,sim
   const sourceId=useRef('');
   const regionGesture=useViewGesture({enabled:visible&&ready,onDrag:simulation?onViewDrag:undefined,onTap:(x,y)=>{const c=canvas.current;if(!c)return;const r=c.getBoundingClientRect();addPoint((x-r.left)/r.width,(y-r.top)/r.height);}});
   const clipBuffer=useRef<LocalClipBuffer|null>(null);
+  const eventWrites=useRef(new Map<string,Promise<boolean>>());
   const [clipStatus,setClipStatus]=useState(''),[clipRefresh,setClipRefresh]=useState(0);
   useEffect(()=>{const video=videoRef.current;if(!video)return;const b=new LocalClipBuffer(video);clipBuffer.current=b;return()=>{b.stop();clipBuffer.current=null;};},[sourceKey,videoRef]);
   const storageKey=()=>`careflow-bed:${identityAuth?.currentUser?.uid||'anonymous'}:${sourceKey}`;
@@ -88,11 +92,11 @@ export default function BedAnalysis({videoRef,sourceKey,visible=true,onAlert,sim
       setPoints(r.points);pointsRef.current=r.points;setRegionSaved(true);setEditing(false);setMessage('저장한 영역을 불러왔습니다. 현재 침대와 같은 위치인지 확인하세요.');
     }catch{setMessage('이 입력 크기에 맞는 저장 영역이 없습니다. 다시 지정하세요.');}
   }
-  async function saveEvent(payload:EventPayload){
-    if((identityAuth?.currentUser?.uid||'')!==owner.current){setMessage('계정이 변경되어 전송을 중단했습니다.');return;}
+  async function saveEvent(payload:EventPayload):Promise<boolean>{
+    if((identityAuth?.currentUser?.uid||'')!==owner.current){setMessage('계정이 변경되어 전송을 중단했습니다.');return false;}
     setSending(true);
-    try{await fallRequest('/events',payload);if(!mounted.current)return;setPending(items=>items.map(e=>e.payload.eventId===payload.eventId?{...e,saved:true,error:''}:e));setRefreshKey(n=>n+1);}
-    catch(e){if(mounted.current)setPending(items=>items.map(x=>x.payload.eventId===payload.eventId?{...x,error:e instanceof Error?e.message:'저장 실패'}:x));}
+    try{await fallRequest('/events',payload);if(!mounted.current)return true;setPending(items=>items.map(e=>e.payload.eventId===payload.eventId?{...e,saved:true,error:''}:e));setRefreshKey(n=>n+1);return true;}
+    catch(e){if(mounted.current)setPending(items=>items.map(x=>x.payload.eventId===payload.eventId?{...x,error:e instanceof Error?e.message:'저장 실패'}:x));return false;}
     finally{if(mounted.current)setSending(false);}
   }
   async function start(localOnly:boolean){
@@ -141,9 +145,9 @@ export default function BedAnalysis({videoRef,sourceKey,visible=true,onAlert,sim
               const payload={eventId:crypto.randomUUID(),sourceId:sourceId.current,startedAt:new Date(startWall.current).toISOString(),detectedAt:new Date().toISOString(),eventType:'fall_suspected',ruleVersion:RULE_VERSION};
               announceFall({id:payload.eventId,area:'1구역',simulation,at:payload.detectedAt});
               setPending(items=>[{payload,saved:false,error:localOnly?'로컬 시험 · 서버에 저장하지 않음':''},...items].slice(0,20));
-              clipBuffer.current?.capture(payload.eventId,owner.current,payload.detectedAt,performance.now(),text=>{if(mounted.current){setClipStatus(text);setClipRefresh(n=>n+1);}},simulation?"가상 AI 시연":"실제 영상 입력");
+              clipBuffer.current?.capture(payload.eventId,owner.current,payload.detectedAt,performance.now(),(text,clip)=>{if(mounted.current){setClipStatus(text);setClipRefresh(n=>n+1);}if(clip&&!localOnly&&!simulation)void (async()=>{if(!await eventWrites.current.get(payload.eventId))throw new Error('낙상 알림 DB 저장이 완료되지 않아 미디어를 연결하지 못했습니다.');await Promise.all([fallMediaRequest(clip.id,'gif',clip.gif!),fallMediaRequest(clip.id,'mp4',clip.blob)]);if(mounted.current)setClipStatus('Cloud SQL 저장 완료 · 다른 PC·Mac에서 GIF·MP4 확인 가능');})().catch(e=>{if(mounted.current)setClipStatus(e instanceof Error?e.message:'미디어 DB 저장 실패');});},simulation?"가상 AI 시연":"실제 영상 입력");
               setMessage(simulation?'가상 AI 시연 · 낙상 의심 판정 · 알림 발생':'낙상 의심 · 사람이 확인해 주세요.');
-              if(!localOnly){stop('낙상 의심 알림을 전송합니다. 상황 확인 후 분석을 다시 시작하세요.');void saveEvent(payload);}
+              if(!localOnly){stop('낙상 의심 알림을 전송합니다. 상황 확인 후 분석을 다시 시작하세요.');eventWrites.current.set(payload.eventId,saveEvent(payload));}
             }
           }
         }catch{stop('영상 분석에 실패했습니다. 입력과 브라우저 상태를 확인하세요.');return;}

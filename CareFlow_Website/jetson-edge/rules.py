@@ -137,25 +137,45 @@ def upper_body_floor(person, config):
     Never invent hidden hips or pass zeros into the trained full-body classifier.
     Two-dimensional zone membership is only an image-space support cue.
     """
-    if config.get('floorMode') != 'manual' or not person.get('personFallback'): return 'unknown'
+    if config.get('floorMode') not in ('manual', 'outside_beds'): return 'unknown'
     pts = person.get('points', [])
     if len(pts) != 17: return 'unknown'
-    visible = [pts[i] for i in (0,5,6,7,8)]
-    if any(len(p)<3 or not all(math.isfinite(v) for v in p[:3]) or p[2]<.65 or not (0<p[0]<1 and 0<p[1]<1) for p in visible): return 'unknown'
-    floor = config.get('floorRegions') or [config['floor']]
+    # A clipped/occluded person may expose only one shoulder. If the independent
+    # person box is wide, low in frame, and outside every protected polygon,
+    # use that observable posture as a floor cue. The 3-second Temporal gate
+    # still applies; no optical-flow/display-only points enter this rule.
+    box = person.get('box')
+    torso_points = [pts[i] for i in (5, 6, 11, 12)
+                    if len(pts[i]) >= 3 and all(math.isfinite(v) for v in pts[i][:3])
+                    and pts[i][2] >= .25 and 0 < pts[i][0] < 1 and 0 < pts[i][1] < 1]
     beds = [b['points'] for b in config['beds']] + [z['points'] for z in config.get('safeZones', [])]
+    if (len(torso_points) >= 1 and isinstance(box, (list, tuple)) and len(box) == 4 and
+            all(math.isfinite(v) for v in box) and
+            box[2]-box[0] >= (box[3]-box[1])*1.2 and box[3] >= .6):
+        center = dict(x=(box[0]+box[2])/2, y=(box[1]+box[3])/2)
+        if not any(inside(center, zone) or distance(center, zone) < .025 for zone in beds):
+            return 'lying'
+    visible = [pts[i] for i in (0,5,6,7,8)]
+    required = [visible[0], visible[1], visible[2]]
+    elbows = [p for p in visible[3:] if len(p)>=3 and all(math.isfinite(v) for v in p[:3]) and p[2]>=.65 and 0<p[0]<1 and 0<p[1]<1]
+    if (any(len(p)<3 or not all(math.isfinite(v) for v in p[:3]) or p[2]<.65 or not (0<p[0]<1 and 0<p[1]<1) for p in required)
+            or not elbows): return 'unknown'
+    visible = [*required, *elbows]
+    floor = config.get('floorRegions') or ([config['floor']] if config.get('floorMode') == 'manual' else [])
     points = [dict(x=p[0],y=p[1]) for p in visible]
-    if sum(any(inside(p, f) for f in floor) for p in points) < 4: return 'unknown'
     torso = dict(x=(points[1]['x'] + points[2]['x']) / 2,
                  y=(points[1]['y'] + points[2]['y']) / 2)
-    if not any(inside(torso, f) for f in floor): return 'unknown'
+    if config.get('floorMode') == 'manual':
+        if sum(any(inside(p, f) for f in floor) for p in points) < 4: return 'unknown'
+        if not any(inside(torso, f) for f in floor): return 'unknown'
     if any(inside(p,b) or distance(p,b)<.025 for p in points for b in beds): return 'unknown'
-    head,left,right,le,re=visible
+    head,left,right=required
     sx,sy=(left[0]+right[0])/2,(left[1]+right[1])/2
     dx,dy=abs(head[0]-sx)*config['width'],abs(head[1]-sy)*config['height']
     if dx <= 1.5*dy or math.hypot(dx,dy)<config['height']*.04: return 'unknown'
     # Elbows must extend away from the face along the reclined upper-body axis.
-    ex,ey=(le[0]+re[0])/2,(le[1]+re[1])/2
+    elbow = elbows[0]
+    ex,ey=elbow[0],elbow[1]
     dot=((sx-head[0])*config['width'])*((ex-sx)*config['width'])+((sy-head[1])*config['height'])*((ey-sy)*config['height'])
     return 'lying' if dot > 0 else 'unknown'
 
@@ -230,7 +250,9 @@ def observe(people, config, floor_support=None, require_model_fusion=False):
         hips = [pts[i] for i in (11, 12) if len(pts) == 17 and len(pts[i]) >= 3 and pts[i][2] >= .35]
         partial = upper_body_floor(person, config) == 'lying'
         if not hips and partial:
-            hips = [pts[5], pts[6]]
+            hips = [pts[i] for i in (5, 6, 11, 12)
+                    if len(pts[i]) >= 3 and all(math.isfinite(v) for v in pts[i][:3])
+                    and pts[i][2] >= .25 and 0 <= pts[i][0] <= 1 and 0 <= pts[i][1] <= 1]
         if not hips or person.get('track') is None:
             ambiguous = True; continue
         center = dict(x=sum(p[0] for p in hips)/len(hips), y=sum(p[1] for p in hips)/len(hips))
@@ -250,7 +272,9 @@ def observe(people, config, floor_support=None, require_model_fusion=False):
             if outside_only:
                 # Do not require the old floor or training-location label.
                 # A reclined torso still needs strong trained posture evidence.
-                if observation == 'unknown': observation = 'normal' if upright_recovery(p, config) else floor_reclining(p, config)
+                if observation == 'unknown':
+                    observation = 'normal' if upright_recovery(p, config) else floor_reclining(p, config)
+                    if observation == 'unknown': observation = upper_body_floor(p, config)
                 if observation == 'lying' and any(
                     len(point) >= 3 and point[2] >= .35 and
                     (inside(dict(x=point[0], y=point[1]), bed) or

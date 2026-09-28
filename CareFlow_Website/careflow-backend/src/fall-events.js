@@ -47,7 +47,10 @@ export function unifiedFallHandlers(pool) {
     },
     async list(req,res) {
       try{
-        const rows=await (req.db||pool).query(`SELECT id AS event_id,source_id,detected_at,acknowledged_at
+        const db=req.db||pool;
+        const media=Boolean((await db.query("SELECT count(*)=2 AS ready FROM information_schema.columns WHERE table_schema='public' AND table_name='fall_events' AND column_name IN ('evidence_gif','evidence_mp4')")).rows[0]?.ready);
+        const rows=await db.query(`SELECT id AS event_id,source_id,detected_at,acknowledged_at,
+          ${media?'evidence_gif IS NOT NULL':'false'} AS has_gif,${media?'evidence_mp4 IS NOT NULL':'false'} AS has_mp4
           FROM public.fall_events WHERE ($1::boolean OR hospital_domain_id=$2) ORDER BY detected_at DESC LIMIT 50`,scopeValues(req));
         return res.json({events:rows.rows});
       }catch{return res.status(503).json({error:'낙상 사건을 읽지 못했습니다.'});}
@@ -72,7 +75,10 @@ export async function unifiedDashboard(pool,req,res) {
     pool.query(`SELECT id,name,name AS display_name,role,active,hospital_domain_id,hospital_name,data_origin
       FROM public.staff WHERE ($1::boolean OR hospital_domain_id=$2) AND auth_subject IS NULL
       ORDER BY name,id`,values),
-    pool.query(`SELECT * FROM public.fall_events WHERE ($1::boolean OR hospital_domain_id=$2)
+    pool.query(`SELECT id,staff_id,hospital_domain_id,patient_id,source_id,detection_method,ward,room,bed,
+      started_at,detected_at,rule_version,confidence,evidence_path,fall_status,notification_status,
+      acknowledged_at,acknowledged_by,handled_by,processed_at,handling_note,created_at,data_origin
+      FROM public.fall_events WHERE ($1::boolean OR hospital_domain_id=$2)
       ORDER BY detected_at DESC LIMIT 100`,values),
   ]);
   const alarms=events.rows.map(e=>({id:e.id,patient_id:e.patient_id,occurred_at:e.detected_at,

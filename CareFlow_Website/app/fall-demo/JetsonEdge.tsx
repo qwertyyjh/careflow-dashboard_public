@@ -149,7 +149,7 @@ export default function JetsonEdge({roomId,count,visible,onAlert,connectionContr
           <h3>젯슨 분석 상태</h3>
           <p>{status?.poseOverlayMode==='frame-aligned-v1'?'영상 프레임에 맞춘 관절 표시 적용됨':'웹 관절 표시 · 젯슨 동기화 업데이트 대기'}</p>
           {status?.poseOverlayStatus==='unavailable'&&<p role="status">관절 표시를 복구하는 중입니다. 원본 영상과 낙상 분석은 계속됩니다.</p>}
-          <p>모델 분석 {status?.inferenceMs==null?'확인 중':`${status.inferenceMs} ms`} · 관절 관측 경과 {status?.poseAgeMs==null?'확인 중':`${status.poseAgeMs} ms`} · 영상 보정 {status?.overlayRenderMs==null?'확인 중':`${status.overlayRenderMs} ms`}</p>
+          <p>웹캠 {status?.captureFps==null?'측정 중':`${status.captureFps} fps`} · 포즈·추적 {status?.posePipelineMs==null?'측정 중':`${status.posePipelineMs} ms`} · 관절 표시 {status?.overlayRenderMs==null?'측정 중':`${status.overlayRenderMs} ms`} · 낙상 모델 포함 {status?.inferenceMs==null?'측정 중':`${status.inferenceMs} ms`} · 관절 관측 경과 {status?.poseAgeMs==null?'확인 중':`${status.poseAgeMs} ms`}</p>
           <p>흐리거나 가려진 관절과 오래된 관절은 표시하지 않습니다. 화면 보정은 낙상 판정에 사용하지 않습니다.</p>
           <p>{status?.models?.fusion==='required'&&(activeModelSet==='n'||activeModelSet==='m')&&status.models.classifier==='pose_classifier_final2.engine'?`검증된 ${activeModelSet.toUpperCase()} 모델 쌍 적용됨 · Pose 관절 + Detect 교차 검증 + TensorRT 분류기`:'검증된 Pose/Detect 모델 쌍 연결 확인 중'}</p>
           <p><strong>{fresh&&status?.state==='active'?'젯슨 분석 응답 수신':'판단 불가 · 연결/설정 확인 필요'}</strong></p>

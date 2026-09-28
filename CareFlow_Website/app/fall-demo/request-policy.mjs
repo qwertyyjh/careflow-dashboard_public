@@ -44,6 +44,12 @@ export async function requestFall({token, path, body, fetcher = fetch, log = ent
   log({method, status:failure.status, code:failure.code, requestId:failure.requestId});
   throw failure;
 }
+export async function requestFallMedia({token,path,blob,type,fetcher=fetch}){
+  if(!token)throw new FallRequestError('다시 로그인해 주세요.',401,'AUTH_REQUIRED');
+  const response=await fetcher(`/api/fall-demo${path}`,{method:'PUT',headers:{Authorization:`Bearer ${token}`,'Content-Type':'application/octet-stream','X-Media-Type':type},body:blob,signal:AbortSignal.timeout(60000)});
+  if(!response.ok){const data=await response.json().catch(()=>null);throw new FallRequestError(typeof data?.error==='string'?data.error:'미디어를 저장하지 못했습니다.',response.status,`HTTP_${response.status}`);}
+  return response.json();
+}
 // One lane per session prevents bursts across multiple pending events.
 export class SaveRetryGate {
   constructor(){ this.busy=false; this.stopped=false; this.nextAt=0; this.failures=0; this.blocked=new Set(); }

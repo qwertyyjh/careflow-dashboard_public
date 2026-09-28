@@ -32,6 +32,7 @@ class State:
         self.zones_path = zones_path
         self.auto_floor = auto_floor
         self.video_fps = 30
+        self.capture_fps = None
         self.gpu_lock = threading.Lock()
         self.floor_mask, self.floor_at, self.floor_status = None, 0, 'loading'
         self.camera_signature = None
@@ -52,8 +53,15 @@ class State:
         self.pose_frame, self.pose_identity = None, None
         self.preview_lock = threading.Lock()
         self.preview_identity, self.preview_frame = None, None
+        self.preview_track_identity, self.preview_track_frame = None, None
+        self.preview_track_at, self.preview_track_model_at, self.preview_track_detections = 0, 0, []
         self.overlay_render_ms, self.overlay_error = None, False
         self.inference_ms = None
+        self.pose_pipeline_ms = None
+        self.pose_predict_ms = None
+        self.detect_predict_ms = None
+        self.fallback_predict_ms = None
+        self.classifier_ms = None
         self.analysis_frame_age_ms = None
         self.detection_reason = '모델 분석 대기'
         self.model_name = ''
@@ -85,7 +93,13 @@ class State:
                         poseOverlayStatus='unavailable' if self.overlay_error else 'ready',
                         poseAgeMs=round(min(600000, max(0, now-self.detections_at)*1000)) if self.detections_at else None,
                         overlayRenderMs=self.overlay_render_ms,
+                        captureFps=self.capture_fps,
                         inferenceMs=self.inference_ms,
+                        posePipelineMs=self.pose_pipeline_ms,
+                        posePredictMs=self.pose_predict_ms,
+                        detectPredictMs=self.detect_predict_ms,
+                        fallbackPredictMs=self.fallback_predict_ms,
+                        classifierMs=self.classifier_ms,
                         analysisFrameAgeMs=self.analysis_frame_age_ms,
                         detectionReason=self.detection_reason,
                         holdSeconds={key: round(min(FALL_HOLD_SECONDS, max(0, rule.last-rule.since)), 1)
@@ -420,6 +434,7 @@ def capture_loop(state, device, stop):
         cap.set(cv2.CAP_PROP_FPS, state.video_fps)
         cap.set(cv2.CAP_PROP_BUFFERSIZE, 1)
         jpeg_at = 0
+        fps_window_at, fps_frames = time.monotonic(), 0
         with state.lock:
             state.capture_id = str(uuid.uuid4())
             state.camera_signature = signature
@@ -432,6 +447,10 @@ def capture_loop(state, device, stop):
                 ok, frame = cap.read()
                 if not ok: break
                 at = time.monotonic()
+                fps_frames += 1
+                if at-fps_window_at >= 1:
+                    with state.lock: state.capture_fps = round(fps_frames/(at-fps_window_at), 1)
+                    fps_window_at, fps_frames = at, 0
                 with state.lock:
                     size = (frame.shape[1], frame.shape[0])
                     if size != state.size:
@@ -480,23 +499,35 @@ def inference_loop(state, pose_weights, detect_weights, classifier_dir, stop, fa
     classifier = None
     try:
         from ultralytics import YOLO
-        from model_fusion import BoxTracker, COLAB_LABELS, TeamPoseClassifier, match_detection, reviewed_label_map, confirmed_person_detection
+        from model_fusion import BoxTracker, TeamPoseClassifier, match_detection, reviewed_label_map, confirmed_person_detection, plausible_person_pose
         pose_model = YOLO(pose_weights, task='pose')
-        detect_model = YOLO(detect_weights, task='detect')
-        fallback_model = YOLO(fallback_weights, task='pose') if fallback_weights else None
-        if fallback_model and (list(getattr(fallback_model.model.model[-1], 'kpt_shape', ())) != [17, 3] or _labels(fallback_model) != ('person',)):
-            raise ValueError('Fallback must be a COCO person pose model')
-        if pose_model.task != 'pose' or list(getattr(pose_model.model.model[-1], 'kpt_shape', ())) != [17, 3]:
+        pose_head = getattr(getattr(pose_model, 'model', None), 'model', None)
+        if (pose_model.task != 'pose' or
+                (pose_head is not None and list(getattr(pose_head[-1], 'kpt_shape', ())) != [17, 3])):
             raise ValueError('CareFlow requires a COCO-17 pose model')
-        pose_labels, detect_labels = _labels(pose_model), _labels(detect_model)
-        pose_label_map, detect_label_map = reviewed_label_map(pose_labels), reviewed_label_map(detect_labels)
-        classifier = TeamPoseClassifier(classifier_dir)
+        pose_label_map = reviewed_label_map(_labels(pose_model))
+        detect_model = fallback_model = None
+        detect_label_map = None
+        alert_error = None
+        try:
+            detect_model = YOLO(detect_weights, task='detect')
+            detect_label_map = reviewed_label_map(_labels(detect_model))
+            fallback_model = YOLO(fallback_weights, task='pose') if fallback_weights else None
+            if fallback_model and (list(getattr(fallback_model.model.model[-1], 'kpt_shape', ())) != [17, 3] or _labels(fallback_model) != ('person',)):
+                raise ValueError('Fallback must be a COCO person pose model')
+            classifier = TeamPoseClassifier(classifier_dir)
+        except Exception as exc:
+            alert_error = '%s: %s' % (type(exc).__name__, str(exc)[:300])
+            print('CareFlow alert model error: %s' % alert_error, flush=True)
         trackers, identities = {}, {}
+        perf_values, perf_logged_at = [], time.monotonic()
         for state in states:
             with state.lock:
                 state.model_name = Path(pose_weights).name
                 state.models = {'pose': Path(pose_weights).name, 'detect': Path(detect_weights).name,
-                                'classifier': classifier.engine_name, 'fusion': 'required', 'personFallback': Path(fallback_weights).name if fallback_weights else None,
+                                'classifier': classifier.engine_name if classifier else None,
+                                'fusion': 'required' if classifier else 'unavailable',
+                                'personFallback': Path(fallback_weights).name if fallback_weights else None,
                                 'modelSet': model_set}
         while not stop.wait(.02):
             state = scheduler.next(time.monotonic())
@@ -511,13 +542,58 @@ def inference_loop(state, pose_weights, detect_weights, classifier_dir, stop, fa
                     trackers[state.camera_id] = BoxTracker()
                     identities[state.camera_id] = identity
                 tracker = trackers[state.camera_id]
+                pose_started = time.monotonic()
                 with state.gpu_lock:
-                    output = pose_model.predict(frame, imgsz=320, conf=.25, max_det=30, agnostic_nms=True, verbose=False, device=0)[0]
+                    # A larger pose input keeps wrists/ankles resolvable when a
+                    # person occupies a small part of a wide room camera frame.
+                    output = pose_model.predict(frame, imgsz=416, conf=.25, max_det=30, agnostic_nms=True, verbose=False, device=0)[0]
+                pose_predict_ms = round((time.monotonic()-pose_started)*1000, 1)
+                pose_boxes = output.boxes.xyxyn.cpu().tolist() if output.boxes is not None else []
+                pose_scores = output.boxes.conf.cpu().tolist() if output.boxes is not None else []
+                pose_classes = output.boxes.cls.cpu().tolist() if output.boxes is not None else []
+                pose_tracks = tracker.update(pose_boxes, at)
+                pose_coords = output.keypoints.xyn.cpu().tolist() if output.keypoints is not None else []
+                pose_conf = output.keypoints.conf if output.keypoints is not None else None
+                pose_keypoint_scores = pose_conf.cpu().tolist() if pose_conf is not None else []
+                visual_detections = []
+                for index, (box, score, cls, track) in enumerate(zip(pose_boxes, pose_scores, pose_classes, pose_tracks)):
+                    box = [max(0, min(1, float(v))) for v in box]
+                    label = pose_label_map[str(output.names[int(cls)])]
+                    if index >= len(pose_coords): continue
+                    confidences = pose_keypoint_scores[index] if index < len(pose_keypoint_scores) else [0.0] * len(pose_coords[index])
+                    points = [[float(p[0]), float(p[1]), float(c)] for p, c in zip(pose_coords[index], confidences)]
+                    if score < .25 or not plausible_person_pose(points, box, confidence_threshold=.25, allow_partial=True): continue
+                    visual_detections.append(dict(box=box, confidence=round(float(score), 4), label=label[:80],
+                                                  poseLabel=label, poseConfidence=round(float(score), 4),
+                                                  track=int(track) if track is not None else None, points=points))
+                with state.lock:
+                    if identity != (state.capture_id, state.version): continue
+                    if visual_detections or at-state.detections_at > 1.25 or state.pose_identity != identity:
+                        state.detections, state.detections_at = visual_detections, at
+                        state.pose_frame, state.pose_identity = frame, identity
+                    state.pose_pipeline_ms = round((time.monotonic()-inference_started)*1000, 1)
+                    state.pose_predict_ms = pose_predict_ms
+                    if not visual_detections:
+                        state.detection_reason = ('잠시 포즈 누락 · 직전 관절을 영상에 맞춰 추적 중' if state.detections else
+                                                  'YOLOv8 Pose 관절 17개를 가진 사람 없음 · 카메라 각도 또는 Pose 모델 확인 필요')
+                if classifier is None or detect_model is None:
+                    with state.lock:
+                        state.error = '낙상 알림 모델 실행 실패 · 포즈 영상은 계속 표시합니다'
+                        state.analysis_at = 0
+                        state.results = {b['id']: 'unknown' for b in (state.config or {}).get('beds', [])}
+                        state.inference_ms = state.pose_pipeline_ms
+                    continue
+                detect_started = time.monotonic()
+                with state.gpu_lock:
                     detect_output = detect_model.predict(frame, imgsz=320, conf=.25, max_det=30, agnostic_nms=True, verbose=False, device=0)[0]
+                detect_predict_ms = round((time.monotonic()-detect_started)*1000, 1)
                 generic = False
+                fallback_predict_ms = None
                 if fallback_model and _needs_person_fallback(output):
+                    fallback_started = time.monotonic()
                     with state.gpu_lock:
-                        output = fallback_model.predict(frame, imgsz=384, conf=.25, max_det=30, agnostic_nms=True, verbose=False, device=0)[0]
+                        output = fallback_model.predict(frame, imgsz=512, conf=.25, max_det=30, agnostic_nms=True, verbose=False, device=0)[0]
+                    fallback_predict_ms = round((time.monotonic()-fallback_started)*1000, 1)
                     generic = True
                 detector_items = []
                 if detect_output.boxes is not None:
@@ -527,10 +603,13 @@ def inference_loop(state, pose_weights, detect_weights, classifier_dir, stop, fa
                                                'detectLabel': detect_label_map[str(detect_output.names[int(cls)])]})
                 detections = []
                 people = []
+                classifier_ms = 0.0
                 if output.boxes is not None:
                     boxes = output.boxes.xyxyn.cpu().tolist()
                     scores, classes = output.boxes.conf.cpu().tolist(), output.boxes.cls.cpu().tolist()
-                    tracks = tracker.update(boxes, at)
+                    # Reuse the track IDs from the same Pose result. Updating
+                    # the tracker twice for one frame can change identity.
+                    tracks = tracker.update(boxes, at) if generic else pose_tracks
                     coords = output.keypoints.xyn.cpu().tolist() if output.keypoints is not None else []
                     keypoint_conf = output.keypoints.conf if output.keypoints is not None else None
                     keypoint_scores = keypoint_conf.cpu().tolist() if keypoint_conf is not None else []
@@ -554,33 +633,50 @@ def inference_loop(state, pose_weights, detect_weights, classifier_dir, stop, fa
                         if points:
                             detection['points'] = points
                         if config and track is not None and index < len(coords):
+                            classifier_started = time.monotonic()
                             with state.gpu_lock:
                                 team = classifier.predict(points, beds)
+                            classifier_ms += (time.monotonic()-classifier_started)*1000
                             if team:
                                 detection.update(team)
                             # Geometry must still receive a tracked person when
                             # the optional posture classifier is inconclusive;
                             # otherwise an out-of-bed fall can never reach the
                             # temporal rule.
-                            people.append(dict(track=int(track), points=points, poseLabel=pose_label,
+                            people.append(dict(track=int(track), points=points, box=box, poseLabel=pose_label,
                                                detectLabel=matched['detectLabel'] if matched else None, personFallback=generic, **(team or {})))
                         detections.append(detection)
                 with state.lock:
                     if identity != (state.capture_id, state.version): continue
-                    state.detections, state.detections_at = detections, at
-                    state.pose_frame, state.pose_identity = frame, identity
+                    # Preserve the independently validated visual Pose stream.
+                    # Alert model agreement adds metadata but never hides it.
+                    alert_by_track = {item['track']: item for item in detections if item.get('track') is not None}
+                    for item in state.detections:
+                        match = alert_by_track.get(item.get('track'))
+                        if match:
+                            for key in ('detectLabel', 'detectConfidence', 'teamLabel', 'teamConfidence', 'inSafeZone'):
+                                if key in match: item[key] = match[key]
                     state.inference_ms = round((time.monotonic()-inference_started)*1000)
-                    if not detections:
-                        state.detection_reason = 'YOLOv8 Pose 관절 17개를 가진 사람 없음 · 카메라 각도 또는 Pose 모델 확인 필요'
-                    elif not people:
-                        state.detection_reason = '사람 상자는 있음 · 관절 신뢰도 또는 자세 분류 결과 부족'
+                    state.detect_predict_ms = detect_predict_ms
+                    state.fallback_predict_ms = fallback_predict_ms
+                    state.classifier_ms = round(classifier_ms, 1)
+                    if visual_detections and not people:
+                        state.detection_reason = '사람 관절 인식됨 · 낙상 추가 모델 판정 확인 중'
+                perf_values.append(state.inference_ms)
+                if time.monotonic()-perf_logged_at >= 5 and perf_values:
+                    from statistics import median
+                    total_ms = median(perf_values)
+                    print('CareFlow AI 처리속도 중앙값: %.1fms (%.1f 추론 FPS) · 포즈 %.1fms · 탐지 %.1fms' %
+                          (total_ms, 1000/total_ms if total_ms else 0, pose_predict_ms, detect_predict_ms), flush=True)
+                    perf_values.clear()
+                    perf_logged_at = time.monotonic()
                 if config: state.analyze(people, config, at, scene_empty=(output.boxes is None or len(output.boxes) == 0) and not detector_items)
             except Exception:
                 # A bad camera/frame must not stop the other cameras.
                 with state.lock:
                     state.error = '이 카메라 분석 실패 · 입력·모델 상태를 확인하세요'
                     state.analysis_at = 0
-                    state.detections, state.detections_at = [], 0
+                    state.results = {b['id']: 'unknown' for b in (state.config or {}).get('beds', [])}
                     state.rules = {b['id']: Temporal(max_gap=MAX_ANALYSIS_AGE) for b in (state.config or {}).get('beds', [])}
                 trackers.pop(state.camera_id, None)
                 identities.pop(state.camera_id, None)
@@ -609,6 +705,8 @@ def main():
     parser.add_argument('--person-fallback-weights', help='Existing COCO person pose model for missed custom detections')
     parser.add_argument('--pose-classifier-dir', required=True)
     parser.add_argument('--device', default='/dev/video0')
+    parser.add_argument('--video-fps', type=int, choices=(15, 30, 60), default=15,
+                        help='Requested USB camera FPS; actual captureFps is measured separately')
     parser.add_argument('--event-device-id', default='careflow-yahboom')
     parser.add_argument('--event-signing-key-file', help='서버 등록용 별도 서명 키 파일')
     parser.add_argument('--cameras-file', help='1~3대 카메라의 ID·장치·구역 파일 JSON')
@@ -664,7 +762,7 @@ def main():
     gpu_lock = threading.Lock()
     for state in states:
         state.gpu_lock = gpu_lock
-        state.video_fps = 10 if len(states) > 1 else 15
+        state.video_fps = min(args.video_fps, 10) if len(states) > 1 else args.video_fps
     stop, rtcs = threading.Event(), {}
     if args.rtc_host:
         from rtc_video import VideoRTC

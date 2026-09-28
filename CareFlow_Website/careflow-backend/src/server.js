@@ -23,7 +23,7 @@ const port = Number(process.env.PORT || 8080);
 
 app.disable('x-powered-by');
 app.use(express.json({ limit: '100kb', verify: (req, _res, buffer) => {
-  if ((req.url.startsWith('/api/fall-demo') || req.url.startsWith('/api/fall-events')) && buffer.length > 2048) {
+  if ((req.url.startsWith('/api/fall-demo') || req.url.startsWith('/api/fall-events')) && req.headers['content-type']?.startsWith('application/json') && buffer.length > 2048) {
     const error = new Error('Fall event body exceeds 2KB'); error.status = 413; throw error;
   }
 } }));
