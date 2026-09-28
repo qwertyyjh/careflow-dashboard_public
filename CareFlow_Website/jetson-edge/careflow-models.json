@@ -1,0 +1,30 @@
+{
+  "sets": {
+    "n": {
+      "pose": {
+        "file": "careflow_yolov8n-pose_best.pt",
+        "sha256": "a43ce8983c9ede73292e303db7ef3d653def388117a4d723267cd91b1965052c"
+      },
+      "detect": {
+        "file": "careflow_yolov8n_best.pt",
+        "sha256": "077d2923a2433888a77feff525cde927329a21f79bb43891d779a3a2333a9418"
+      }
+    },
+    "m": {
+      "pose": {
+        "file": "careflow_yolov8m-pose_5class_best.engine",
+        "sha256": "ba90478492c207b43213ef8e340188a575435053c7a5003c37b39ac29e28cccf"
+      },
+      "detect": {
+        "file": "careflow_yolov8n_best.engine",
+        "sha256": "df174c9bb6c0df4425eaf751fd29ccca451552c686922d9e1ef7fedee036b0b8"
+      }
+    },
+    "s": {
+      "pose": {
+        "file": "careflow_yolo11s_pose_best.engine",
+        "sha256": "1dddd791cd925dd64fb80c2b0425a1a4ca3d6458f451c54dd2a0a354432594d2"
+      }
+    }
+  }
+}

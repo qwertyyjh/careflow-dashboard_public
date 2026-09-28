@@ -1,6 +1,8 @@
 # 젯슨 웹캠을 다른 네트워크의 웹사이트에서 보기
 
-작성일: 2026-09-11. 갱신: 2026-09-14. 학습·시연용 코드입니다.
+작성일: 2026-09-11. 갱신: 2026-09-28. 학습·시연용 코드입니다.
+
+현재 `careflow-edge.service`는 첨부된 YOLO11s-Pose 모델에서 젯슨에서 생성한 `careflow_yolo11s_pose_best.engine`만 사용합니다. 낙상 판단과 17개 관절 표시에 같은 모델 출력을 사용하며, YOLOv8 탐지·대체 포즈·자세 분류기·바닥 분할 모델은 활성 명령에 없습니다. 엔진은 장비 전용이므로 Git에 넣지 않습니다. 장치의 엔진 SHA-256은 `careflow-models.json`의 `s.pose.sha256`과 일치해야 합니다. 원본 `best.pt`의 SHA-256은 `404bfec2a386fd4d9674228ddc2e8bf9d268c8362a7816d6e61651a01868ceb6`입니다.
 
 2026-09-14에 실제 Orin Nano(L4T 36.4.3, Python 3.10, CUDA)에 전용 서비스를 설치하고 웹캠 640×360 수신과 GPU Pose 실행을 확인했습니다. 설치 대상은 `/home/jetson/careflow-edge-20260914`, 서비스는 `careflow-edge`입니다. `careflow-edge.service`는 이 장비용 설정이며 다른 장비에는 경로·계정을 먼저 맞춰야 합니다.
 
@@ -11,8 +13,8 @@
 ```text
 웹사이트: 침대·바닥 네 모서리 지정
                   ↓ HTTPS + 장치 연결 키
-젯슨: Colab Pose + Colab 객체 탐지 + 팀장 TensorRT 분류기
-                  ↓ 세 모델 + 바닥 구역 + 3초가 모두 일치
+젯슨: YOLO11s-Pose 엔진 → 사람 상자·17개 관절·자세
+                  ↓ 침대·제외 구역 밖 눕기 3초 확인
 웹사이트를 연 기기: 낙상 의심 창 + 허용한 경고음 + 사건 확인
 ```
 
@@ -46,14 +48,14 @@ JetPack / L4T 버전:
 Python 버전:
 기존 torch / ultralytics 버전:
 웹캠 장치: /dev/video번호
-기존 YOLOv8-Pose 모델 경로:
+YOLO11s-Pose 엔진 경로:
 ```
 
-일반 Jetson Nano와 Orin Nano는 다릅니다. 공식 안내에서 일반 Nano는 JetPack 4 계열로 구분합니다. Orin용 설치 명령을 그대로 실행하지 마세요. 현재 장비 정보를 모르므로 PyTorch·Ultralytics 일괄 설치 명령은 제공하지 않습니다. 먼저 호환되는 환경에서 `yolov8n-pose.pt` 또는 해당 젯슨에서 만든 Pose 엔진이 실행되는지 확인해야 합니다. 다른 장비에서 만든 TensorRT 파일의 호환성을 가정하지 않습니다.
+일반 Jetson Nano와 Orin Nano는 다릅니다. 다른 장비에서 만든 TensorRT 파일의 호환성을 가정하지 않습니다. 현재 장비에서 생성한 YOLO11s 엔진과 매니페스트의 SHA-256을 확인하세요.
 
 [Ultralytics Jetson 안내](https://docs.ultralytics.com/guides/nvidia-jetson), [YOLOv8 모델 안내](https://docs.ultralytics.com/models/yolov8/)
 
-서비스 코드에는 OpenCV, Ultralytics, 호환되는 PyTorch, TensorRT, CUDA Python 바인딩과 ByteTrack 의존성이 필요합니다. `service.py`는 Python 3.8 이상 문법을 사용합니다. 설치할 패키지 버전과 GPU 가속은 실제 젯슨에서 확인해야 합니다. 모델 파일은 자동으로 내려받지 않으며 세 모델 파일이 모두 필요합니다.
+서비스 코드에는 OpenCV, Ultralytics, 호환되는 PyTorch, TensorRT, CUDA Python 바인딩과 ByteTrack 의존성이 필요합니다. 모델 파일은 자동으로 내려받지 않습니다. 현재 `s` 세트에는 위 YOLO11s 엔진 하나만 필요합니다.
 
 ## 2. Tailscale 설치·연결
 
@@ -63,7 +65,7 @@ Python 버전:
 
 ## 3. 젯슨 프로그램 실행
 
-`/실제/경로/yolov8n-pose.pt`와 `/dev/video0`를 실제 값으로 바꿉니다. 브라우저나 다른 프로그램에서 같은 웹캠을 사용하고 있다면 먼저 그 프로그램의 촬영을 종료합니다.
+`/dev/video0`를 실제 웹캠 경로로 바꿉니다. 브라우저나 다른 프로그램에서 같은 웹캠을 사용하고 있다면 먼저 그 프로그램의 촬영을 종료합니다.
 
 ```sh
 python3 service.py \
@@ -72,9 +74,9 @@ python3 service.py \
   --token-file ./device.key \
   --event-device-id careflow-yahboom \
   --event-signing-key-file ./event-signing.key \
-  --weights ./careflow_yolov8n-pose_best.pt \
-  --detect-weights ./careflow_yolov8n_best.pt \
-  --pose-classifier-dir ./pose-classifier-team \
+  --model-set s \
+  --model-manifest ./careflow-models.json \
+  --weights ./careflow_yolo11s_pose_best.engine \
   --device /dev/video0
 ```
 
@@ -114,8 +116,8 @@ tailscale serve 8765
 - 측면 촬영에서 보이는 어깨·골반·무릎·발목을 사용합니다.
 - 침대 밖에서 서 있는 사람은 낙상으로 분류하지 않습니다.
 - 사람이 침대와 겹치거나 관절이 가려지면 판단 불가로 둡니다.
-- Colab Pose와 Colab 객체 탐지가 누운 자세로 판단하고, 팀장 분류기가 침대 밖 눕기로 판단하며, 바닥 구역 기하 판정까지 맞는 상태가 3초 이어지면 낙상 의심 사건을 만듭니다.
-- 세 모델 중 하나가 없거나 실행에 실패하거나 결과가 서로 다르면 `판단 불가`로 두며 사건을 만들지 않습니다.
+- 현재 `s` 세트는 YOLO11s 자세·관절과 침대·제외 구역 기하 판정이 3초 이어지면 낙상 의심 사건을 만듭니다.
+- YOLO11s 엔진이 없거나 추론에 실패하면 `판단 불가`로 두며 사건을 만들지 않습니다.
 - 분석 간격이나 처리 지연이 0.75초를 넘으면 연속 판정이 끊깁니다. 젯슨이 느리면 사건이 발생하지 않을 수 있으므로 실제 처리 속도를 먼저 측정해야 합니다.
 - 같은 사건은 반복 발송하지 않습니다. 정상 모습이 3초 이어져야 새 사건을 만들 수 있습니다.
 - 여러 사람이 한 침대 구역에 있거나 어느 침대인지 모호하면 판단을 보류합니다. 사람의 이름이나 환자 신원을 알아내지 않습니다.
@@ -155,7 +157,7 @@ npm run build
 
 Python 시험은 가짜 관절 좌표와 임시 로컬 HTTP 서버를 사용합니다. 이 결과는 실제 웹캠·GPU·모델 인식률·다른 네트워크 영상 성공을 증명하지 않습니다.
 
-## 2026-09-14 세 모델 필수 결합
+## 2026-09-14 세 모델 결합 기록 (현재 비활성)
 
 `service.py`는 아래 세 학습 결과를 매 프레임 모두 사용하도록 바뀌었습니다.
 

@@ -180,13 +180,15 @@ def upper_body_floor(person, config):
     return 'lying' if dot > 0 else 'unknown'
 
 
-def floor_reclining(person, config):
+def floor_reclining(person, config, pose_only=False):
     """A trained lying posture plus visible reclined torso in manual floor zones.
 
     Bed membership is determined by saved geometry, not the classifier label's
     training-location suffix. Bent knees do not imply a seated torso.
     """
-    if config.get('floorMode') not in ('manual', 'outside_beds') or not str(person.get('teamLabel', '')).startswith('lying_') or person.get('teamLyingConfidence', person.get('teamConfidence', 0)) < .8:
+    lying_confidence = (person.get('poseConfidence', 0) if person.get('poseLabel') in
+                        ('supine_in_bed', 'left_side_in_bed', 'right_side_in_bed') else 0) if pose_only else person.get('teamLyingConfidence', person.get('teamConfidence', 0))
+    if config.get('floorMode') not in ('manual', 'outside_beds') or (not pose_only and not str(person.get('teamLabel', '')).startswith('lying_')) or lying_confidence < .8:
         return 'unknown'
     pts = person['points']
     if len(pts) != 17: return 'unknown'
@@ -202,17 +204,21 @@ def floor_reclining(person, config):
     dx,dy=abs(sx-hx)*config['width'],abs(sy-hy)*config['height']
     # Camera-facing reclining projects vertically too. Require stronger trained
     # lying evidence when the side-view horizontal cue is absent.
-    orientation_supported = dx > 1.2*dy or person.get('teamLyingConfidence', 0) >= .95
+    orientation_supported = dx > 1.2*dy or lying_confidence >= .95
     return 'lying' if orientation_supported and math.hypot(dx,dy) > config['height']*.07 else 'unknown'
 
 
-def upright_recovery(person, config):
+def upright_recovery(person, config, pose_only=False):
     """Recovery evidence only: trained standing plus visible upright torso.
 
     Hidden knees/ankles must not permanently latch an already reported event.
     This does not classify a fall or treat an unknown/empty frame as normal.
     """
-    if person.get('teamLabel') != 'standing_out_of_bed' or person.get('teamConfidence', 0) < .8:
+    if pose_only:
+        standing = person.get('poseLabel') == 'standing_out_of_bed' and person.get('poseConfidence', 0) >= .8
+    else:
+        standing = person.get('teamLabel') == 'standing_out_of_bed' and person.get('teamConfidence', 0) >= .8
+    if not standing:
         return False
     pts = person.get('points', [])
     if len(pts) != 17:
@@ -273,7 +279,7 @@ def observe(people, config, floor_support=None, require_model_fusion=False):
                 # Do not require the old floor or training-location label.
                 # A reclined torso still needs strong trained posture evidence.
                 if observation == 'unknown':
-                    observation = 'normal' if upright_recovery(p, config) else floor_reclining(p, config)
+                    observation = 'normal' if upright_recovery(p, config, pose_only=not require_model_fusion) else floor_reclining(p, config, pose_only=not require_model_fusion)
                     if observation == 'unknown': observation = upper_body_floor(p, config)
                 if observation == 'lying' and any(
                     len(point) >= 3 and point[2] >= .35 and

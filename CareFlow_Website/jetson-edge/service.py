@@ -108,7 +108,8 @@ class State:
                         rearm={key: dict(ready=not rule.latched, recoverySeconds=round(min(3, max(0, rule.last-rule.recovery)), 1) if rule.last is not None and rule.recovery is not None else 0) for key, rule in self.rules.items()} if fresh else {},
                         results=copy.deepcopy(self.results) if fresh else {}, events=list(self.events), sequence=self.seq,
                         storage='memory-only', configStorage='jetson-file' if self.zones_path else 'memory-only',
-                        model='YOLOv8-Pose + YOLOv8-Detect + TensorRT posture classifier' if self.require_model_fusion else 'YOLOv8-Pose')
+                        model=('YOLO11s-Pose' if self.models.get('modelSet') == 's' else
+                               'YOLOv8-Pose + YOLOv8-Detect + TensorRT posture classifier' if self.require_model_fusion else 'YOLOv8-Pose'))
 
     def configure(self, body, persist=True):
         with self.lock:
@@ -194,7 +195,7 @@ class State:
             if frame_age > MAX_ANALYSIS_AGE:
                 self.detection_reason = '분석 프레임 지연 · 최신 프레임 재시도 중'
             elif not people:
-                self.detection_reason = '사람 관절·분류 결과 없음 · fallback 모델 또는 카메라 각도 확인 필요'
+                self.detection_reason = '사람 관절·자세 결과 없음 · 카메라 각도 또는 포즈 모델 확인 필요'
             elif any(value[0] == 'lying' for value in result.values()):
                 self.detection_reason = '침대 밖 눕기 후보 · 3초 연속 확인 중'
             elif all(value[0] == 'normal' for value in result.values()):
@@ -506,29 +507,32 @@ def inference_loop(state, pose_weights, detect_weights, classifier_dir, stop, fa
                 (pose_head is not None and list(getattr(pose_head[-1], 'kpt_shape', ())) != [17, 3])):
             raise ValueError('CareFlow requires a COCO-17 pose model')
         pose_label_map = reviewed_label_map(_labels(pose_model))
+        pose_only = model_set == 's'
         detect_model = fallback_model = None
         detect_label_map = None
         alert_error = None
-        try:
-            detect_model = YOLO(detect_weights, task='detect')
-            detect_label_map = reviewed_label_map(_labels(detect_model))
-            fallback_model = YOLO(fallback_weights, task='pose') if fallback_weights else None
-            if fallback_model and (list(getattr(fallback_model.model.model[-1], 'kpt_shape', ())) != [17, 3] or _labels(fallback_model) != ('person',)):
-                raise ValueError('Fallback must be a COCO person pose model')
-            classifier = TeamPoseClassifier(classifier_dir)
-        except Exception as exc:
-            alert_error = '%s: %s' % (type(exc).__name__, str(exc)[:300])
-            print('CareFlow alert model error: %s' % alert_error, flush=True)
+        if not pose_only:
+            try:
+                detect_model = YOLO(detect_weights, task='detect')
+                detect_label_map = reviewed_label_map(_labels(detect_model))
+                fallback_model = YOLO(fallback_weights, task='pose') if fallback_weights else None
+                if fallback_model and (list(getattr(fallback_model.model.model[-1], 'kpt_shape', ())) != [17, 3] or _labels(fallback_model) != ('person',)):
+                    raise ValueError('Fallback must be a COCO person pose model')
+                classifier = TeamPoseClassifier(classifier_dir)
+            except Exception as exc:
+                alert_error = '%s: %s' % (type(exc).__name__, str(exc)[:300])
+                print('CareFlow alert model error: %s' % alert_error, flush=True)
         trackers, identities = {}, {}
         perf_values, perf_logged_at = [], time.monotonic()
         for state in states:
             with state.lock:
                 state.model_name = Path(pose_weights).name
-                state.models = {'pose': Path(pose_weights).name, 'detect': Path(detect_weights).name,
-                                'classifier': classifier.engine_name if classifier else None,
-                                'fusion': 'required' if classifier else 'unavailable',
-                                'personFallback': Path(fallback_weights).name if fallback_weights else None,
-                                'modelSet': model_set}
+                state.models = ({'pose': Path(pose_weights).name, 'modelSet': 's'} if pose_only else
+                                {'pose': Path(pose_weights).name, 'detect': Path(detect_weights).name,
+                                 'classifier': classifier.engine_name if classifier else None,
+                                 'fusion': 'required' if classifier else 'unavailable',
+                                 'personFallback': Path(fallback_weights).name if fallback_weights else None,
+                                 'modelSet': model_set})
         while not stop.wait(.02):
             state = scheduler.next(time.monotonic())
             if state is None: continue
@@ -575,7 +579,17 @@ def inference_loop(state, pose_weights, detect_weights, classifier_dir, stop, fa
                     state.pose_predict_ms = pose_predict_ms
                     if not visual_detections:
                         state.detection_reason = ('잠시 포즈 누락 · 직전 관절을 영상에 맞춰 추적 중' if state.detections else
+                                                  'YOLO11s 관절 17개를 가진 사람 없음 · 카메라 각도 또는 포즈 모델 확인 필요' if pose_only else
                                                   'YOLOv8 Pose 관절 17개를 가진 사람 없음 · 카메라 각도 또는 Pose 모델 확인 필요')
+                if pose_only:
+                    people = [dict(track=item['track'], points=item['points'], box=item['box'], poseLabel=item['poseLabel'],
+                                   poseConfidence=item['poseConfidence']) for item in visual_detections if item['track'] is not None]
+                    with state.lock:
+                        if identity != (state.capture_id, state.version): continue
+                        state.inference_ms = round((time.monotonic()-inference_started)*1000)
+                        state.detect_predict_ms = state.fallback_predict_ms = state.classifier_ms = None
+                    if config: state.analyze(people, config, at, scene_empty=(output.boxes is None or len(output.boxes) == 0))
+                    continue
                 if classifier is None or detect_model is None:
                     with state.lock:
                         state.error = '낙상 알림 모델 실행 실패 · 포즈 영상은 계속 표시합니다'
@@ -685,7 +699,7 @@ def inference_loop(state, pose_weights, detect_weights, classifier_dir, stop, fa
         traceback.print_exc()
         for state in states:
             with state.lock:
-                state.error = '3개 모델 결합 실행 실패 · 젯슨의 모델·TensorRT·추적기 설치를 확인하세요'
+                state.error = '포즈 모델 실행 실패 · 젯슨의 모델·TensorRT·추적기 설치를 확인하세요' if model_set == 's' else '3개 모델 결합 실행 실패 · 젯슨의 모델·TensorRT·추적기 설치를 확인하세요'
                 state.analysis_at = 0
                 state.models = {}
     finally:
@@ -699,11 +713,11 @@ def main():
     parser.add_argument('--origin', action='append', required=True)
     parser.add_argument('--token-file', required=True)
     parser.add_argument('--weights', required=True)
-    parser.add_argument('--detect-weights', required=True)
-    parser.add_argument('--model-set', choices=('n', 'm'))
+    parser.add_argument('--detect-weights')
+    parser.add_argument('--model-set', choices=('n', 'm', 's'))
     parser.add_argument('--model-manifest')
     parser.add_argument('--person-fallback-weights', help='Existing COCO person pose model for missed custom detections')
-    parser.add_argument('--pose-classifier-dir', required=True)
+    parser.add_argument('--pose-classifier-dir')
     parser.add_argument('--device', default='/dev/video0')
     parser.add_argument('--video-fps', type=int, choices=(15, 30, 60), default=15,
                         help='Requested USB camera FPS; actual captureFps is measured separately')
@@ -720,9 +734,14 @@ def main():
         url = urlsplit(origin)
         if url.username or url.password or url.query or url.fragment or url.path or not url.hostname or not (url.scheme == 'https' or url.scheme == 'http' and url.hostname in ('localhost', '127.0.0.1')):
             parser.error('--origin must be an exact HTTPS origin, or localhost for testing')
-    if not Path(args.weights).is_file(): parser.error('기존 YOLOv8-Pose 모델 파일이 필요합니다. 자동 다운로드하지 않습니다.')
-    if not Path(args.detect_weights).is_file(): parser.error('Colab YOLOv8 객체 탐지 모델 파일이 필요합니다. 자동 다운로드하지 않습니다.')
-    if not Path(args.pose_classifier_dir).is_dir(): parser.error('팀장 TensorRT 자세 분류기 폴더가 필요합니다.')
+    if not Path(args.weights).is_file(): parser.error('포즈 모델 파일이 필요합니다. 자동 다운로드하지 않습니다.')
+    pose_only = args.model_set == 's'
+    if pose_only:
+        if args.detect_weights or args.person_fallback_weights or args.pose_classifier_dir or args.floor_weights:
+            parser.error('YOLO11s 단일 모델 세트에는 다른 AI 모델을 지정할 수 없습니다.')
+    else:
+        if not args.detect_weights or not Path(args.detect_weights).is_file(): parser.error('Colab YOLOv8 객체 탐지 모델 파일이 필요합니다.')
+        if not args.pose_classifier_dir or not Path(args.pose_classifier_dir).is_dir(): parser.error('팀장 TensorRT 자세 분류기 폴더가 필요합니다.')
     fallback_weights = args.person_fallback_weights if args.person_fallback_weights and Path(args.person_fallback_weights).is_file() else None
     if args.person_fallback_weights and fallback_weights is None:
         print('CareFlow Jetson: fallback Pose 모델 없음 · 사용자 Pose 모델만 사용합니다.', flush=True)
@@ -737,7 +756,8 @@ def main():
             expected = {'pose': {'file': Path(args.weights).name, 'sha256': 'b96a150c96ca80e552f909209c4e05c07efdbb8ee7bf63f3338ac17ba12cc23e'}, 'detect': {'file': Path(args.detect_weights).name, 'sha256': '0c3f065d83f8c6045ac00d662d29d6040e4d20bd1f075232fc36d4ac38e48c01'}}
         if not isinstance(expected, dict):
             raise ValueError('선택한 모델 세트가 매니페스트에 없습니다.')
-        for role, path in (('pose', args.weights), ('detect', args.detect_weights)):
+        model_paths = (('pose', args.weights),) if pose_only else (('pose', args.weights), ('detect', args.detect_weights))
+        for role, path in model_paths:
             item = expected.get(role)
             if not isinstance(item, dict) or item.get('file') != Path(path).name or item.get('sha256') != file_sha256(path):
                 raise ValueError('%s 모델 파일 또는 SHA-256이 매니페스트와 다릅니다.' % role)
@@ -754,7 +774,7 @@ def main():
     from cameras import camera_definitions
     try: definitions = camera_definitions(args.cameras_file, args.device, args.zones_file)
     except (ValueError, OSError): parser.error('카메라 설정 파일의 ID·장치·구역 경로를 확인하세요')
-    states = [State(item['zones'], bool(args.floor_weights), True, item['id'], item['label']) for item in definitions]
+    states = [State(item['zones'], bool(args.floor_weights), not pose_only, item['id'], item['label']) for item in definitions]
     if args.event_signing_key_file:
         from event_signing import make_signer
         signer = make_signer(args.event_device_id, Path(args.event_signing_key_file))
