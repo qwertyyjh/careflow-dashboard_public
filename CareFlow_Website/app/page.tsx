@@ -2206,9 +2206,20 @@ function DashboardPage({
             ))}
           </nav>
           <div className="sidebar-footer">
-            <div className="sample-mode">
-              <span /> 돌봄 모니터링
-            </div>
+            <a
+              className="sample-mode walkthrough-link"
+              href="/walkthrough/index.html"
+              target="_blank"
+              rel="noopener noreferrer"
+              title="더블클릭하여 웹사이트 시연 열기 (키보드: Enter)"
+              onClick={(event) => { if (event.detail > 0) event.preventDefault(); }}
+              onDoubleClick={(event) => {
+                event.preventDefault();
+                window.open(event.currentTarget.href, "_blank", "noopener,noreferrer");
+              }}
+            >
+              <span aria-hidden="true" /> 돌봄 모니터링
+            </a>
             <p>요양병원 안전·돌봄 모니터링</p>
           </div>
         </aside>
