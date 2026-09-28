@@ -8,6 +8,12 @@ import {POSE_EDGES,POSE_POINT_COLORS,POSE_LIMB_COLORS,poseEdgeVisible,posePointV
 
 type OverlayDetection={box:[number,number,number,number];label:string;confidence:number;keypoints?:[number,number,number][]};
 
+function decisionText(result:string,status:Status,detail=false){
+  if(result==='lying')return detail?'침대 밖 눕기 감지':'침대 밖 눕기';
+  if(result==='normal')return detail?'정상 자세':'정상';
+  return status.detections?.length?'판단 불가(자세·관절·침대 경계 근거 부족)':'판단 불가(사람 인식 안됨)';
+}
+
 export default function JetsonEdge({roomId,count,visible,onAlert,connectionControls}:{roomId:string;count:number;visible:boolean;onAlert:()=>void;connectionControls:ReactNode}){
   const session=useJetsonSession();
   const [editMessage,setEditMessage]=useState('');
@@ -142,7 +148,7 @@ export default function JetsonEdge({roomId,count,visible,onAlert,connectionContr
       <p role="status">{savedVersion!==null?(fresh&&status?.configVersion===savedVersion&&status?.appliedVersion===savedVersion&&status?.state==='active'&&status.config?.floorMode==='outside_beds'&&status.fallHoldSeconds===3?'침대 밖 눕기 3초 확인 적용됨':`구역 저장 완료 · 분석 적용 대기 (버전 ${savedVersion})`):editMessage}</p>
       {fresh&&status?.state!=='active'&&<p>영상이 보이면 구역을 다시 설정할 수 있습니다. 분석 오류가 해결되기 전에는 낙상 판단이 재개되지 않습니다.</p>}
       <p>저장 버전 {status?.configVersion??0} · 젯슨 적용 버전 {status?.appliedVersion??0}. 두 값이 같고 분석 응답이 있어야 적용된 상태입니다.</p>
-      {fresh&&status?.config?.roomId===roomId&&<p>{Object.entries(status.results).map(([id,result])=>`${id}구역: ${{normal:'정상',lying:'침대 밖 눕기',unknown:'판단 불가'}[result]||'판단 불가'}`).join(' / ')}</p>}
+      {fresh&&status?.config?.roomId===roomId&&<p>{Object.entries(status.results).map(([id,result])=>`${id}구역: ${decisionText(result,status)}`).join(' / ')}</p>}
 
         </div>
         <div role="tabpanel" id={`${tabId}-analysis-panel`} aria-labelledby={`${tabId}-analysis`} hidden={tab!=='analysis'}>
@@ -154,7 +160,7 @@ export default function JetsonEdge({roomId,count,visible,onAlert,connectionContr
           <p>{fresh&&activeModelSet==='s'&&status?.models?.pose==='careflow_yolo11s_pose_best.engine'?'YOLO11s-Pose 엔진 단독 적용됨 · 낙상 감지와 관절 표시':status?.models?.fusion==='required'&&(activeModelSet==='n'||activeModelSet==='m')&&status.models.classifier==='pose_classifier_final2.engine'?`검증된 ${activeModelSet.toUpperCase()} 모델 쌍 적용됨 · Pose 관절 + Detect 교차 검증 + TensorRT 분류기`:'모델 연결 확인 중'}</p>
           <p><strong>{fresh&&status?.state==='active'?'젯슨 분석 응답 수신':'판단 불가 · 연결/설정 확인 필요'}</strong></p>
           <p>{status?.config?.floorMode==='outside_beds'?'환자 침대와 제외 구역 밖에서 누운 자세·엎드린 자세가 3초 연속 확인되면 젯슨이 낙상 의심 사건을 만들고 웹사이트에 전송합니다. 같은 사건은 중복 알림하지 않습니다.':'기존 감지 방식이 적용 중입니다. 침대 탭에서 저장해 침대 밖 눕기 확인을 적용하세요.'}</p>
-          <div aria-live="polite">{fresh&&status?.state==='active'&&status.config?.roomId===roomId?Object.entries(status.results).map(([id,result])=><p key={id}><strong>침대 {id}: {({normal:'정상 자세',lying:'침대 밖 눕기 감지',unknown:'판단 불가'} as Record<string,string>)[result]}</strong>{result==='lying'&&status.holdSeconds?.[id]!==undefined?` · ${status.holdSeconds[id].toFixed(1)} / ${status.fallHoldSeconds??3}초`:''}</p>):<p>분석 응답을 기다리고 있습니다.</p>}</div>
+          <div aria-live="polite">{fresh&&status?.state==='active'&&status.config?.roomId===roomId?Object.entries(status.results).map(([id,result])=><p key={id}><strong>침대 {id}: {decisionText(result,status,true)}</strong>{result==='lying'&&status.holdSeconds?.[id]!==undefined?` · ${status.holdSeconds[id].toFixed(1)} / ${status.fallHoldSeconds??3}초`:''}</p>):<p>분석 응답을 기다리고 있습니다.</p>}</div>
           <p>확인 항목: 침대 밖 누운 자세·엎드린 자세, 침대 위 자세, 서 있는 자세를 구분하는지 확인하세요. 몸이 가려지거나 침대 경계와 겹치면 판단 불가일 수 있습니다.</p>
           <button type="button" onClick={session.enableSound}>{sound?'알림음 허용됨':'알림음 켜기'}</button>
           <p>경고창과 허용한 알림음은 이 웹사이트를 열어 젯슨에 연결한 기기의 브라우저에서 실행됩니다.</p>

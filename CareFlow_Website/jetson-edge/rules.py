@@ -188,7 +188,8 @@ def floor_reclining(person, config, pose_only=False):
     """
     lying_confidence = (person.get('poseConfidence', 0) if person.get('poseLabel') in
                         ('supine_in_bed', 'left_side_in_bed', 'right_side_in_bed') else 0) if pose_only else person.get('teamLyingConfidence', person.get('teamConfidence', 0))
-    if config.get('floorMode') not in ('manual', 'outside_beds') or (not pose_only and not str(person.get('teamLabel', '')).startswith('lying_')) or lying_confidence < .8:
+    minimum_confidence = .6 if pose_only and config.get('floorMode') == 'outside_beds' else .8
+    if config.get('floorMode') not in ('manual', 'outside_beds') or (not pose_only and not str(person.get('teamLabel', '')).startswith('lying_')) or lying_confidence < minimum_confidence:
         return 'unknown'
     pts = person['points']
     if len(pts) != 17: return 'unknown'
@@ -197,14 +198,16 @@ def floor_reclining(person, config, pose_only=False):
     norm = [dict(x=p[0], y=p[1]) for p in torso]
     beds = [b['points'] for b in config['beds']] + [z['points'] for z in config.get('safeZones', [])]
     floors = config.get('floorRegions') or [config['floor']]
-    if any(inside(p,b) or distance(p,b)<.025 for p in norm for b in beds): return 'unknown'
+    if any(sum(inside(p,b) or distance(p,b)<.025 for p in norm) >= 2 for b in beds): return 'unknown'
     if config.get('floorMode') != 'outside_beds' and not supported_by_regions(norm, floors): return 'unknown'
     sx,sy=[sum(p[i] for p in torso[:2])/2 for i in (0,1)]
     hx,hy=[sum(p[i] for p in torso[2:])/2 for i in (0,1)]
     dx,dy=abs(sx-hx)*config['width'],abs(sy-hy)*config['height']
     # Camera-facing reclining projects vertically too. Require stronger trained
     # lying evidence when the side-view horizontal cue is absent.
-    orientation_supported = dx > 1.2*dy or lying_confidence >= .95
+    # A camera facing the feet projects a floor-lying torso vertically.
+    # The trained lying class supplies posture evidence in this perspective.
+    orientation_supported = dx > 1.2*dy or (pose_only and lying_confidence >= .6) or lying_confidence >= .95
     return 'lying' if orientation_supported and math.hypot(dx,dy) > config['height']*.07 else 'unknown'
 
 
@@ -276,12 +279,14 @@ def observe(people, config, floor_support=None, require_model_fusion=False):
             p = occupants[0]
             observation = classify(p['points'], beds, config['floor'], config['width'], config['height'], config.get('floorRegions', [])[1:], floor_support)
             if outside_only:
-                # Do not require the old floor or training-location label.
-                # A reclined torso still needs strong trained posture evidence.
-                if observation == 'unknown':
-                    observation = 'normal' if upright_recovery(p, config, pose_only=not require_model_fusion) else floor_reclining(p, config, pose_only=not require_model_fusion)
-                    if observation == 'unknown': observation = upper_body_floor(p, config)
-                if observation == 'lying' and any(
+                # A floor-facing camera projects a lying body vertically, so
+                # full-body geometry can call it upright. Check the trained
+                # lying posture outside protected zones before that result.
+                reclining = floor_reclining(p, config, pose_only=not require_model_fusion)
+                if reclining == 'lying': observation = reclining
+                elif observation == 'unknown':
+                    observation = 'normal' if upright_recovery(p, config, pose_only=not require_model_fusion) else upper_body_floor(p, config)
+                if observation == 'lying' and sum(
                     len(point) >= 3 and point[2] >= .35 and
                     (inside(dict(x=point[0], y=point[1]), bed) or
                      distance(dict(x=point[0], y=point[1]), bed) < .025)
@@ -290,7 +295,7 @@ def observe(people, config, floor_support=None, require_model_fusion=False):
                     # may suppress an outside-bed fall.
                     for index in (5,6,11,12) if len(p['points']) > index
                     for point in [p['points'][index]] for bed in beds
-                ): observation = 'unknown'
+                ) >= 2: observation = 'unknown'
             elif require_model_fusion:
                 # Import here to avoid a module cycle: model_fusion reuses inside().
                 from model_fusion import fuse_observation

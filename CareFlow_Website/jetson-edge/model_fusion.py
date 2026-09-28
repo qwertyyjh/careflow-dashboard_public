@@ -147,8 +147,9 @@ def plausible_person_pose(points, box, confidence_threshold=.35, allow_partial=F
         # Partial framing/occlusion should keep visible joints available to the
         # overlay and geometry rules; posture classification still applies its
         # own stricter evidence requirements.
-        if (len(usable) < 3 or not indexes.intersection((5, 6, 11, 12)) or
-                not indexes.intersection((7, 8, 9, 10, 13, 14, 15, 16))):
+        core = indexes.intersection((5, 6, 11, 12))
+        limb = indexes.intersection((7, 8, 9, 10, 13, 14, 15, 16))
+        if len(usable) < 3 or len(core) < 2 or not (limb or len(core) >= 3):
             return False
         width, height = max(0.0, box[2]-box[0]), max(0.0, box[3]-box[1])
         if width <= 0 or height <= 0:
