@@ -346,7 +346,7 @@ def make_server(state, token, origins, port=8765, rtc=None, allowed_users=(), ca
                 import cv2
                 from detection_overlay import synchronized_preview
                 preview = synchronized_preview(state, frame, at)
-                ok, jpg = cv2.imencode('.jpg', preview, [cv2.IMWRITE_JPEG_QUALITY, 90])
+                ok, jpg = cv2.imencode('.jpg', preview, [cv2.IMWRITE_JPEG_QUALITY, 80])
                 if not ok:
                     return self.reply(503, {'error': '영상 처리 대기'})
                 return self.reply(200, jpg.tobytes(), 'image/jpeg')

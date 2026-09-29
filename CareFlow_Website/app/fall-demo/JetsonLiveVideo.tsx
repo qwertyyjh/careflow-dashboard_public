@@ -22,7 +22,7 @@ export default function JetsonLiveVideo({visible,captureId,onReady,cameraId}:{vi
     const log=(event:string,detail?:string,code?:number)=>recordVideoDiagnostic({event,camera:target||'default',...(detail?{detail}:{}),...(code?{code}:{})});
     let disposed=false,peer:RTCPeerConnection|null=null,remoteId='',mode:'rtc'|'snapshot'|'blocked'='rtc';
     let lastFrame=0,lastSnapshot=0,connectedAt=performance.now(),frames=0,count=0,lastTime=performance.now(),frameCallback=0,lastVideoTime=-1;
-    let retryAt=0,probing=false,lastFallbackReason='';
+    let retryAt=0,probing=false;
     const resetTimer=setTimeout(()=>{setFrame('');setUseFrame(true);setFps(0);setBufferMs(0);},0);
     let onscreen=true,attempt=0,checking=false,lastStats=0,previousDelay=0,previousEmitted=0;
     const observer=new IntersectionObserver(entries=>{onscreen=entries[0]?.isIntersecting??false;if(!onscreen||document.hidden)pauseVideo();else if(mode==='snapshot'){poller.start();retryAt=0;}});
@@ -39,14 +39,13 @@ export default function JetsonLiveVideo({visible,captureId,onReady,cameraId}:{vi
     function fallback(reason='unknown'){
       if(disposed||mode==='blocked')return;
       log('rtc_fallback',reason);
-      lastFallbackReason=reason;
       if(mode==='snapshot'){closePeer();probing=false;retryAt=performance.now()+10000;return;}
       preserveFrame();mode='snapshot';closePeer();probing=false;retryAt=performance.now()+10000;setUseFrame(true);setFps(0);readyCallback.current(false);
       setMessage(reason==='tailnet_candidate_missing'?'실시간 연결 불가 · 이 브라우저에서 Tailscale 경로를 찾지 못해 최신 화면으로 전환합니다.':'실시간 연결 복구 중 · 고화질 최신 화면을 불러옵니다.');
       if(onscreen&&!document.hidden)poller.start();
     }
     const poller=createFramePoller({
-      interval:250,maxRetryDelay:1000,
+      interval:60,maxRetryDelay:1000,
       load:async()=>{
         const response=await call(alignedPose?'/frame-overlay':'/frame');
         if(!response.headers.get('content-type')?.toLowerCase().startsWith('image/jpeg'))throw Error('카메라 영상 형식 확인 필요');
@@ -55,10 +54,10 @@ export default function JetsonLiveVideo({visible,captureId,onReady,cameraId}:{vi
       },
       onFrame:async(blob:Blob)=>{
         const url=URL.createObjectURL(blob),image=new Image();image.src=url;
-        try{await image.decode();if(disposed||mode!=='snapshot'||document.hidden||!onscreen){URL.revokeObjectURL(url);return;}setFrame(url);if(!lastSnapshot)log('snapshot_first_frame');lastSnapshot=performance.now();setUseFrame(true);readyCallback.current(true);setMessage(lastFallbackReason==='tailnet_candidate_missing'?'최신 화면 수신 중 · 브라우저의 Tailscale 영상 경로를 찾지 못했습니다.':'고화질 최신 화면 수신 중 · 실시간 연결 자동 복구 중');}
+        try{await image.decode();if(disposed||mode!=='snapshot'||document.hidden||!onscreen){URL.revokeObjectURL(url);return;}setFrame(url);if(!lastSnapshot)log('snapshot_first_frame');lastSnapshot=performance.now();setUseFrame(true);readyCallback.current(true);setMessage('고화질 최신 화면 수신 중');}
         catch(error){URL.revokeObjectURL(url);throw error;}
       },
-      onError:(error:{status?:number;name?:string})=>{if(disposed)return;readyCallback.current(false);log('snapshot_error',error?.name||'request_failed',error?.status);if([401,403].includes(error?.status||0)){mode='blocked';probing=false;closePeer();setMessage('영상 접근 권한 확인 필요 · 연결 설정을 확인한 뒤 다시 연결하세요.');}else setMessage('영상 수신 지연 · 마지막 수신 화면 · 자동 복구 중');},
+      onError:(error:{status?:number;name?:string})=>{if(disposed)return;log('snapshot_error',error?.name||'request_failed',error?.status);if([401,403].includes(error?.status||0)){mode='blocked';probing=false;closePeer();readyCallback.current(false);setMessage('영상 접근 권한 확인 필요 · 연결 설정을 확인한 뒤 다시 연결하세요.');}else if(!lastSnapshot||performance.now()-lastSnapshot>=3000){readyCallback.current(false);setMessage('영상 수신 지연 · 마지막 수신 화면 · 자동 복구 중');}},
     });
     const markFrame=()=>{if(disposed)return;if(mode==='rtc'||probing){if(probing){probing=false;mode='rtc';poller.stop();log('rtc_recovered');}if(!lastFrame)log('rtc_first_frame');lastFrame=performance.now();frames++;setUseFrame(false);}if(el.requestVideoFrameCallback)frameCallback=el.requestVideoFrameCallback(markFrame);};
     if(el.requestVideoFrameCallback)frameCallback=el.requestVideoFrameCallback(markFrame);
