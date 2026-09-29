@@ -33,6 +33,11 @@ class EventMediaTest(unittest.TestCase):
             self.skipTest('Korean font unavailable')
         frame = BytesIO()
         Image.new('RGB', (320, 180), '#336699').save(frame, 'JPEG')
+        glow = Image.alpha_composite(Image.new('RGBA', (320, 180), '#336699'),
+                                     event_media.fall_warning_glow((320, 180))).convert('RGB')
+        for point in ((5, 5), (314, 5), (5, 174), (314, 174)):
+            self.assertGreater(glow.getpixel(point)[0], 140)
+        self.assertEqual(glow.getpixel((160, 90)), (51, 102, 153))
         frames = [(i / 5, frame.getvalue()) for i in range(101)]
         with patch.object(event_media, 'FONT', font):
             files = event_media.encode_media(sample_window(frames, 10), 1_700_000_000)
