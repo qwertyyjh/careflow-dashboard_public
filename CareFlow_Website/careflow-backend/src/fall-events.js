@@ -76,8 +76,8 @@ export async function unifiedDashboard(pool,req,res) {
       FROM public.staff WHERE ($1::boolean OR hospital_domain_id=$2) AND auth_subject IS NULL
       ORDER BY name,id`,values),
     pool.query(`SELECT id,staff_id,hospital_domain_id,patient_id,source_id,detection_method,ward,room,bed,
-      started_at,detected_at,rule_version,confidence,evidence_path,fall_status,notification_status,
-      acknowledged_at,acknowledged_by,handled_by,processed_at,handling_note,created_at,data_origin
+      detected_at,rule_version,evidence_path,fall_status,
+      acknowledged_at,handled_by,processed_at,handling_note,created_at,data_origin
       FROM public.fall_events WHERE ($1::boolean OR hospital_domain_id=$2)
       ORDER BY detected_at DESC LIMIT 100`,values),
   ]);
