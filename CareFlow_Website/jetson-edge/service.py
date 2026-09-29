@@ -29,6 +29,8 @@ class State:
     def __init__(self, zones_path=None, auto_floor=False, require_model_fusion=False, camera_id="camera-1", camera_label="카메라 1"):
         self.camera_id, self.camera_label = camera_id, camera_label
         self.event_signer = None
+        from event_media import EventMedia
+        self.event_media = EventMedia()
         self.zones_path = zones_path
         self.auto_floor = auto_floor
         self.video_fps = 30
@@ -222,6 +224,7 @@ class State:
                         self.events[-1]['upperBodyEvidence'] = {'method': 'face-shoulders-elbows-manual-floor-duration', 'partialView': True}
                     if self.event_signer:
                         self.events[-1]['jetson'] = self.event_signer(self.events[-1])
+                    self.event_media.capture(self.events[-1]['id'], time.monotonic())
 
 
 def make_server(state, token, origins, port=8765, rtc=None, allowed_users=(), cameras=None, rtcs=None):
@@ -305,6 +308,20 @@ def make_server(state, token, origins, port=8765, rtc=None, allowed_users=(), ca
             state = self.select_camera()
             if state is None: return
             if self.path == '/status': return self.reply(200, state.snapshot())
+            if self.path.startswith('/events/'):
+                parts = self.path.split('/')
+                if len(parts) != 5 or parts[3] != 'media' or parts[4] not in ('status', 'gif', 'mp4'):
+                    return self.reply(404, {'error': '사건 영상 경로 없음'})
+                event_id, kind = parts[2], parts[4]
+                status = state.event_media.status(event_id)
+                if status is None:
+                    return self.reply(404, {'error': '보관된 사건 영상이 없습니다.'})
+                if kind == 'status':
+                    return self.reply(200, status)
+                data = state.event_media.media(event_id, kind)
+                if data is None:
+                    return self.reply(409, {'error': status.get('error', '사건 영상 생성 중')})
+                return self.reply(200, data, 'image/gif' if kind == 'gif' else 'video/mp4')
             if self.path == '/stream':
                 if not stream_slots.acquire(blocking=False):
                     return self.reply(429, {'error': '동시 영상 연결은 최대 6개입니다.'})
@@ -468,7 +485,9 @@ def capture_loop(state, device, stop):
                     ok, jpg = cv2.imencode('.jpg', preview, [cv2.IMWRITE_JPEG_QUALITY, 65])
                     if ok:
                         jpeg_at = at
-                        with state.lock: state.jpeg, state.jpeg_at = jpg.tobytes(), at
+                        jpeg = jpg.tobytes()
+                        with state.lock: state.jpeg, state.jpeg_at = jpeg, at
+                        state.event_media.push(at, jpeg)
         finally:
             cap.release()
             with state.lock: state.error = '웹캠 연결 끊김'

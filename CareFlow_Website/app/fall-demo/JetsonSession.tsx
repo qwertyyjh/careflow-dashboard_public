@@ -7,7 +7,7 @@ import {statusPollDelay} from './status-poll-policy.mjs';
 import {announceFall} from './FallWarning';
 import samplePatients from '../existing-sample-patients.json';
 import {patientPlace,placeKey} from './patient-place.mjs';
-import {fallRequest} from './api';
+import {fallMediaRequest,fallRequest} from './api';
 import {failureText,retryDelay} from './request-policy.mjs';
 import {jetsonEventPayload} from './jetson-event.mjs';
 import {validateEdgeStatus,validateCameraStatuses,edgeConnection} from './edge-contract.mjs';
@@ -60,6 +60,7 @@ export default function JetsonSessionProvider({children}:{children:ReactNode}){
   const capture=useRef('');
   const abort=useRef<AbortController|null>(null);
   const audio=useRef<AudioContext|null>(null),viewing=useRef(false),generation=useRef(0),blob=useRef(''),seen=useRef(new Set<string>()),saved=useRef(new Set<string>()),saving=useRef(new Set<string>()),active=useRef<Connection|null>(null);
+  const mediaSaved=useRef(new Set<string>()),mediaSaving=useRef(new Set<string>()),mediaRetryAt=useRef(new Map<string,number>());
   const clearImage=()=>{if(blob.current)URL.revokeObjectURL(blob.current);blob.current='';setImage('');};
   const disconnect=()=>{abort.current?.abort();abort.current=null;generation.current++;setSaveProblem('');setSaveFeedback('');saving.current.clear();retryAt.current.clear();saveFailures.current.clear();blockedSaves.current.clear();active.current=null;setConnection(null);setStatus(null);setCameras([]);cameraStates.current=[];selected.current="";multi.current=false;setSelectedCamera("");setFresh(false);setVideoReady(false);clearImage();seen.current.clear();setMessage('연결 종료 · 젯슨 분석은 계속됩니다.');void audio.current?.close();audio.current=null;setSound(false);};
   const connect=(address:string,key:string)=>{try{const c=edgeConnection(address,key);disconnect();abort.current=new AbortController();active.current=c;setConnection(c);try{localStorage.setItem('careflow.jetson.address',c.origin);}catch{/* Browser storage can be disabled. */}setMessage('연결 중…');}catch(e){setMessage(e instanceof Error?e.message:'주소를 확인하세요.');}};
@@ -85,6 +86,42 @@ export default function JetsonSessionProvider({children}:{children:ReactNode}){
     if(!connection)return;
     let canceled=false,timer:ReturnType<typeof setTimeout>,networkFailures=0;const gen=generation.current;
     const current=()=>!canceled&&gen===generation.current;
+    async function uploadMedia(e:EdgeEvent){
+      if(!/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(e.id))throw Error('젯슨 사건 번호 형식 확인 필요');
+      const files:Partial<Record<'gif'|'mp4',Blob>>={};
+      let ready=false;
+      for(let attempt=0;attempt<18&&current();attempt++){
+        const response=await cameraRequest(multi.current?e.cameraId||'':'',`/events/${e.id}/media/status`);
+        const status=await response.json();
+        if(status.state==='pending'){await new Promise(resolve=>setTimeout(resolve,1500));continue;}
+        if(status.state!=='ready')throw Error(status.error||'젯슨 낙상 영상 생성 실패');
+        ready=true;
+        break;
+      }
+      if(!ready||!current())throw Error('젯슨 낙상 영상 생성 시간 초과');
+      const camera=multi.current?e.cameraId||'':'';
+      for(const [kind,type,max] of [['mp4','video/mp4',5*1024*1024],['gif','image/gif',3*1024*1024]] as const){
+        const response=await cameraRequest(camera,`/events/${e.id}/media/${kind}`);
+        if(!response.headers.get('content-type')?.startsWith(type)||Number(response.headers.get('content-length')||0)>max)throw Error(`젯슨 ${kind.toUpperCase()} 응답 형식 확인 필요`);
+        const blob=await response.blob();
+        if(!blob.size||blob.size>max)throw Error(`젯슨 ${kind.toUpperCase()} 크기 확인 필요`);
+        files[kind]=blob;
+      }
+      if(!current())return false;
+      if(!files.gif||!files.mp4)throw Error('젯슨 영상 파일이 부족합니다.');
+      await Promise.all([fallMediaRequest(e.id,'gif',files.gif),fallMediaRequest(e.id,'mp4',files.mp4)]);
+      if(!current())return false;
+      setSaveFeedback('웹 경고·DB 사건·낙상 전후 GIF·MP4 저장 완료');window.dispatchEvent(new Event('careflow-fall-media-saved'));
+      return true;
+    }
+    function syncMedia(e:EdgeEvent){
+      const key=`${e.cameraId||'legacy'}:${e.id}`;
+      if(!saved.current.has(key)||mediaSaved.current.has(key)||mediaSaving.current.has(key)||Date.now()<(mediaRetryAt.current.get(key)||0))return;
+      mediaSaving.current.add(key);
+      void uploadMedia(e).then(ok=>{if(ok){mediaSaved.current.add(key);mediaRetryAt.current.delete(key);}})
+        .catch(error=>{mediaRetryAt.current.set(key,Date.now()+30000);if(current())setSaveProblem(error instanceof Error?error.message:'낙상 영상 저장 실패');})
+        .finally(()=>{mediaSaving.current.delete(key);});
+    }
     function saveEvent(e:EdgeEvent){
       if(!current())return;
       const eventKey=`${e.cameraId||'legacy'}:${e.id}`;
@@ -94,6 +131,7 @@ export default function JetsonSessionProvider({children}:{children:ReactNode}){
       void fallRequest('/events',jetsonEventPayload(e)).then(()=>{
         if(!current())return;
         saved.current.add(eventKey);retryAt.current.delete(eventKey);saveFailures.current.delete(eventKey);blockedSaves.current.delete(eventKey);setSaveProblem('');setSaveFeedback('웹 경고 표시 및 DB 사건 저장 완료');
+        syncMedia(e);
       }).catch(error=>{
         if(!current())return;
         const failures=(saveFailures.current.get(eventKey)||0)+1,delay=retryDelay(error,failures);saveFailures.current.set(eventKey,failures);
@@ -110,17 +148,18 @@ export default function JetsonSessionProvider({children}:{children:ReactNode}){
         const s=all.find(c=>c.cameraId===selected.current)||all[0];selected.current=s.cameraId||'';setSelectedCamera(selected.current);
 
         capture.current=s.captureId;setStatus(s);setFresh(true);setMessage((s.state==='active'?'젯슨 분석 응답 수신 중':s.detail||'분석 상태 확인 필요')+(performance.now()-started>3000?' · 네트워크 지연 '+Math.round((performance.now()-started)/1000)+'초':''));
-        for(const e of all.flatMap(camera=>camera.events)){if(e.acknowledged)continue;const eventKey=`${e.cameraId||'legacy'}:${e.id}`;
+        for(const e of all.flatMap(camera=>camera.events)){const eventKey=`${e.cameraId||'legacy'}:${e.id}`;
           // Display the warning first and start the independent DB write in
           // the same poll. A slow/failed write must never suppress this or a
           // distinct later warning.
-          if(!seen.current.has(eventKey)){
+          if(!e.acknowledged&&!seen.current.has(eventKey)){
             seen.current.add(eventKey);
             if(seen.current.size>1000)seen.current.delete(seen.current.values().next().value!);
             announceFall({id:e.id,area:placeLabel(e.cameraId||'',e.roomId,e.regionId),at:new Date(e.at).toISOString(),simulation:false});
             if(audio.current?.state==='running'){const o=audio.current.createOscillator(),g=audio.current.createGain();o.connect(g);g.connect(audio.current.destination);o.frequency.value=660;g.gain.value=.12;o.start();o.stop(audio.current.currentTime+.4);}
           }
           saveEvent(e);
+          syncMedia(e);
         }
       }catch(e){failed=true;if(current()){setFresh(false);clearImage();const responseStatus=(e as {status?:number})?.status;if(responseStatus===undefined){networkFailures++;if(networkFailures>=2&&connection.origin!==defaultJetsonOrigin){setMessage('저장된 Tailscale 주소 응답 없음 · 기본 Jetson 주소로 자동 전환합니다.');connect(defaultJetsonOrigin,'');return;}}setMessage(e instanceof Error&& !['AbortError','TimeoutError'].includes(e.name)?e.message:'젯슨 응답 지연 · 자동으로 다시 연결합니다.');}}
       if(current())timer=setTimeout(()=>void poll(),statusPollDelay({viewing:viewing.current,hidden:document.hidden,failed,elapsed:performance.now()-started}));
