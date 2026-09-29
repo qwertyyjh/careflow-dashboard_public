@@ -35,7 +35,7 @@ class EventMediaTest(unittest.TestCase):
         Image.new('RGB', (320, 180), '#336699').save(frame, 'JPEG')
         glow = Image.alpha_composite(Image.new('RGBA', (320, 180), '#336699'),
                                      event_media.fall_warning_glow((320, 180))).convert('RGB')
-        for point in ((5, 5), (314, 5), (5, 174), (314, 174)):
+        for point in ((160, 1), (160, 178), (1, 90), (318, 90)):
             self.assertGreater(glow.getpixel(point)[0], 140)
         self.assertEqual(glow.getpixel((160, 90)), (51, 102, 153))
         frames = [(i / 5, frame.getvalue()) for i in range(101)]
@@ -44,16 +44,16 @@ class EventMediaTest(unittest.TestCase):
         self.assertTrue(files['mp4'])
         gif = Image.open(BytesIO(files['gif']))
         gif.seek(49)
-        self.assertLess(gif.convert('RGB').getpixel((5, 5))[0], 140)
+        self.assertLess(gif.convert('RGB').getpixel((1, 90))[0], 140)
         gif.seek(50)
-        red, green, blue = gif.convert('RGB').getpixel((5, 5))
+        red, green, blue = gif.convert('RGB').getpixel((1, 90))
         self.assertGreater(red, 140)
         self.assertLess(max(green, blue), 100)
         for second, expected in (('9.8', False), ('10.2', True)):
             output = subprocess.run(['ffmpeg', '-v', 'error', '-i', 'pipe:0', '-ss', second,
                                      '-frames:v', '1', '-f', 'image2pipe', '-vcodec', 'png', 'pipe:1'],
                                     input=files['mp4'], capture_output=True, check=True).stdout
-            red, green, blue = Image.open(BytesIO(output)).convert('RGB').getpixel((5, 5))
+            red, green, blue = Image.open(BytesIO(output)).convert('RGB').getpixel((1, 90))
             self.assertEqual(red > 140 and green < 100 and blue < 100, expected)
 
 

@@ -19,18 +19,15 @@ WEEKDAYS = ('월요일', '화요일', '수요일', '목요일', '금요일', '�
 
 
 def fall_warning_glow(size):
-    """A soft red light in the four corners, leaving the subject visible."""
-    from PIL import Image
+    """Feathered red light along all four edges, leaving the center visible."""
+    from PIL import Image, ImageDraw
     width, height = size
-    radius_x, radius_y = max(1, round(width * .17)), max(1, round(height * .22))
     alpha = Image.new('L', size)
-    for y in range(radius_y):
-        for x in range(radius_x):
-            distance = ((x / radius_x) ** 2 + (y / radius_y) ** 2) ** .5
-            opacity = round(180 * max(0, 1 - distance) ** 1.5)
-            for px, py in ((x, y), (width - 1 - x, y), (x, height - 1 - y),
-                           (width - 1 - x, height - 1 - y)):
-                alpha.putpixel((px, py), opacity)
+    draw = ImageDraw.Draw(alpha)
+    band = max(1, min(round(min(size) * .08), min(size) // 2))
+    for inset in range(band):
+        opacity = round(145 * (1 - inset / band) ** 2)
+        draw.rectangle((inset, inset, width - 1 - inset, height - 1 - inset), outline=opacity)
     glow = Image.new('RGBA', size, (255, 24, 24, 0))
     glow.putalpha(alpha)
     return glow
