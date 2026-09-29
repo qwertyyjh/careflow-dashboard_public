@@ -42,11 +42,16 @@ def encode_media(frames, wall_offset):
         raise RuntimeError('Jetson에 ffmpeg가 없어 GIF·MP4를 생성할 수 없습니다.')
     font = ImageFont.truetype(FONT, 16)
     stamped = []
-    for at, jpeg in frames:
+    for index, (at, jpeg) in enumerate(frames):
         image = Image.open(BytesIO(jpeg)).convert('RGB')
         moment = datetime.fromtimestamp(wall_offset + at, ZONE)
         label = moment.strftime('%Y/%m/%d/') + WEEKDAYS[moment.weekday()] + moment.strftime('/%H:%M:%S')
         draw = ImageDraw.Draw(image)
+        if index >= PRE_SECONDS * FPS:
+            warning = '낙상 의심 · 확인 필요'
+            bounds = draw.textbbox((0, 0), warning, font=font)
+            draw.rectangle((4, 4, bounds[2] - bounds[0] + 16, bounds[3] - bounds[1] + 16), fill='#c62828')
+            draw.text((10, 10), warning, font=font, fill='white')
         box = draw.textbbox((0, 0), label, font=font)
         x, y = max(5, image.width - (box[2] - box[0]) - 8), image.height - (box[3] - box[1]) - 10
         draw.rectangle((x - 5, y - 5, image.width - 2, image.height - 2), fill='black')

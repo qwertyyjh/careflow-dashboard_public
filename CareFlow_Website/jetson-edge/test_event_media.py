@@ -1,5 +1,11 @@
 import unittest
+from io import BytesIO
+from pathlib import Path
+from unittest.mock import patch
+import shutil
+import subprocess
 
+import event_media
 from event_media import sample_window
 
 
@@ -14,6 +20,36 @@ class EventMediaTest(unittest.TestCase):
             sample_window(frames[5:], 10)
         with self.assertRaises(ValueError):
             sample_window([frame for frame in frames if not 8 <= frame[0] <= 9], 10)
+
+    def test_warning_starts_at_fall_in_both_files(self):
+        if not shutil.which('ffmpeg'):
+            self.skipTest('ffmpeg unavailable')
+        try:
+            from PIL import Image
+        except ImportError:
+            self.skipTest('Pillow unavailable')
+        font = next((str(path) for path in (Path(event_media.FONT), Path('/System/Library/Fonts/Supplemental/AppleGothic.ttf')) if path.exists()), None)
+        if not font:
+            self.skipTest('Korean font unavailable')
+        frame = BytesIO()
+        Image.new('RGB', (320, 180), '#336699').save(frame, 'JPEG')
+        frames = [(i / 5, frame.getvalue()) for i in range(101)]
+        with patch.object(event_media, 'FONT', font):
+            files = event_media.encode_media(sample_window(frames, 10), 1_700_000_000)
+        self.assertTrue(files['mp4'])
+        gif = Image.open(BytesIO(files['gif']))
+        gif.seek(49)
+        self.assertLess(gif.convert('RGB').getpixel((5, 5))[0], 140)
+        gif.seek(50)
+        red, green, blue = gif.convert('RGB').getpixel((5, 5))
+        self.assertGreater(red, 140)
+        self.assertLess(max(green, blue), 100)
+        for second, expected in (('9.8', False), ('10.2', True)):
+            output = subprocess.run(['ffmpeg', '-v', 'error', '-i', 'pipe:0', '-ss', second,
+                                     '-frames:v', '1', '-f', 'image2pipe', '-vcodec', 'png', 'pipe:1'],
+                                    input=files['mp4'], capture_output=True, check=True).stdout
+            red, green, blue = Image.open(BytesIO(output)).convert('RGB').getpixel((5, 5))
+            self.assertEqual(red > 140 and green < 100 and blue < 100, expected)
 
 
 if __name__ == '__main__':
