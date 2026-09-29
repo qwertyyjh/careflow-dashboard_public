@@ -384,6 +384,7 @@ const labels: Record<Tab, string> = {
 const sidebarItems: Array<{ label: string; tab: Tab }> = [
   { label: "병실별 현황", tab: "main" },
   { label: "낙상 알림", tab: "alarms" },
+  { label: "QR 생성·관리", tab: "qr" },
   { label: "알림 기록", tab: "audit" },
   { label: "알림 설정", tab: "settings" },
 ];
