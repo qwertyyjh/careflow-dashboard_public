@@ -49,6 +49,7 @@ type QrWorkspaceProps = {
   onSaved: () => Promise<void>;
   initialCode?: string;
   showKoreanAge?: boolean;
+  isAdmin?: boolean;
 };
 
 type BarcodeDetectorConstructor = new (options?: { formats?: string[] }) => { detect: (source: HTMLVideoElement) => Promise<Array<{ rawValue?: string }>> };
@@ -341,11 +342,13 @@ function CameraScanner({ onCode, onClose }: { onCode: (code: string) => void; on
 
 function latest<T extends { patient_id: string }>(rows: T[], patientId: string) { return rows.find((row) => row.patient_id === patientId); }
 
-export default function QrWorkspace({ patients, tokens, vitals, infusions, medications, handoffs, alarms, onSaved, initialCode = "", showKoreanAge = false }: QrWorkspaceProps) {
+export default function QrWorkspace({ patients, tokens, vitals, infusions, medications, handoffs, alarms, onSaved, initialCode = "", showKoreanAge = false, isAdmin = false }: QrWorkspaceProps) {
   const [selectedPatientId, setSelectedPatientId] = useState("");
   const [resolvedPatientId, setResolvedPatientId] = useState("");
   const [cameraOpen, setCameraOpen] = useState(false);
   const [message, setMessage] = useState("");
+  const lastAutoLookup = useRef("");
+  const summaryRef = useRef<HTMLElement>(null);
   const selectedPatient = patients.find((patient) => patient.id === selectedPatientId);
   const resolvedPatient = patients.find((patient) => patient.id === resolvedPatientId);
   const selectedToken = tokens.find((token) => token.patient_id === selectedPatientId && !token.revoked_at);
@@ -360,18 +363,28 @@ export default function QrWorkspace({ patients, tokens, vitals, infusions, medic
     const lookupValue = extractLookup(rawCode);
     if (!lookupValue) { setMessage("유효하지 않는 QR코드입니다."); return; }
     try {
-      const result=await qrRequest('lookup',{token:lookupValue.token});
+      const result=await qrRequest('lookup',{token:lookupValue.token,...(isAdmin?{hospitalId:patients[0]?.hospital_domain_id||''}:{})});
       const patientId=String(result?.patientId||'');
       if(!patients.some(patient=>patient.id===patientId))throw new Error('병원 내 환자를 찾을 수 없습니다.');
       setResolvedPatientId(patientId);setSelectedPatientId(patientId);setMessage("환자 요약 카드를 불러왔습니다.");setCameraOpen(false);
     } catch(error) { setMessage(error instanceof Error?error.message:"QR코드를 조회하지 못했습니다."); }
-  }, [patients]);
+  }, [isAdmin, patients]);
 
   useEffect(() => {
     if (!initialCode) return;
-    const timer = window.setTimeout(() => void lookup(initialCode), 0);
+    const timer = window.setTimeout(() => {
+      if (lastAutoLookup.current === initialCode) return;
+      lastAutoLookup.current = initialCode;
+      void lookup(initialCode);
+    }, 0);
     return () => window.clearTimeout(timer);
   }, [initialCode, lookup]);
+
+  useEffect(() => {
+    if (!resolvedPatientId) return;
+    summaryRef.current?.scrollIntoView({ block: "start", behavior: "smooth" });
+    summaryRef.current?.focus({ preventScroll: true });
+  }, [resolvedPatientId]);
 
   const currentSummary = resolvedPatient ? [
     ["수액 진행", resolvedInfusion ? `${resolvedInfusion.fluid_name} · ${resolvedInfusion.remaining_volume_ml ?? "-"}/${resolvedInfusion.total_volume_ml}ml` : "SAMPLE 기록 없음"],
@@ -380,7 +393,7 @@ export default function QrWorkspace({ patients, tokens, vitals, infusions, medic
     ["인수인계", resolvedHandoff?.content ?? "SAMPLE 기록 없음"],
   ] : [];
 
-  return <div className="qr-workspace"><section className="panel qr-intro"><TitleQr title="QR 스캔 · 환자 요약 카드" /><p className="muted">QR에는 환자 이름·생년월일·병실 등 환자정보가 포함되지 않습니다. 로그인한 병원 담당자가 Cloud SQL에서 토큰을 확인한 뒤 조회합니다.</p><div className="qr-actions"><button className="primary-button" type="button" onClick={() => setCameraOpen(true)}>카메라로 QR 스캔</button></div>{cameraOpen && <CameraScanner onCode={(code) => void lookup(code)} onClose={() => setCameraOpen(false)} />}{message && <p className={message.includes("유효하지") || message.includes("실패") || message.includes("찾지") || message.includes("확인") ? "form-error" : "form-success"}>{displayText(message)}</p>}</section><QrAdminSettings hospitalId={patients[0]?.hospital_domain_id||""} /><section className="panel"><TitleQr title="환자별 QR코드" /><p className="muted">QR 토큰은 Cloud SQL에 암호화해 저장하며 설정된 주기가 지나면 자동 교체됩니다.</p><div className="qr-patient-selector"><label>환자 선택<select value={selectedPatientId} onChange={(event) => setSelectedPatientId(event.target.value)}><option value="">환자를 선택하세요</option>{patients.map((patient) => <option key={patient.id} value={patient.id}>{displayText(patient.display_name)} · {displayText(patient.room)}호 · {displayText(patient.bed)}번 · {displayText(patientAgeLabel({ birth_date: patient.birth_date, birth_year: patient.birth_year }, showKoreanAge))}</option>)}</select></label>{selectedPatient && selectedCode && selectedToken ? <QrImage code={selectedCode} token={selectedToken.token_code} patientName={displayText(selectedPatient.display_name)} birthDate={selectedPatient.birth_date} birthYear={selectedPatient.birth_year} showKoreanAge={showKoreanAge} /> : <div className="qr-empty">환자를 선택하면 QR 식별표가 표시됩니다.</div>}</div></section>{resolvedPatient && <section className="panel qr-summary-panel"><TitleQr title={displayText(`${resolvedPatient.display_name} 환자 요약 카드`)} /><div className="qr-patient-heading"><div><b>{displayText(resolvedPatient.patient_code)}</b><span>{displayText(resolvedPatient.ward)} · {displayText(resolvedPatient.room)}호 · {displayText(resolvedPatient.bed)}번 · {displayText(patientAgeLabel({ birth_date: resolvedPatient.birth_date, birth_year: resolvedPatient.birth_year }, showKoreanAge))}</span></div><span className="state good">{displayText(resolvedPatient.status)}</span></div><div className="qr-summary-grid">{currentSummary.map(([label, value]) => <div key={label}><span>{displayText(label)}</span><b>{displayText(value)}</b></div>)}</div><QrFallFollowup patientId={resolvedPatient.id} alarms={alarms} onSaved={onSaved} /></section>}{resolvedPatient && resolvedToken && <p className="qr-token-note">현재 조회 코드: {displayText(formatQrCode(resolvedToken.token_code))} · 보안 QR 원문에는 환자정보가 포함되지 않습니다.</p>}</div>;
+  return <div className="qr-workspace"><section className="panel qr-intro"><TitleQr title="QR 스캔 · 환자 요약 카드" /><p className="muted">QR에는 환자 이름·생년월일·병실 등 환자정보가 포함되지 않습니다. 로그인한 병원 담당자가 Cloud SQL에서 토큰을 확인한 뒤 조회합니다.</p><div className="qr-actions"><button className="primary-button" type="button" onClick={() => setCameraOpen(true)}>카메라로 QR 스캔</button></div>{cameraOpen && <CameraScanner onCode={(code) => void lookup(code)} onClose={() => setCameraOpen(false)} />}{message && <p className={message.includes("유효하지") || message.includes("실패") || message.includes("찾지") || message.includes("확인") ? "form-error" : "form-success"}>{displayText(message)}</p>}</section><QrAdminSettings hospitalId={patients[0]?.hospital_domain_id||""} /><section className="panel"><TitleQr title="환자별 QR코드" /><p className="muted">QR 토큰은 Cloud SQL에 암호화해 저장하며 설정된 주기가 지나면 자동 교체됩니다.</p><div className="qr-patient-selector"><label>환자 선택<select value={selectedPatientId} onChange={(event) => setSelectedPatientId(event.target.value)}><option value="">환자를 선택하세요</option>{patients.map((patient) => <option key={patient.id} value={patient.id}>{displayText(patient.display_name)} · {displayText(patient.room)}호 · {displayText(patient.bed)}번 · {displayText(patientAgeLabel({ birth_date: patient.birth_date, birth_year: patient.birth_year }, showKoreanAge))}</option>)}</select></label>{selectedPatient && selectedCode && selectedToken ? <QrImage code={selectedCode} token={selectedToken.token_code} patientName={displayText(selectedPatient.display_name)} birthDate={selectedPatient.birth_date} birthYear={selectedPatient.birth_year} showKoreanAge={showKoreanAge} /> : <div className="qr-empty">환자를 선택하면 QR 식별표가 표시됩니다.</div>}</div></section>{resolvedPatient && <section ref={summaryRef} tabIndex={-1} className="panel qr-summary-panel"><TitleQr title={displayText(`${resolvedPatient.display_name} 환자 요약 카드`)} /><div className="qr-patient-heading"><div><b>{displayText(resolvedPatient.patient_code)}</b><span>{displayText(resolvedPatient.ward)} · {displayText(resolvedPatient.room)}호 · {displayText(resolvedPatient.bed)}번 · {displayText(patientAgeLabel({ birth_date: resolvedPatient.birth_date, birth_year: resolvedPatient.birth_year }, showKoreanAge))}</span></div><span className="state good">{displayText(resolvedPatient.status)}</span></div><div className="qr-summary-grid">{currentSummary.map(([label, value]) => <div key={label}><span>{displayText(label)}</span><b>{displayText(value)}</b></div>)}</div><QrFallFollowup patientId={resolvedPatient.id} alarms={alarms} onSaved={onSaved} /></section>}{resolvedPatient && resolvedToken && <p className="qr-token-note">현재 조회 코드: {displayText(formatQrCode(resolvedToken.token_code))} · 보안 QR 원문에는 환자정보가 포함되지 않습니다.</p>}</div>;
 }
 
 function QrFallFollowup({patientId,alarms,onSaved}:{patientId:string;alarms:QrAlarm[];onSaved:()=>Promise<void>}){

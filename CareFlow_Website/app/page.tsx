@@ -3217,6 +3217,7 @@ function Dashboard({
         onSaved={onSaved}
         initialCode={initialQrCode}
         showKoreanAge={showKoreanAge}
+        isAdmin={isAdmin}
       />
     );
   if (tab === "account")

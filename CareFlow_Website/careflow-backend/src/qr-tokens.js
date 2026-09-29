@@ -88,12 +88,15 @@ export function createQrRouter(){
   });
   router.post('/lookup',async(req,res)=>{
     const token=typeof req.body?.token==='string'?req.body.token:'';
-    if(Object.keys(req.body||{}).some(key=>key!=='token')||!/^[A-Za-z0-9_-]{43}$/.test(token))return res.status(400).json({error:'유효하지 않은 QR코드입니다.'});
-    const [,hospital]=scopeValues(req);
+    if(Object.keys(req.body||{}).some(key=>key!=='token'&&key!=='hospitalId')||!/^[A-Za-z0-9_-]{43}$/.test(token))return res.status(400).json({error:'유효하지 않은 QR코드입니다.'});
+    const [admin,hospital]=scopeValues(req);
+    if(!admin&&req.body?.hospitalId!==undefined)return res.status(400).json({error:'병원 정보가 올바르지 않습니다.'});
+    const hospitalId=admin?String(req.body?.hospitalId||''):hospital;
+    if(!/^[a-z0-9][a-z0-9_-]{0,49}$/.test(hospitalId))return res.status(400).json({error:'병원 정보가 올바르지 않습니다.'});
     try{
       const result=await req.db.query(`SELECT t.id,t.patient_id FROM public.qr_patient_tokens t
         JOIN public.patients p ON p.id=t.patient_id AND p.hospital_domain_id=t.hospital_domain_id
-        WHERE t.token_hash=$1 AND t.hospital_domain_id=$2 AND t.revoked_at IS NULL AND t.expires_at>now() AND p.deleted_at IS NULL`,[hash(token),hospital]);
+        WHERE t.token_hash=$1 AND t.hospital_domain_id=$2 AND t.revoked_at IS NULL AND t.expires_at>now() AND p.deleted_at IS NULL`,[hash(token),hospitalId]);
       if(!result.rowCount)return res.status(404).json({error:'유효하지 않거나 만료된 QR코드입니다.'});
       await req.db.query('UPDATE public.qr_patient_tokens SET last_scanned_at=now() WHERE id=$1',[result.rows[0].id]);
       return res.json({ok:true,patientId:result.rows[0].patient_id});
