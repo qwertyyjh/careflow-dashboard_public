@@ -31,8 +31,9 @@ export function createQrRouter(){
     const [admin,hospital]=scopeValues(req);const hospitalId=admin?String(req.query.hospitalId||''):hospital;
     if(!/^[a-z0-9][a-z0-9_-]{0,49}$/.test(hospitalId))return res.status(400).json({error:'병원을 선택해 주세요.'});
     try{
-      const result=await req.db.query('SELECT rotation_hours,updated_at FROM public.qr_rotation_settings WHERE hospital_domain_id=$1',[hospitalId]);
-      return res.json({rotationHours:result.rows[0]?.rotation_hours||720,updatedAt:result.rows[0]?.updated_at||null,canManage:canManage(req)});
+      const result=await req.db.query("SELECT COALESCE((to_jsonb(s)->>'rotation_minutes')::integer,rotation_hours*60) AS rotation_minutes,updated_at FROM public.qr_rotation_settings s WHERE hospital_domain_id=$1",[hospitalId]);
+      const rotationMinutes=result.rows[0]?.rotation_minutes||43200;
+      return res.json({rotationMinutes,rotationHours:rotationMinutes/60,updatedAt:result.rows[0]?.updated_at||null,canManage:canManage(req)});
     }catch{return res.status(503).json({error:'QR 설정을 읽지 못했습니다.'});}
   });
   router.get('/tokens',async(req,res)=>{
@@ -44,8 +45,8 @@ export function createQrRouter(){
     try{
       await db.query('BEGIN');
       await db.query("SELECT pg_advisory_xact_lock(hashtext($1))",[`careflow-qr:${hospitalId}`]);
-      const settings=await db.query('SELECT rotation_hours FROM public.qr_rotation_settings WHERE hospital_domain_id=$1',[hospitalId]);
-      const rotationHours=settings.rows[0]?.rotation_hours||720;
+      const settings=await db.query("SELECT COALESCE((to_jsonb(s)->>'rotation_minutes')::integer,rotation_hours*60) AS rotation_minutes FROM public.qr_rotation_settings s WHERE hospital_domain_id=$1",[hospitalId]);
+      const rotationMinutes=settings.rows[0]?.rotation_minutes||43200;
       const patients=await db.query('SELECT id FROM public.patients WHERE hospital_domain_id=$1 AND deleted_at IS NULL',[hospitalId]);
       const tokens=[];
       for(const patient of patients.rows){
@@ -56,7 +57,7 @@ export function createQrRouter(){
         let row=result.rows[0];
         if(row){try{unseal(row,key);}catch{await db.query('UPDATE public.qr_patient_tokens SET revoked_at=now() WHERE id=$1',[row.id]);row=null;}}
         if(!row){
-          const token=tokenValue(),sealed=seal(token,key),expiresAt=new Date(Date.now()+rotationHours*3600000).toISOString();
+          const token=tokenValue(),sealed=seal(token,key),expiresAt=new Date(Date.now()+rotationMinutes*60000).toISOString();
           result=await db.query(`INSERT INTO public.qr_patient_tokens
             (hospital_domain_id,patient_id,token_hash,token_ciphertext,token_iv,token_tag,expires_at)
             VALUES($1,$2,$3,$4,$5,$6,$7)
@@ -67,23 +68,30 @@ export function createQrRouter(){
         tokens.push({id:row.id,patient_id:patient.id,token:unseal(row,key),token_hash:row.token_hash,expires_at:row.expires_at,revoked_at:row.revoked_at});
       }
       await db.query('COMMIT');
-      return res.json({tokens,rotationHours,canManage:canManage(req)});
+      return res.json({tokens,rotationMinutes,rotationHours:rotationMinutes/60,canManage:canManage(req)});
     }catch{await db.query('ROLLBACK').catch(()=>{});return res.status(503).json({error:'환자 QR 정보를 불러오지 못했습니다.'});}
   });
   router.patch('/settings',async(req,res)=>{
     if(!canManage(req))return res.status(403).json({error:'병원 관리자만 QR 변경 주기를 설정할 수 있습니다.'});
-    const hours=Number(req.body?.rotationHours);if(!Number.isInteger(hours)||hours<1||hours>8760)return res.status(400).json({error:'변경 주기는 1~8760시간으로 입력해 주세요.'});
+    const hasMinutes=Object.hasOwn(req.body||{},'rotationMinutes');
+    const hasHours=Object.hasOwn(req.body||{},'rotationHours');
+    const value=hasMinutes?req.body.rotationMinutes:req.body?.rotationHours;
+    const minutes=typeof value==='number'?value*(hasMinutes?1:60):NaN;
+    if(hasMinutes===hasHours||!Number.isInteger(minutes)||minutes<1||minutes>525600)return res.status(400).json({error:'변경 주기는 1분~8760시간으로 입력해 주세요.'});
     const [admin,hospital]=scopeValues(req);const hospitalId=admin?String(req.body?.hospitalId||''):hospital;
+    if(!/^[a-z0-9][a-z0-9_-]{0,49}$/.test(hospitalId))return res.status(400).json({error:'병원 정보가 올바르지 않습니다.'});
     const db=req.db;
     try{
       await db.query('BEGIN');
       const staff=await db.query(`SELECT id FROM public.staff WHERE auth_subject=$1 AND active AND role='관리자' AND hospital_domain_id=$2`,[req.identity.uid,hospitalId]);
       const staffId=staff.rows[0]?.id||null;
       if(!admin&&!staffId){await db.query('ROLLBACK');return res.status(403).json({error:'병원 관리자만 변경할 수 있습니다.'});}
-      await db.query(`INSERT INTO public.qr_rotation_settings(hospital_domain_id,rotation_hours,updated_by,updated_at)
-        VALUES($1,$2,$3,now()) ON CONFLICT(hospital_domain_id) DO UPDATE SET rotation_hours=excluded.rotation_hours,updated_by=excluded.updated_by,updated_at=now()`,[hospitalId,hours,staffId]);
+      const minuteSchema=(await db.query("SELECT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='qr_rotation_settings' AND column_name='rotation_minutes') AS ready")).rows[0]?.ready;
+      if(!minuteSchema&&minutes%60!==0){await db.query('ROLLBACK');return res.status(409).json({error:'분 단위 저장을 위한 DB 구조 적용이 필요합니다.'});}
+      await db.query(`INSERT INTO public.qr_rotation_settings(hospital_domain_id,rotation_hours,updated_by,updated_at${minuteSchema?',rotation_minutes':''})
+        VALUES($1,$2,$3,now()${minuteSchema?',$4':''}) ON CONFLICT(hospital_domain_id) DO UPDATE SET rotation_hours=excluded.rotation_hours,updated_by=excluded.updated_by,updated_at=now()${minuteSchema?',rotation_minutes=excluded.rotation_minutes':''}`,[hospitalId,Math.ceil(minutes/60),staffId,...(minuteSchema?[minutes]:[])]);
       await db.query(`UPDATE public.qr_patient_tokens SET revoked_at=now() WHERE hospital_domain_id=$1 AND revoked_at IS NULL`,[hospitalId]);
-      await db.query('COMMIT');return res.json({ok:true,rotationHours:hours});
+      await db.query('COMMIT');return res.json({ok:true,rotationMinutes:minutes,rotationHours:minutes/60});
     }catch{await db.query('ROLLBACK').catch(()=>{});return res.status(503).json({error:'QR 변경 주기를 저장하지 못했습니다.'});}
   });
   router.post('/lookup',async(req,res)=>{

@@ -4,6 +4,7 @@ BEGIN;
 CREATE TABLE IF NOT EXISTS public.qr_rotation_settings (
   hospital_domain_id varchar(50) PRIMARY KEY,
   rotation_hours integer NOT NULL DEFAULT 720 CHECK (rotation_hours BETWEEN 1 AND 8760),
+  rotation_minutes integer NOT NULL DEFAULT 43200 CONSTRAINT qr_rotation_minutes_range CHECK (rotation_minutes BETWEEN 1 AND 525600),
   -- Authenticated staff UUID recorded by the trusted API; do not couple this
   -- configuration table to staff ownership across separately managed tables.
   updated_by uuid,

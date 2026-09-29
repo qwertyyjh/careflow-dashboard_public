@@ -1569,6 +1569,9 @@ button, input { font:inherit; } button { cursor:pointer; }
 /* QR 스캔·환자 식별표: 데스크탑과 모바일에서 동일한 흐름으로 사용 */
 .qr-workspace { display:flex; flex-direction:column; gap:var(--careflow-shape-gap); }
 .qr-actions { display:flex; flex-wrap:wrap; align-items:center; gap:10px; margin-top:16px; }
+.qr-rotation-fields { display:flex; flex-wrap:wrap; gap:12px; margin:16px 0 12px; }
+.qr-rotation-fields label { display:grid; gap:6px; width:min(140px,100%); color:var(--ink); font-size:12px; font-weight:700; }
+.qr-rotation-fields input { width:100%; min-height:42px; padding:0 10px; border:1px solid var(--line); border-radius:9px; background:var(--page); color:var(--ink); font:inherit; }
 .qr-code-form { display:flex; flex:1 1 300px; gap:8px; }
 .qr-code-form input { min-height:38px; flex:1; min-width:0; padding:0 11px; border:1px solid var(--line); border-radius:9px; background:var(--page); color:var(--ink); outline:none; font-size:12px; letter-spacing:.12em; }
 .qr-code-form input:focus { border-color:var(--accent); box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 18%,transparent); }
