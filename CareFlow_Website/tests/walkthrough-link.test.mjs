@@ -3,7 +3,7 @@ import {readFileSync, existsSync} from 'node:fs';
 import test from 'node:test';
 import ts from 'typescript';
 
-test('walkthrough button navigates directly to the 90-second page with both videos packaged', () => {
+test('walkthrough button navigates directly to the fall and QR demo page with both videos packaged', () => {
   const source = ts.createSourceFile('page.tsx', readFileSync(new URL('../app/page.tsx', import.meta.url), 'utf8'), ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
   let link;
   function visit(node) {
@@ -20,7 +20,7 @@ test('walkthrough button navigates directly to the 90-second page with both vide
   assert.deepEqual(navigated, ['/walkthrough/index.html?v=90']);
   assert.equal(attrs.onDoubleClick, undefined);
   const root = new URL('../public/walkthrough/', import.meta.url);
-  for (const [file, count, duration] of [['index.html', 8, 90], ['full.html', 93, 1079.083]]) {
+  for (const [file, count, duration] of [['index.html', 5, 52], ['full.html', 93, 1079.083]]) {
     const html = readFileSync(new URL(file, root), 'utf8');
     assert.doesNotMatch(html, /file:\/\/|\/Users\//);
     const chapters = JSON.parse(html.match(/const chapters=(.*?);const v=/)[1]);
