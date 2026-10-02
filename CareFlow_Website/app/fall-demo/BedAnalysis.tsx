@@ -17,19 +17,37 @@ type Pending={payload:EventPayload;saved:boolean;error:string};
 const labels:Record<string,string>={normal:'정상 자세',lying:'침대 밖 눕기',unknown:'판단 불가'};
 
 export function FallEventList({refreshKey=0}:{refreshKey?:number}) {
-  const [events,setEvents]=useState<Array<{event_id:string;source_id:string;detected_at:string;acknowledged_at:string|null;has_gif?:boolean;has_mp4?:boolean}>>([]);
+  const [events,setEvents]=useState<Array<{event_id:string;source_id:string;detected_at:string;acknowledged_at:string|null;has_gif?:boolean;has_mp4?:boolean;has_skeleton_gif?:boolean;has_skeleton_mp4?:boolean}>>([]);
   const [error,setError]=useState('');
   const [refreshing,setRefreshing]=useState(false);
   const [pendingMedia,setPendingMedia]=useState('');
   const [pendingAck,setPendingAck]=useState('');
-  const [media,setMedia]=useState<{kind:'gif'|'mp4';url:string;id:string}|null>(null);
+  const [media,setMedia]=useState<{kind:'gif'|'mp4';variant:'original'|'skeleton';url:string;id:string}|null>(null);
   useEffect(()=>()=>{if(media)URL.revokeObjectURL(media.url);},[media]);
-  async function openMedia(id:string,kind:'gif'|'mp4'){setPendingMedia(`${id}:${kind}`);setError('');try{const blob=await getFallMedia(id,kind);setMedia({kind,id,url:URL.createObjectURL(blob)});}catch(e){setError(e instanceof Error?e.message:'미디어 조회 실패');}finally{setPendingMedia('');}}
+  async function openMedia(id:string,kind:'gif'|'mp4',variant:'original'|'skeleton'='original'){setPendingMedia(`${id}:${kind}:${variant}`);setError('');try{const blob=await getFallMedia(id,kind,variant);setMedia({kind,id,variant,url:URL.createObjectURL(blob)});}catch(e){setError(e instanceof Error?e.message:'미디어 조회 실패');}finally{setPendingMedia('');}}
   async function load(){setRefreshing(true);try{const data=await fallRequest('/events');setEvents(data.events);setError('');}catch(e){setError(e instanceof Error?e.message:'조회 실패');}finally{setRefreshing(false);}}
   useEffect(()=>{let canceled=false;queueMicrotask(()=>{if(!canceled)void load();});return()=>{canceled=true;};},[refreshKey]); // No polling, SSE, or background requests.
   useEffect(()=>{const updated=()=>void load();window.addEventListener('careflow-fall-media-saved',updated);return()=>window.removeEventListener('careflow-fall-media-saved',updated);},[]);
   async function ack(id:string){setPendingAck(id);setError('');try{await fallRequest(`/events/${id}/acknowledge`,{});setEvents(items=>items.map(item=>item.event_id===id?{...item,acknowledged_at:new Date().toISOString()}:item));}catch(e){setError(e instanceof Error?e.message:'확인 실패');}finally{setPendingAck('');}}
-  return <section className="panel bed-events" aria-label="PC 분석 알림 기록"><div className="panel-head"><h3>PC 분석 알림 기록</h3><button type="button" disabled={refreshing} onClick={()=>void load()}>{refreshing?'새로고침 중…':'새로고침'}</button></div><p>Google Cloud에 저장된 낙상 의심 알림입니다. 다른 PC·Mac에서도 새로고침 후 GIF·MP4를 확인하고 다운로드할 수 있습니다.</p>{error&&<p role="status">{error}</p>}{!error&&!events.length&&<p>저장된 알림이 없습니다.</p>}<ul>{events.map(e=><li key={e.event_id}><strong>{areaFromSource(e.source_id)} 낙상 의심 · {e.acknowledged_at?'확인 완료':'확인 필요'}</strong><span>{e.source_id.startsWith("virtual:")?"가상 AI 시연 · ":""}{new Date(e.detected_at).toLocaleString('ko-KR')}</span>{e.has_gif&&<button type="button" disabled={!!pendingMedia} onClick={()=>void openMedia(e.event_id,'gif')}>{pendingMedia===`${e.event_id}:gif`?'GIF 불러오는 중…':'GIF 보기'}</button>}{e.has_mp4&&<button type="button" disabled={!!pendingMedia} onClick={()=>void openMedia(e.event_id,'mp4')}>{pendingMedia===`${e.event_id}:mp4`?'MP4 불러오는 중…':'MP4 보기'}</button>}<button type="button" disabled={!!pendingAck||!!e.acknowledged_at} onClick={()=>void ack(e.event_id)}>{pendingAck===e.event_id?'확인 중…':e.acknowledged_at?'확인 완료':'확인'}</button>{media?.id===e.event_id&&<div>{media.kind==='gif'?<img src={media.url} alt="낙상 전후 10초 무음 GIF"/>:<video src={media.url} controls playsInline aria-label="낙상 전후 10초 MP4"/>}<a href={media.url} download={`careflow-fall-${media.id}.${media.kind}`}>{media.kind.toUpperCase()} 다운로드</a></div>}</li>)}</ul></section>;
+  return <section className="panel bed-events" aria-label="PC 분석 알림 기록">
+    <div className="panel-head"><h3>PC 분석 알림 기록</h3><button type="button" disabled={refreshing} onClick={()=>void load()}>{refreshing?'새로고침 중…':'새로고침'}</button></div>
+    <p>Google Cloud에 저장된 낙상 의심 알림입니다. 원본과 스켈레톤 영상을 각각 보고 다운로드할 수 있습니다.</p>
+    {error&&<p role="status">{error}</p>}{!error&&!events.length&&<p>저장된 알림이 없습니다.</p>}
+    <ul>{events.map(e=><li key={e.event_id}>
+      <strong>{areaFromSource(e.source_id)} 낙상 의심 · {e.acknowledged_at?'확인 완료':'확인 필요'}</strong>
+      <span>{e.source_id.startsWith("virtual:")?"가상 AI 시연 · ":""}{new Date(e.detected_at).toLocaleString('ko-KR')}</span>
+      {(['original','skeleton'] as const).map(variant=>(['gif','mp4'] as const).map(kind=>
+        (variant==='original'?e[`has_${kind}`]:e[`has_skeleton_${kind}`])&&<button key={`${variant}:${kind}`} type="button" disabled={!!pendingMedia} onClick={()=>void openMedia(e.event_id,kind,variant)}>
+          {variant==='original'?'원본':'스켈레톤'} {kind.toUpperCase()} {pendingMedia===`${e.event_id}:${kind}:${variant}`?'불러오는 중…':'보기'}
+        </button>))}
+      <button type="button" disabled={!!pendingAck||!!e.acknowledged_at} onClick={()=>void ack(e.event_id)}>{pendingAck===e.event_id?'확인 중…':e.acknowledged_at?'확인 완료':'확인'}</button>
+      {media?.id===e.event_id&&<div>
+        <p>{media.variant==='original'?'원본 영상':'스켈레톤 영상 · Mac에서 재분석하고 젯슨의 관절선·색상으로 표시했습니다. 당시 젯슨 좌표와 다를 수 있으며, 인식하지 못한 관절은 표시하지 않습니다.'}</p>
+        {media.kind==='gif'?<img src={media.url} alt={`${media.variant==='original'?'원본':'스켈레톤'} 낙상 전후 GIF`}/>:<video key={media.url} src={media.url} controls playsInline aria-label={`${media.variant==='original'?'원본':'스켈레톤'} 낙상 전후 MP4`}/>}
+        <a href={media.url} download={`careflow-fall-${media.id}-${media.variant}.${media.kind}`}>{media.variant==='original'?'원본':'스켈레톤'} {media.kind.toUpperCase()} 다운로드</a>
+      </div>}
+    </li>)}</ul>
+  </section>;
 }
 
 export default function BedAnalysis({videoRef,sourceKey,visible=true,onAlert,simulation=false,simulationView="ceiling",onViewDrag,children}:{videoRef:RefObject<HTMLVideoElement|null>;sourceKey:string;visible?:boolean;onAlert?:()=>void;simulation?:boolean;simulationView?:"ceiling"|"side"|"side-reverse";onViewDrag?:(dx:number,dy:number)=>void;children?:ReactNode}) {

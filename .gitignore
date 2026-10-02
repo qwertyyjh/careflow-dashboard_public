@@ -74,3 +74,7 @@ yarn-error.log*
 /CareFlow_Website/jetson-edge/__pycache__/
 /CareFlow_Website/jetson-edge/zones.json
 /CareFlow_Website/jetson-edge/backups/
+
+# Private derived recordings are uploaded only with the backend deployment.
+/CareFlow_Website/careflow-backend/private-media/*
+!/CareFlow_Website/careflow-backend/private-media/.gitkeep

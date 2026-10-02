@@ -1,4 +1,5 @@
 import {scopeValues} from './hospital-access.js';
+import {hasSkeleton} from './media-variants.js';
 
 // Per-request discovery lets the new server run before and after DB cutover.
 // Never cache the old schema across a migration.
@@ -52,7 +53,9 @@ export function unifiedFallHandlers(pool) {
         const rows=await db.query(`SELECT id AS event_id,source_id,detected_at,acknowledged_at,
           ${media?'evidence_gif IS NOT NULL':'false'} AS has_gif,${media?'evidence_mp4 IS NOT NULL':'false'} AS has_mp4
           FROM public.fall_events WHERE ($1::boolean OR hospital_domain_id=$2) ORDER BY detected_at DESC LIMIT 50`,scopeValues(req));
-        return res.json({events:rows.rows});
+        return res.json({events:rows.rows.map(row=>({...row,
+          has_skeleton_gif:Boolean(row.has_gif)&&hasSkeleton(row.event_id,'gif'),
+          has_skeleton_mp4:Boolean(row.has_mp4)&&hasSkeleton(row.event_id,'mp4')}))});
       }catch{return res.status(503).json({error:'낙상 사건을 읽지 못했습니다.'});}
     },
     async acknowledge(req,res) {

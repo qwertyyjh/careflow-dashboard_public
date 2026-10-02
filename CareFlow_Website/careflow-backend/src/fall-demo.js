@@ -2,6 +2,7 @@ import express from 'express';
 import {scopeValues} from './hospital-access.js';
 import {hasFallEvents,unifiedFallHandlers} from './fall-events.js';
 import {createJetsonEventHandler} from './jetson-events.js';
+import {skeletonMedia} from './media-variants.js';
 export const EVENT_KEYS=['eventId','sourceId','startedAt','detectedAt','eventType','ruleVersion'];
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const MEDIA={gif:{column:'evidence_gif',type:'image/gif',limit:3*1024*1024},mp4:{column:'evidence_mp4',type:'video/mp4',limit:5*1024*1024}};
@@ -63,6 +64,7 @@ export function createFallRouter({pool,requireIdentity,auth,env=process.env}) {
     catch{res.status(503).json({error:'알림 기록을 읽지 못했습니다.'});}
   });
   router.put('/events/:id/media/:format',express.raw({type:'application/octet-stream',limit:'5mb'}),async(req,res)=>{
+    if(req.query.variant!==undefined)return res.status(400).json({error:'파생 영상은 업로드로 덮어쓸 수 없습니다.'});
     const media=MEDIA[req.params.format];
     if(!req.threeTableSchema||!media)return res.status(404).json({error:'지원하지 않는 낙상 미디어입니다.'});
     const signature=Buffer.isBuffer(req.body)?req.body.subarray(0,12):Buffer.alloc(0);
@@ -81,6 +83,7 @@ export function createFallRouter({pool,requireIdentity,auth,env=process.env}) {
   router.get('/events/:id/media/:format',async(req,res)=>{
     const media=MEDIA[req.params.format];
     if(!req.threeTableSchema||!media||!uuid.test(req.params.id))return res.status(404).end();
+    if(req.query.variant!==undefined&&req.query.variant!=='skeleton')return res.status(400).end();
     try{
       const schema=await pool.query("SELECT count(*)=2 AS ready FROM information_schema.columns WHERE table_schema='public' AND table_name='fall_events' AND column_name IN ('evidence_gif','evidence_mp4')");
       if(!schema.rows[0]?.ready)return res.status(503).json({error:'Cloud SQL 미디어 열 마이그레이션이 필요합니다.'});
@@ -88,7 +91,10 @@ export function createFallRouter({pool,requireIdentity,auth,env=process.env}) {
       const result=await pool.query(`SELECT ${media.column} AS media FROM public.fall_events
         WHERE id=$1 AND ($2::boolean OR hospital_domain_id=$3)`,[req.params.id,admin,hospital]);
       if(!result.rowCount||!result.rows[0].media)return res.status(404).end();
-      res.type(media.type).set('Content-Length',String(result.rows[0].media.length)).send(result.rows[0].media);
+      const bytes=req.query.variant==='skeleton'
+        ?await skeletonMedia(req.params.id,req.params.format,result.rows[0].media):result.rows[0].media;
+      if(!bytes)return res.status(404).end();
+      res.type(media.type).set('X-Content-Type-Options','nosniff').set('Content-Length',String(bytes.length)).send(bytes);
     }catch{return res.status(503).json({error:'미디어를 읽지 못했습니다.'});}
   });
   router.post('/events/:id/acknowledge',async(req,res)=>{
